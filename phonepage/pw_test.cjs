@@ -3,6 +3,13 @@
 // files; bazaar/leaderboard/Firestore = synthetic but shape-faithful).
 const { chromium } = require("playwright");
 const fs = require("fs");
+const path = require('path');
+// Resolve everything from the repo, not from one machine. __dirname is
+// tests/ (or phonepage/), so REPO is its parent either way.
+const REPO = path.resolve(__dirname, '..');
+const PAGE_SRC = path.join(REPO, 'phonepage', 'index.html');
+const PAGE_SERVED = path.join(REPO, 'lockhunter_phone.html');
+
 
 const CAT = fs.readFileSync("catalog_live.json", "utf8");
 const STATS = fs.readFileSync("stats_live.json", "utf8");
@@ -91,7 +98,7 @@ const LEADERS = [
     return route.fulfill({status: 404, body: "blocked in test"});
   });
 
-  await page.goto("file:///home/claude/phonepage/index.html");
+  await page.goto("file://" + PAGE_SRC);
 
   // --- onboarding + profile sync
   await page.waitForSelector("#onboard.open", {timeout: 5000});
@@ -222,7 +229,7 @@ const LEADERS = [
   }));
   chk("v1.8.1: no direct-database helper, Firebase config, leaderboard feed or Owners loader exists in the page",
       Object.values(helpers).every(v => v === "undefined"), helpers);
-  const pageSrc = require("fs").readFileSync("/home/claude/phonepage/index.html", "utf8");
+  const pageSrc = require("fs").readFileSync(PAGE_SRC, "utf8");
   chk("v1.8.1: page source has no firestore / identitytoolkit / Firebase-key / leaderboardData strings",
       !/firestore\.googleapis|identitytoolkit|AIzaSy|leaderboardData\.json|lockcollections/i.test(pageSrc));
 
