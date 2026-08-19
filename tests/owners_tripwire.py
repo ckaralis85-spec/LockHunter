@@ -4,7 +4,11 @@ Any firestore.googleapis.com / identitytoolkit.googleapis.com request fails
 the test. Also drives Update profile + Compare for the same reason."""
 import _paths
 import os, sys, types, time, tempfile, importlib.util, json, threading
-os.environ["DISPLAY"] = ":99"
+# setdefault, not assignment: a hard ":99" overrode whatever display the
+# caller had already arranged (run_tests.py's, or xvfb-run -a's), and on
+# Windows/macOS there is no DISPLAY to set at all.
+if os.name == "posix" and sys.platform != "darwin":
+    os.environ.setdefault("DISPLAY", ":99")
 HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
 sys.argv = ["lock_hunter.py"]
 class _Icon:

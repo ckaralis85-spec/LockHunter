@@ -115,10 +115,18 @@ def find_python():
     return sys.executable          # no tkinter anywhere; GUI suites will SKIP
 
 
+NATIVE_DISPLAY = "<native>"      # Windows/macOS: the desktop session itself
+
+
 def ensure_display():
-    """Return (display_value, note). Starts Xvfb on Linux when needed."""
+    """Return (display_value, note). Starts Xvfb on Linux when needed.
+
+    On Windows and macOS the desktop IS the display and there is no DISPLAY
+    variable — returning "" there made every GUI suite report SKIP, which is
+    exactly the kind of quiet non-result this runner exists to prevent.
+    """
     if os.name == "nt" or sys.platform == "darwin":
-        return os.environ.get("DISPLAY", ""), "native desktop"
+        return NATIVE_DISPLAY, "native desktop"
     if os.environ.get("DISPLAY"):
         return os.environ["DISPLAY"], "inherited"
     if not shutil.which("Xvfb"):
@@ -189,12 +197,13 @@ def main():
     print("Lock Hunter test estate")
     print("  interpreter : %s%s" % (py, "" if has_tk else "   (no tkinter — GUI suites will SKIP)"))
     print("  node        : %s" % (node or "not found — node suites will SKIP"))
-    print("  display     : %s (%s)" % (disp or "none", disp_note))
+    print("  display     : %s (%s)" % (
+        "the desktop" if disp == NATIVE_DISPLAY else (disp or "none"), disp_note))
     print()
 
     env = dict(os.environ)
-    if disp:
-        env["DISPLAY"] = disp
+    if disp and disp != NATIVE_DISPLAY:
+        env["DISPLAY"] = disp       # X11 only; meaningless on Windows/macOS
     env["PYTHONPATH"] = os.pathsep.join([TESTS, REPO, env.get("PYTHONPATH", "")]).strip(os.pathsep)
 
     tot_p = tot_f = ran = 0

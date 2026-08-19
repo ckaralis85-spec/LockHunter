@@ -3,7 +3,11 @@ section, first-run policy, imports (no per-member key anywhere), the B1/B5/B9
 worker behaviours and Compare."""
 import _paths
 import os, sys, json, types, tempfile, importlib.util
-os.environ["DISPLAY"] = ":99"
+# setdefault, not assignment: a hard ":99" overrode whatever display the
+# caller had already arranged (run_tests.py's, or xvfb-run -a's), and on
+# Windows/macOS there is no DISPLAY to set at all.
+if os.name == "posix" and sys.platform != "darwin":
+    os.environ.setdefault("DISPLAY", ":99")
 HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
 sys.argv = ["lock_hunter.py"]
 spec = importlib.util.spec_from_file_location("lh", _paths.LOCK_HUNTER)
