@@ -1,0 +1,129 @@
+"""The build contract: `python lock_hunter.py --write-version-file` and
+`--extract-icon`.
+
+Nothing tested these before, and both are load-bearing:
+
+  * "Install LockHunter.bat" and "DEVELOPER ONLY - Build EXE.bat" call them
+    to give the built .exe its Windows version resource and its icon. A bare
+    PyInstaller onefile exe with no version metadata is a well-known
+    antivirus heuristic trigger, so a silent failure here does not just look
+    untidy — it gets the release flagged.
+  * Both fire from `if __name__ == "__main__"` blocks in the FIRST 120 LINES
+    of lock_hunter.py, BEFORE the tkinter import, and exit the process. They
+    must keep working on an interpreter with no GUI toolkit.
+  * `--extract-icon` currently finds the icon by reading its own source file
+    and regex-scraping the _ICO_B64 literal out of it. The moment that
+    constant moves into a module, the regex matches nothing, the handler
+    exits 1, and the build produces an unbranded .exe. Nothing would have
+    caught that. This does.
+  * `package_release.bat` reads the version with
+    `findstr /b /c:"VERSION = " lock_hunter.py`, so exactly one line may
+    begin that way.
+
+Run: python tests/test_entrypoints.py
+"""
+import hashlib
+import io
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import _paths
+
+FAILS = []
+
+
+def chk(name, cond, detail=""):
+    print("  [%s] %s%s" % ("ok" if cond else "FAIL", name,
+                           "" if cond else "  %s" % detail))
+    if not cond:
+        FAILS.append(name)
+
+
+GOLDEN = os.path.join(_paths.TESTS_DIR, "golden")
+SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+VERSION = re.search(r'^VERSION = "([^"]+)"', SRC, re.M).group(1)
+
+
+def run_entry(args, env=None, cwd=None):
+    e = dict(os.environ)
+    e.pop("PYTHONPATH", None)
+    if env:
+        e.update(env)
+    return subprocess.run([sys.executable, _paths.LOCK_HUNTER] + args,
+                          capture_output=True, text=True, timeout=180,
+                          env=e, cwd=cwd or _paths.REPO_ROOT)
+
+
+print("== the version literal package_release.bat scrapes ==")
+starts = [l for l in SRC.splitlines() if l.startswith("VERSION = ")]
+chk("exactly one line begins 'VERSION = '", len(starts) == 1, str(starts))
+chk("…and it parses as x.y.z", bool(re.fullmatch(r"\d+\.\d+\.\d+", VERSION)), VERSION)
+
+print("== --write-version-file ==")
+tmp = tempfile.mkdtemp(prefix="lh-entry-")
+out = os.path.join(tmp, "version_info.txt")
+r = run_entry(["--write-version-file", out])
+chk("exits 0", r.returncode == 0, r.stderr[-300:])
+chk("writes the file", os.path.isfile(out))
+got = io.open(out, encoding="ascii").read() if os.path.isfile(out) else ""
+parts = (VERSION.split(".") + ["0", "0", "0"])[:3]
+tup = "({0}, {1}, {2}, 0)".format(*(int(x or 0) for x in parts))
+want = (io.open(os.path.join(GOLDEN, "version_info.template.txt"), encoding="ascii")
+        .read().replace("{TUPLE}", tup).replace("{VERSION}", VERSION))
+chk("byte-identical to the golden template rendered at this version",
+    got == want, "%d bytes vs %d" % (len(got), len(want)))
+chk("carries the version PyInstaller will stamp on the exe",
+    ("'FileVersion', '%s'" % VERSION) in got)
+
+print("== --extract-icon ==")
+ico = os.path.join(tmp, "out.ico")
+r = run_entry(["--extract-icon", ico])
+chk("exits 0", r.returncode == 0, r.stderr[-300:])
+chk("writes the file", os.path.isfile(ico))
+if os.path.isfile(ico):
+    data = open(ico, "rb").read()
+    want_ico = open(os.path.join(GOLDEN, "extracted_icon.expected.ico"), "rb").read()
+    chk("byte-identical to the golden icon",
+        hashlib.md5(data).hexdigest() == hashlib.md5(want_ico).hexdigest(),
+        "%s vs %s" % (hashlib.md5(data).hexdigest()[:12],
+                      hashlib.md5(want_ico).hexdigest()[:12]))
+    chk("is a real Windows .ico (magic 00 00 01 00)", data[:4] == b"\x00\x00\x01\x00")
+    chk("holds more than one resolution", len(data) > 20000, str(len(data)))
+
+print("== both helpers run with NO GUI toolkit available ==")
+# Shadow tkinter with a module that raises, then check the helpers still work.
+# This is the property that matters: they must not import the GUI to answer.
+shadow = os.path.join(tmp, "shadow")
+os.makedirs(shadow, exist_ok=True)
+io.open(os.path.join(shadow, "tkinter.py"), "w").write(
+    "raise ImportError('tkinter deliberately unavailable in this test')\n")
+env = {"PYTHONPATH": shadow}
+r1 = run_entry(["--write-version-file", os.path.join(tmp, "v2.txt")], env=env)
+chk("--write-version-file works without tkinter", r1.returncode == 0, r1.stderr[-200:])
+r2 = run_entry(["--extract-icon", os.path.join(tmp, "i2.ico")], env=env)
+chk("--extract-icon works without tkinter", r2.returncode == 0, r2.stderr[-200:])
+if r2.returncode == 0:
+    chk("…and the icon is still byte-identical",
+        open(os.path.join(tmp, "i2.ico"), "rb").read() ==
+        open(os.path.join(GOLDEN, "extracted_icon.expected.ico"), "rb").read())
+# and prove the shadow really would have bitten
+r3 = subprocess.run([sys.executable, "-c", "import tkinter"],
+                    capture_output=True, env=dict(os.environ, PYTHONPATH=shadow))
+chk("(control) the shadow does block a real tkinter import", r3.returncode != 0)
+
+print("== they run from another working directory ==")
+elsewhere = tempfile.mkdtemp(prefix="lh-cwd-")
+r = run_entry(["--extract-icon", os.path.join(elsewhere, "x.ico")], cwd=elsewhere)
+chk("--extract-icon does not depend on the current directory",
+    r.returncode == 0 and os.path.isfile(os.path.join(elsewhere, "x.ico")),
+    r.stderr[-200:])
+
+shutil.rmtree(tmp, ignore_errors=True)
+shutil.rmtree(elsewhere, ignore_errors=True)
+print()
+print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))
+sys.exit(1 if FAILS else 0)

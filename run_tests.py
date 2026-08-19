@@ -51,6 +51,10 @@ SUITES = [
     ("probe_test",          "tests/probe_test.py",         False, "core"),
     ("batch_hunt_test",     "tests/batch_hunt_test.py",    False, "core"),
     ("site_health_test",    "tests/site_health_test.py",   False, "core"),
+    # --- refactor tripwires ----------------------------------------------
+    ("test_layering",       "tests/test_layering.py",      False, "tripwire"),
+    ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
+    ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
     ("test_db_policy",      "tests/test_db_policy.py",     False, "policy"),

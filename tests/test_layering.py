@@ -1,0 +1,138 @@
+"""The architectural rule, enforced: presentation code and everything else
+stay on opposite sides of a line.
+
+The refactor's whole premise is that the seam already exists — that not one
+of the 317 top-level functions in lock_hunter.py can see a widget. That is a
+measurable property, so it is measured here rather than asserted in a
+document. It passes against the monolith today, which makes it a genuine
+regression guard from the first commit rather than an aspiration.
+
+Three rules:
+
+  1. No top-level function in lock_hunter.py references a tkinter name or a
+     GUI class. This is what makes the service layer liftable.
+  2. The headless servers (_PhoneServer, _WalledBridge, _MDNSResponder) stay
+     free of tkinter. They are already dependency-injected; they must not
+     acquire a widget on the way out of the monolith.
+  3. Once the package exists: no module under lockhunter/ outside
+     lockhunter/gui/ may import tkinter, and nothing inside the package may
+     import the root shim (that would be a cycle).
+
+Run: python tests/test_layering.py
+"""
+import ast
+import io
+import os
+import sys
+
+import _paths
+
+FAILS = []
+
+
+def chk(name, cond, detail=""):
+    print("  [%s] %s%s" % ("ok" if cond else "FAIL", name,
+                           "" if cond else "  %s" % detail))
+    if not cond:
+        FAILS.append(name)
+
+
+TK_NAMES = {"tk", "ttk", "messagebox", "filedialog", "tkfont",
+            "simpledialog", "scrolledtext", "ImageTk"}
+GUI_CLASSES = {"LockHunter", "FlatButton", "Tooltip"}
+
+
+def bound_names(fn):
+    """Names local to a function: parameters, assignments, imports.
+
+    Without this, two functions that take a parameter literally called `tk`
+    (_token_occurs and _match_tokens both do) look like they touch tkinter.
+    """
+    out = set()
+    a = fn.args
+    for x in list(a.posonlyargs) + list(a.args) + list(a.kwonlyargs):
+        out.add(x.arg)
+    if a.vararg:
+        out.add(a.vararg.arg)
+    if a.kwarg:
+        out.add(a.kwarg.arg)
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+            out.add(n.id)
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            for al in n.names:
+                out.add((al.asname or al.name).split(".")[0])
+    return out
+
+
+def gui_refs(fn):
+    local = bound_names(fn)
+    hits = []
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            if n.id in TK_NAMES and n.id not in local:
+                hits.append("%s (line %d)" % (n.id, n.lineno))
+            elif n.id in GUI_CLASSES:
+                hits.append("%s (line %d)" % (n.id, n.lineno))
+    return hits
+
+
+print("== rule 1: the service layer cannot see a widget ==")
+SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+tree = ast.parse(SRC)
+top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+offenders = [(f.name, gui_refs(f)) for f in top]
+offenders = [(n, h) for n, h in offenders if h]
+chk("no top-level function references tkinter or a GUI class (%d checked)" % len(top),
+    not offenders, str(offenders[:4]))
+
+print("== rule 2: the headless servers stay headless ==")
+classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+for cname in ("_PhoneServer", "_WalledBridge", "_MDNSResponder"):
+    c = classes.get(cname)
+    if c is None:
+        chk("%s exists" % cname, False, "class not found")
+        continue
+    hits = []
+    for n in ast.walk(c):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in TK_NAMES:
+            hits.append("%s@%d" % (n.id, n.lineno))
+        if isinstance(n, ast.Name) and n.id in GUI_CLASSES:
+            hits.append("%s@%d" % (n.id, n.lineno))
+    chk("%s has no tkinter or GUI-class reference" % cname, not hits, str(hits[:4]))
+
+print("== rule 3: the package layering (checked as it appears) ==")
+PKG = os.path.join(_paths.REPO_ROOT, "lockhunter")
+if not os.path.isdir(PKG):
+    print("      lockhunter/ does not exist yet — rules 3a/3b have nothing to")
+    print("      check. They start biting the moment the package appears.")
+    chk("package layering rules are wired up and waiting", True)
+else:
+    mods = []
+    for root, _dirs, files in os.walk(PKG):
+        for f in files:
+            if f.endswith(".py"):
+                mods.append(os.path.join(root, f))
+    bad_tk, bad_cycle = [], []
+    for path in mods:
+        rel = os.path.relpath(path, _paths.REPO_ROOT).replace(os.sep, "/")
+        t = ast.parse(io.open(path, encoding="utf-8").read())
+        in_gui = rel.startswith("lockhunter/gui/")
+        for n in ast.walk(t):
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                names = ([a.name for a in n.names]
+                         + ([n.module] if isinstance(n, ast.ImportFrom) and n.module else []))
+                for nm in names:
+                    head = (nm or "").split(".")[0]
+                    if head in ("tkinter", "PIL") and not in_gui and head == "tkinter":
+                        bad_tk.append("%s imports %s" % (rel, nm))
+                    if head == "lock_hunter":
+                        bad_cycle.append("%s imports the root shim" % rel)
+    chk("no module outside lockhunter/gui/ imports tkinter (%d modules)" % len(mods),
+        not bad_tk, str(bad_tk[:4]))
+    chk("nothing inside the package imports the root shim (no cycle)",
+        not bad_cycle, str(bad_cycle[:4]))
+
+print()
+print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))
+sys.exit(1 if FAILS else 0)

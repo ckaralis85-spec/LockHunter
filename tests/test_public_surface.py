@@ -1,0 +1,106 @@
+"""The façade contract: whatever the code is split into, `lock_hunter` still
+exposes the same names, loaded either way.
+
+Twenty-seven existing suites reach into the module by name — `lh._fold`,
+`lh._SITE_DEFAULT_LOCATION`, `lh.LockHunter._refresh_table`, and hundreds
+more. They load it in one of two ways:
+
+    (A) import lock_hunter as lh
+    (B) importlib.util.spec_from_file_location("lh", ".../lock_hunter.py")
+
+Both must keep working after the code moves into a package, or the estate
+stops being able to say whether the refactor broke anything. That means the
+root lock_hunter.py has to stay importable AND re-export the surface, and it
+must use ABSOLUTE imports — a module loaded by (B) is not part of a package,
+so a relative import inside it raises immediately.
+
+golden/public_surface.json is the surface as it stood at the pre-refactor
+baseline (503 names). A name may not vanish from it without this test going
+red and someone deciding that on purpose.
+
+Run: python tests/test_public_surface.py
+"""
+import importlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+
+import _bootstrap                       # noqa: F401  (stub tkinter + sys.path)
+import _paths
+
+FAILS = []
+
+
+def chk(name, cond, detail=""):
+    print("  [%s] %s%s" % ("ok" if cond else "FAIL", name,
+                           "" if cond else "  %s" % detail))
+    if not cond:
+        FAILS.append(name)
+
+
+GOLDEN = os.path.join(_paths.TESTS_DIR, "golden", "public_surface.json")
+want = json.loads(io.open(GOLDEN, encoding="utf-8").read())
+WANT = set(want["names"])
+
+print("== (A) import lock_hunter ==")
+sys.argv = ["lock_hunter.py"]            # the argv fast paths exit the process
+import lock_hunter as lh                 # noqa: E402
+chk("imports cleanly", lh is not None)
+missing = sorted(n for n in WANT if not hasattr(lh, n))
+chk("all %d baseline names are exposed" % len(WANT), not missing,
+    "missing %d: %s" % (len(missing), missing[:8]))
+
+print("== (B) spec_from_file_location ==")
+spec = importlib.util.spec_from_file_location("lh_direct", _paths.LOCK_HUNTER)
+mod = importlib.util.module_from_spec(spec)
+sys.modules["lh_direct"] = mod
+try:
+    spec.loader.exec_module(mod)
+    loaded = True
+except Exception as ex:
+    loaded = False
+    chk("loads by file path", False, "%s: %s" % (type(ex).__name__, ex))
+if loaded:
+    chk("loads by file path", True)
+    missing_b = sorted(n for n in WANT if not hasattr(mod, n))
+    chk("…and exposes the same surface", not missing_b,
+        "missing %d: %s" % (len(missing_b), missing_b[:8]))
+    chk("…and it is the same VERSION", getattr(mod, "VERSION", None) == lh.VERSION)
+
+print("== the entry point still runs as a script ==")
+r = subprocess.run([sys.executable, _paths.LOCK_HUNTER, "--write-version-file",
+                    os.devnull], capture_output=True, text=True, timeout=120,
+                   env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+chk("python lock_hunter.py <arg> still works", r.returncode == 0, r.stderr[-200:])
+
+print("== no relative imports in the root module ==")
+# A file loaded by spec_from_file_location has no package context, so any
+# `from . import x` in it raises ImportError before anything else happens.
+src = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+rel = [l.strip() for l in src.splitlines()
+       if l.startswith(("from .", "from  ."))]
+chk("lock_hunter.py uses only absolute imports", not rel, str(rel[:4]))
+
+print("== the surface only ever grows on purpose ==")
+import ast                              # noqa: E402
+tree = ast.parse(src)
+now = set()
+for n in tree.body:
+    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        now.add(n.name)
+    elif isinstance(n, ast.Assign):
+        for t in n.targets:
+            if isinstance(t, ast.Name):
+                now.add(t.id)
+added = sorted(now - WANT)
+if added:
+    print("      note: %d name(s) added since the baseline: %s"
+          % (len(added), added[:8]))
+chk("nothing from the baseline has been dropped", not missing)
+
+print()
+print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))
+sys.exit(1 if FAILS else 0)
