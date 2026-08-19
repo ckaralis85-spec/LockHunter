@@ -17,7 +17,24 @@ def chk(name, cond, detail=""):
         print(f"  FAIL: {name} {detail}")
 
 # ---------------------------------------------------------------- version logic
-chk("VERSION 6.1.1", lh.VERSION == "6.1.1")
+# A hard-coded version pin goes stale the moment anyone ships, and this one
+# had: it still read 6.1.1 against a 7.0.3 build, so the one check meant to
+# catch version drift was itself the drift. Assert the invariants that
+# actually matter and cannot go stale.
+import re as _vre
+_vsrc = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
+             encoding="utf-8").read()
+chk("VERSION is a plain x.y.z string", bool(_vre.fullmatch(r"\d+\.\d+\.\d+", lh.VERSION)),
+    repr(lh.VERSION))
+# package_release.bat reads the version with: findstr /b /c:"VERSION = "
+_vlines = [l for l in _vsrc.splitlines() if l.startswith("VERSION = ")]
+chk("exactly one line starts with 'VERSION = ' (package_release.bat scrapes it)",
+    len(_vlines) == 1, str(_vlines))
+chk("…and it is the version the module reports",
+    _vlines and _vlines[0].split("=", 1)[1].strip().strip('"') == lh.VERSION,
+    str(_vlines[:1]) + " vs " + lh.VERSION)
+_readme = open(os.path.join(_bootstrap.REPO_ROOT, "README.txt"), encoding="utf-8").read()
+chk("README.txt states the same version", ("v" + lh.VERSION) in _readme, lh.VERSION)
 chk("_version_tuple basic", lh._version_tuple("5.0.4") == (5, 0, 4))
 chk("_version_tuple v-prefix", lh._version_tuple("v5.0.4") == (5, 0, 4))
 chk("_version_tuple compare", lh._version_tuple("5.0.10") > lh._version_tuple("5.0.9"))
