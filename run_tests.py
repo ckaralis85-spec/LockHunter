@@ -51,6 +51,7 @@ SUITES = [
     ("probe_test",          "tests/probe_test.py",         False, "core"),
     ("batch_hunt_test",     "tests/batch_hunt_test.py",    False, "core"),
     ("site_health_test",    "tests/site_health_test.py",   False, "core"),
+    ("smoke_test",          "tests/smoke_test.py",         True,  "gui"),
     # --- refactor tripwires ----------------------------------------------
     ("test_layering",       "tests/test_layering.py",      False, "tripwire"),
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
