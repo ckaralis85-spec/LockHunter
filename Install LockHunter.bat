@@ -114,7 +114,7 @@ pyinstaller --onefile --windowed --name LockHunter ^
   %ICON_OPT% ^
   %DATA_OPT% ^
   %CURL_OPT% ^
-  --paths "%~dp0" ^
+  --paths "%~dp0." ^
   --hidden-import lockhunter ^
   --hidden-import lockhunter.version ^
   --hidden-import lockhunter.assets ^

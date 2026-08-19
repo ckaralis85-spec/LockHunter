@@ -168,7 +168,7 @@ pyinstaller %PKG_OPT% --windowed --name LockHunter ^
   %VER_OPT% ^
   %ICON_OPT% ^
   %DATA_OPT% ^
-  --paths "%~dp0" ^
+  --paths "%~dp0." ^
   --hidden-import lockhunter ^
   --hidden-import lockhunter.version ^
   --hidden-import lockhunter.assets ^

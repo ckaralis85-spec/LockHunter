@@ -145,6 +145,125 @@ for _bp in bats:
     chk("%s: no REM inside a ^-continued command" % os.path.basename(_bp),
         not _bad, str(_bad))
 
+# %~dp0 expands WITH a trailing backslash, so an argument written
+# "%~dp0" ends ...LockHunter\" - and Windows argv parsing treats that
+# backslash as escaping the closing quote. Everything after it is swallowed
+# into the same argument. Passing --paths "%~dp0" to pyinstaller therefore ate
+# the script name and the build died with "the following arguments are
+# required: scriptname". `cd`, `if exist` and friends are cmd builtins and
+# cope; anything handed to an external program does not.
+def _win_argv(cmdline):
+    """Split a command line the way Windows' CommandLineToArgvW does.
+
+    Backslashes are literal EXCEPT before a quote: 2n backslashes + quote ->
+    n backslashes and the quote toggles quoting; 2n+1 -> n backslashes and a
+    LITERAL quote. That last rule is why an argument written "%~dp0" (which
+    expands with a trailing backslash) escapes its own closing quote and
+    swallows everything after it.
+    """
+    args, cur, in_q, i, started = [], [], False, 0, False
+    while i < len(cmdline):
+        c = cmdline[i]
+        if c == "\\":
+            n = 0
+            while i < len(cmdline) and cmdline[i] == "\\":
+                n += 1
+                i += 1
+            if i < len(cmdline) and cmdline[i] == '"':
+                cur.append("\\" * (n // 2))
+                if n % 2:
+                    cur.append('"')          # escaped, stays literal
+                    i += 1
+                else:
+                    in_q = not in_q
+                    i += 1
+                started = True
+            else:
+                cur.append("\\" * n)
+                started = True
+            continue
+        if c == '"':
+            in_q = not in_q
+            started = True
+            i += 1
+            continue
+        if c in " \t" and not in_q:
+            if started:
+                args.append("".join(cur))
+                cur, started = [], False
+            i += 1
+            continue
+        cur.append(c)
+        started = True
+        i += 1
+    if started:
+        args.append("".join(cur))
+    return args
+
+
+# Reconstruct the real pyinstaller command from each build script, expanding
+# the variables the way cmd.exe would, and check the script name survives.
+# This is the check that would have caught --paths "%~dp0" eating lock_hunter.py
+# and failing with 'the following arguments are required: scriptname'.
+_VARS = {
+    "%~dp0": "C:\\Users\\me\\Downloads\\LockHunter\\",   # NOTE the trailing backslash
+    "%PKG_OPT%": "--onefile",
+    "%VER_OPT%": '--version-file "version_info.txt"',
+    "%ICON_OPT%": '--icon "assets\\lpu_icon.ico"',
+    "%DATA_OPT%": '--add-data "assets;assets" --add-data "lockhunter_phone.html;."',
+    "%CURL_OPT%": "--hidden-import curl_cffi",
+    "%LOG%": "build_exe_log.txt",
+}
+for _bp in bats:
+    _bs = open(_bp, encoding="utf-8", errors="replace").read()
+    # walk the lines: start at the pyinstaller command, keep joining while
+    # the line ends with the ^ continuation character
+    _blines = _bs.splitlines()
+    _start = None
+    for _i2, _l in enumerate(_blines):
+        if re.match(r"(?i)^\s*(?!REM\b)(?:%\w+%\s+-m\s+)?pyinstaller\s", _l):
+            _start = _i2
+            break
+    if _start is None:
+        continue
+    _parts, _i2 = [], _start
+    while _i2 < len(_blines):
+        _l = _blines[_i2].rstrip()
+        if _l.endswith("^"):
+            _parts.append(_l[:-1].strip())
+            _i2 += 1
+            continue
+        _parts.append(_l.strip())
+        break
+    _joined = " ".join(x for x in _parts if x).split(">>")[0].strip()
+    for _k, _v in _VARS.items():
+        _joined = _joined.replace(_k, _v)
+    _argv = _win_argv(_joined)
+    _name = os.path.basename(_bp)
+    chk("%s: the pyinstaller command still ends with the script" % _name,
+        _argv and _argv[-1] == "lock_hunter.py", str(_argv[-3:]))
+    chk("%s: no argument swallowed the rest of the line" % _name,
+        not any(len(a) > 120 for a in _argv),
+        str([a[:60] for a in _argv if len(a) > 120]))
+    if "--paths" in _argv:
+        _pv = _argv[_argv.index("--paths") + 1]
+        chk("%s: --paths got a single sane directory" % _name,
+            "lock_hunter.py" not in _pv and len(_pv) < 120, _pv[:90])
+
+_BUILTIN_OK = ("cd ", "pushd ", "if exist", "if not exist", "set ")
+for _bp in bats:
+    _bs = open(_bp, encoding="utf-8", errors="replace").read()
+    _bad = []
+    for _i, _line in enumerate(_bs.splitlines(), 1):
+        if '"%~dp0"' not in _line:
+            continue
+        _stripped = _line.strip().lower()
+        if any(_stripped.startswith(_b) for _b in _BUILTIN_OK):
+            continue
+        _bad.append("%s:%d" % (os.path.basename(_bp), _i))
+    chk("%s: no bare \"%%~dp0\" passed to an external command"
+        % os.path.basename(_bp), not _bad, str(_bad))
+
 _BUILDERS = ("install lockhunter.bat", "developer only - build exe.bat")
 for _want in _BUILDERS:
     _src = {k.lower(): v for k, v in _by_name.items()}.get(_want)
