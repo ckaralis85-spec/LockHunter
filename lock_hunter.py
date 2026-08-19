@@ -28,7 +28,13 @@ import sys as _sys
 # loaded by path with importlib, or unpacked by PyInstaller. Absolute imports
 # only — a module loaded by spec_from_file_location has no package context, so
 # a relative import here would raise before anything else could run.
-_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+_here = _os.path.dirname(_os.path.abspath(__file__))
+if _here not in _sys.path:
+    # Only once. Running as a script this is already sys.path[0] and the
+    # insert is a no-op; the guard matters when the module is loaded by path
+    # repeatedly (the test estate does this), where an unguarded insert would
+    # grow sys.path on every load.
+    _sys.path.insert(0, _here)
 
 from lockhunter.version import VERSION
 
@@ -8920,6 +8926,13 @@ class _WalledBridge:
                     payload = json.loads(raw.decode("utf-8") or "{}")
                 except Exception:
                     payload = {}
+                # v7.0.3: valid JSON is not necessarily an OBJECT. A body of
+                # `null`, `[]` or `"x"` parses without raising, so the except
+                # above never fires, and the first payload.get() below dies
+                # with AttributeError - dropping the connection and printing a
+                # traceback. Reproduced against a live server on the LAN.
+                if not isinstance(payload, dict):
+                    payload = {}
                 if u.path == "/results":
                     accepted = 0
                     try:
@@ -9941,6 +9954,11 @@ class _PhoneServer:
                     raw = self.rfile.read(min(n, 65536)) if n else b""
                     payload = json.loads(raw.decode("utf-8") or "{}")
                 except Exception:
+                    payload = {}
+                # v7.0.3: see the walled bridge above - `null`, `[]` and `"x"`
+                # are valid JSON but not dicts, and every handler below calls
+                # payload.get().
+                if not isinstance(payload, dict):
                     payload = {}
                 if u.path == "/api/search":
                     lock_name = str(payload.get("lock") or "").strip()[:200]

@@ -70,7 +70,7 @@ liability for how the tool is used. (Full text: DISCLAIMER.md)
 OPEN SOURCE
 
 Lock Hunter is open source (MIT licence, see LICENSE). The
-full Python source (lock_hunter.py) is in the source zip and
+full Python source (lock_hunter.py + lockhunter\) is in the source zip and
 published on GitHub, so anyone can read exactly what it does,
 run it from source, build the .exe themselves, or contribute.
 (The release zip on the Releases page carries the ready-made
@@ -769,10 +769,13 @@ touches your collection.
 
 (End users can ignore this section.)
 
-RUN FROM SOURCE - see section 2 B. Everything is in the single
-file lock_hunter.py; lockhunter_phone.html is the phone page
-it serves; assets\ holds the icons; chrome-extension\ is the
-Chrome add-on.
+RUN FROM SOURCE - see section 2 B. The program is
+lock_hunter.py PLUS the lockhunter\ folder beside it (v7.0.3
+moved the version number and the embedded icon data there, and
+more will follow) - keep them together, the .py alone will not
+run. lockhunter_phone.html is the phone page it serves;
+assets\ holds the icons; chrome-extension\ is the Chrome
+add-on.
 
 THE .BAT FILES in this zip:
   * "DEVELOPER ONLY - Build EXE.bat" - freezes a standalone

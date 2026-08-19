@@ -29,8 +29,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 ROOTS = [REPO_ROOT, HERE]
 bats = []
+_by_name = {}
 for root in ROOTS:
     bats += sorted(glob.glob(os.path.join(root, "*.bat")))
+for _p in bats:
+    _by_name[os.path.basename(_p)] = open(_p, encoding="utf-8", errors="replace").read()
 chk("found the batch files", bool(bats), str(ROOTS))
 
 
@@ -122,6 +125,18 @@ if build:
     chk("…and still opens the dist folder", 'start "" "%~dp0dist"' in after)
     chk("the default build is onefile",
         'set "PKG_OPT=--onefile"' in s and 'pyinstaller %PKG_OPT%' in s)
+
+# v7.0.3: lock_hunter.py is no longer self-contained — it imports the
+# lockhunter\ package beside it. If that folder is missing PyInstaller still
+# exits 0 (a missing module is only a warning in build\...\warn-*.txt, which
+# no script reads), the installer prints SUCCESS, and the .exe dies on launch
+# with no icon and no version resource. Both build scripts must check for it.
+for _name, _src in _by_name.items():
+    if _name.lower() in ("install lockhunter.bat", "developer only - build exe.bat"):
+        chk("%s refuses to build without the lockhunter package" % _name,
+            "lockhunter\\version.py" in _src,
+            "no check for lockhunter\\version.py")
+
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else f"{len(FAILS)} FAILURES: {FAILS}")

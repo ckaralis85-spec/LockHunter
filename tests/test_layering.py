@@ -101,6 +101,23 @@ for cname in ("_PhoneServer", "_WalledBridge", "_MDNSResponder"):
             hits.append("%s@%d" % (n.id, n.lineno))
     chk("%s has no tkinter or GUI-class reference" % cname, not hits, str(hits[:4]))
 
+print("== rule 2b: nothing at the repo root may shadow a stdlib module ==")
+# lock_hunter.py now puts its own directory on sys.path so the package
+# resolves however the file is reached. That means any .py added at the repo
+# root would shadow a stdlib module of the same name for the whole process —
+# for the app AND for anything that imports it. There is no collision today;
+# this is what keeps it that way.
+import sysconfig                                    # noqa: E402
+_stdlib = set(sys.stdlib_module_names) if hasattr(sys, "stdlib_module_names") else set()
+_third = {"requests", "curl_cffi", "PIL", "openpyxl", "pystray", "playwright"}
+_root_mods = {f[:-3] for f in os.listdir(_paths.REPO_ROOT)
+              if f.endswith(".py")}
+_root_pkgs = {d for d in os.listdir(_paths.REPO_ROOT)
+              if os.path.isfile(os.path.join(_paths.REPO_ROOT, d, "__init__.py"))}
+_clash = sorted((_root_mods | _root_pkgs) & (_stdlib | _third))
+chk("no module or package at the repo root shadows an import the app uses",
+    not _clash, str(_clash))
+
 print("== rule 3: the package layering (checked as it appears) ==")
 PKG = os.path.join(_paths.REPO_ROOT, "lockhunter")
 if not os.path.isdir(PKG):

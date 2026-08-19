@@ -10,6 +10,13 @@ REM If lock_hunter.py isn't sitting next to this script, the program files were
 REM never unpacked - almost always because the .bat was launched from INSIDE
 REM the .zip (Windows extracts only the .bat to a temp folder). Bail clearly.
 if not exist "%~dp0lock_hunter.py" goto :not_extracted
+REM v7.0.3: lock_hunter.py is no longer self-contained - it imports the
+REM lockhunter\ package next to it. Without that folder PyInstaller still
+REM exits 0 (a missing module is only a warning buried in the build log),
+REM this script prints SUCCESS, and the .exe dies on launch with no icon
+REM and no version resource. Check for it before doing any work.
+if not exist "%~dp0lockhunter\version.py" goto :not_extracted
+if not exist "%~dp0lockhunter\assets.py" goto :not_extracted
 
 REM --- Start a build log that can be copy-pasted / sent if anything fails ---
 set "LOG=%~dp0lockhunter_build_log.txt"
@@ -83,7 +90,7 @@ if exist "assets\lpu_icon.ico" (
 ) else (
   echo   assets\lpu_icon.ico not found - extracting the icon embedded in
   echo   lock_hunter.py so the .exe still gets the LPU icon...
-  python lock_hunter.py --extract-icon "_built_icon.ico"
+  %PYEXE% lock_hunter.py --extract-icon "_built_icon.ico" >>"%LOG%" 2>&1
   if exist "_built_icon.ico" (
     set ICON_OPT=--icon "_built_icon.ico"
     echo   Extracted the embedded LPU icon.
@@ -94,7 +101,7 @@ if exist "assets\lpu_icon.ico" (
 
 echo Installing Lock Hunter (this can take a minute or two)...
 >>"%LOG%" echo --- pyinstaller ---
-python lock_hunter.py --write-version-file "version_info.txt" >nul 2>&1
+%PYEXE% lock_hunter.py --write-version-file "version_info.txt" >>"%LOG%" 2>&1
 set "VER_OPT="
 if exist "version_info.txt" set VER_OPT=--version-file "version_info.txt"
 pyinstaller --onefile --windowed --name LockHunter ^

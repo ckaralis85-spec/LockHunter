@@ -226,7 +226,7 @@ source or build it yourself — below.) The source zip on the Releases page does
 
 ```bash
 git clone https://github.com/ckaralis85-spec/LockHunter.git
-cd lock-hunter
+cd LockHunter
 python -m pip install -r requirements.txt
 python lock_hunter.py
 ```

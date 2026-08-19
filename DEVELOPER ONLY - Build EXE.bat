@@ -44,6 +44,16 @@ if not exist "lock_hunter.py" (
   pause
   exit /b 1
 )
+REM v7.0.3: the package next to it is now part of the program. Missing, it
+REM is only a PyInstaller WARNING - rc stays 0 and the build "succeeds" into
+REM an exe that cannot start.
+if not exist "lockhunter\version.py" (
+  echo   ERROR: the lockhunter\ folder is missing next to lock_hunter.py.
+  echo   Extract the whole zip / clone, not just the .py file.
+  echo   RESULT: lockhunter package missing >> "%LOG%"
+  pause
+  exit /b 1
+)
 
 REM --- Find Python: py launcher first, then python / python3 on PATH, then a
 REM     scan of the usual python.org install folders. ---
