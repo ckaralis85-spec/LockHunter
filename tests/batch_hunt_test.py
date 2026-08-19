@@ -131,8 +131,14 @@ def mk_worker_self():
 
 # batch run: record_baseline=False
 w = mk_worker_self()
-lh.LockHunter._wishlist_hunt_worker(w, ["Purple One"], "", True, False,
-                                    False, "Batch", "locks")
+# Keyword args on purpose: this call broke silently when the 3rd positional
+# parameter `lock_only` was dropped from the signature (lock-context
+# filtering became a display-time toggle). The test kept passing it, so the
+# remaining values all shifted by one and the suite died with a TypeError
+# before reaching its assertions.
+lh.LockHunter._wishlist_hunt_worker(w, ["Purple One"], "",
+                                    new_only=False, record_baseline=False,
+                                    status_tag="Batch", hunt_noun="locks")
 conn = lh.db()
 n_listings = conn.execute("SELECT COUNT(*) FROM listings").fetchone()[0]
 conn.close()

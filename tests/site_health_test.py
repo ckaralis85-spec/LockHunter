@@ -334,8 +334,14 @@ names = [f"Lock {i}" for i in range(25)]
 
 
 def run_hunt():
+    # _dispatch_walled hands walled sites to the browser extension. The fake
+    # `self` predates that feature, so the real worker hit AttributeError and
+    # this suite died at 38 of 55 checks. Stubbed here the same way
+    # batch_hunt_test does it — the point of this suite is site health, not
+    # the walled bridge.
     w = types.SimpleNamespace(q=queue.Queue(), _wishlist_hunt_cancel=False,
-                              _wishlist_hunt_running=True)
+                              _wishlist_hunt_running=True,
+                              _dispatch_walled=lambda *a, **k: None)
     lh.LockHunter._wishlist_hunt_worker(w, names, "")
     return w
 
@@ -369,6 +375,7 @@ chk("eBay tracked during hunts too", health("eBay") and health("eBay")[0] > 0,
 chk("the warning fires for it once", lh.take_newly_broken_sites() == ["Catawiki"])
 # and a cancelled hunt afterwards must not pile on
 w = types.SimpleNamespace(q=queue.Queue(), _wishlist_hunt_cancel=True,
+                          _dispatch_walled=lambda *a, **k: None,
                           _wishlist_hunt_running=True)
 _before = health("Tradera")
 lh.LockHunter._wishlist_hunt_worker(w, names, "")

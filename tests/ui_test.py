@@ -1195,9 +1195,37 @@ app.country_var.set("(not set)"); app._on_country_changed(); app.update()
 import json as _json
 import urllib.request as _urlreq
 app.deiconify(); app._show_tab("Search"); app.update()
-chk("walled-sites checkbox exists, off by default",
-    hasattr(app, "walled_check") and app.walled_var.get() is False)
-chk("walled status indicator exists", hasattr(app, "walled_status_lbl"))
+# v7.0.x: the walled-sites checkbox and its status label live in Settings…,
+# not on the Search tab. The old assertions looked for app.walled_check (never
+# assigned — the Checkbutton is a local in _settings_dialog) and read
+# app.walled_status_lbl, which is None by design whenever Settings is closed.
+# Test the controls where they actually are.
+chk("walled-sites toggle is off by default", app.walled_var.get() is False)
+chk("status label is None while Settings is closed, and refreshing is a no-op",
+    app.walled_status_lbl is None and app._update_walled_status() is None)
+
+def _find_walled_check(parent):
+    """The Checkbutton bound to walled_var, wherever Settings nests it."""
+    for w in parent.winfo_children():
+        try:
+            if "heckbutton" in w.winfo_class():
+                if (str(w.cget("variable")) == str(app.walled_var)
+                        or "walled sites" in str(w.cget("text")).lower()):
+                    return w
+        except Exception:
+            pass
+        got = _find_walled_check(w)
+        if got is not None:
+            return got
+    return None
+
+app._settings_dialog(); app.update()
+_setwins = [w for w in app.winfo_children() if isinstance(w, lh.tk.Toplevel)]
+chk("Settings opens as a Toplevel", len(_setwins) >= 1, str(len(_setwins)))
+chk("walled-sites checkbox exists in Settings",
+    any(_find_walled_check(w) is not None for w in _setwins))
+chk("walled status indicator exists while Settings is open",
+    app.walled_status_lbl is not None)
 # start the bridge directly (side-steps the modal setup dialog the toggle pops)
 _ok = app._bridge_start()
 chk("bridge starts on a loopback port",
@@ -1231,6 +1259,23 @@ app._update_walled_status(); app.update()
 chk("status label reads connected",
     "connected" in app.walled_status_lbl.cget("text"),
     app.walled_status_lbl.cget("text"))
+# Close Settings before the Toplevel count below means anything — and close
+# it the way a user does. The dialog detaches its status labels in _close(),
+# bound to WM_DELETE_WINDOW and the Close button, so the 2s status polls go
+# back to being no-ops. A raw .destroy() deliberately bypasses that.
+for _w in _setwins:
+    try:
+        _cb = _w.protocol("WM_DELETE_WINDOW")
+        if _cb:
+            _w.tk.call(_cb)
+        else:
+            _w.destroy()
+    except Exception:
+        try: _w.destroy()
+        except Exception: pass
+app.update()
+chk("closing Settings detaches the status label, so the 2s poll idles",
+    app.walled_status_lbl is None and app._update_walled_status() is None)
 # FALLBACK: box off -> dispatch is a silent no-op (nothing enqueued)
 app._walled_enabled = False; app.walled_var.set(False)
 app._dispatch_walled(["Anything"])
