@@ -1,0 +1,1122 @@
+============================================================
+ LOCK HUNTER  -  README
+============================================================
+
+ Desktop app  : Lock Hunter v7.0.3         (lock_hunter.py)
+ Phone page   : v1.9.0                     (lockhunter_phone.html)
+ Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
+ This README  : 2026-08-19
+ Source + releases: https://github.com/ckaralis85-spec/lock-hunter
+
+ Other documents in this zip (both the source zip and the
+ release zip made by package_release.bat carry them):
+   HOW-TO-INSTALL.md ................ download + run the .exe, step by step
+   PHONE-LIVE-SEARCH.md ............. searching from your iPhone on your Wi-Fi
+   PHOTO-SCRUB.md ................... the "photo wall" sweep for no-name locks
+   chrome-extension\README-INSTALL.md the walled-sites Chrome extension
+   DISCLAIMER.md, LICENSE ........... the legal bits (MIT licence)
+
+ CONTENTS
+   1.  What Lock Hunter is (and isn't)
+   2.  Getting it running - the .exe, or from source
+   3.  First run: the catalog and "Connect Lock Hunter to LPU"
+   4.  The window: four tabs, the toolbar, Settings..., the status bar
+   5.  SEARCH tab - the hunt screen, in detail
+   6.  LOCKS tab - the catalog, your collection, priorities, hunts
+   7.  COLLECTION tab - belts, rarest, "Hunt next"
+   8.  COMPARE tab - two-way trade check with any collector
+   9.  Cheat sheet - the different ways to search
+  10.  Optional add-ons - phone, photo scrub, Chrome extension, AI, Facebook
+  11.  Running in the background - the X, the tray icon, one copy at a time
+  12.  What happens at startup, and what leaves your PC (privacy)
+  13.  Where your data lives / if something breaks
+  14.  For the developer - run from source, build the .exe, the .bat files
+  15.  What's new
+
+
+------------------------------------------------------------
+ 1. WHAT LOCK HUNTER IS (AND ISN'T)
+------------------------------------------------------------
+
+Lock Hunter is a Windows desktop app for lock collectors. It
+finds locks for sale across eBay, the LPU Lock Bazaar and 48
+national marketplaces in 30+ countries, all searched at the
+same time, and it is built around the official LPU
+(Lockpickers United) belt catalog from lpubelts.com: every
+ranked lock with its photo, exact belt (Black 1-5 sub-tiers
+included) and a rarity rating based on how many LPU members
+own it. It tracks YOUR collection (Owned + Wishlist), hunts
+your whole wishlist or your "priority" chase list in one
+click, learns what a fair price is from what it has seen,
+compares your collection with any other collector's for a
+two-way trade check, and can hand searches to your phone on
+your home Wi-Fi.
+
+DISCLAIMER
+
+Lock Hunter is a personal, hobbyist tool provided "as is",
+without warranty of any kind. It is not affiliated with,
+endorsed by, or officially connected to Lockpickers United
+(LPU), lpubelts.com, eBay, or any of the marketplaces it
+searches. It queries publicly reachable listing pages and
+public LPU data on your behalf.
+
+You are responsible for using it in line with the terms of
+service of each website it accesses and with any applicable
+laws in your location. Use it respectfully: don't hammer
+sites, and stop if a site asks you to. The author accepts no
+liability for how the tool is used. (Full text: DISCLAIMER.md)
+
+OPEN SOURCE
+
+Lock Hunter is open source (MIT licence, see LICENSE). The
+full Python source (lock_hunter.py) is in the source zip and
+published on GitHub, so anyone can read exactly what it does,
+run it from source, build the .exe themselves, or contribute.
+(The release zip on the Releases page carries the ready-made
+LockHunter.exe plus these guides instead of the source.)
+
+
+------------------------------------------------------------
+ 2. GETTING IT RUNNING
+------------------------------------------------------------
+
+There are three ways. Pick one.
+
+A) THE .EXE (no Python needed) - the normal way.
+   Download LockHunter.exe from the Releases page:
+       https://github.com/ckaralis85-spec/lock-hunter/releases/latest
+   and double-click it. That one file is the whole program;
+   nothing gets installed. HOW-TO-INSTALL.md walks through it
+   click by click, including the browser "keep this file?"
+   prompt and the blue Windows SmartScreen box ("Windows
+   protected your PC" -> More info -> Run anyway), which any
+   small independent app gets until it has built up a
+   download reputation. NOTE: the SOURCE zip does not contain
+   the .exe - the .exe lives on the Releases page, on its own
+   and inside the release zip LockHunter-v7.0.2.zip (or you
+   build it yourself, see C).
+
+B) FROM SOURCE (Windows, and it also runs on Linux/macOS).
+   Needs Python 3.9 or newer with Tk (Windows/macOS Python
+   include it; on Debian/Ubuntu: sudo apt install python3-tk).
+       python -m pip install -r requirements.txt
+       python lock_hunter.py
+   requirements.txt: requests (required), pillow (photos and
+   the tray icon), openpyxl (Excel export), pystray (the
+   tray icon - without it the X simply closes the app),
+   curl_cffi (strongly recommended - gives every marketplace
+   probe a real Chrome TLS fingerprint so far fewer sites
+   bot-wall the search; the app runs without it).
+
+C) BUILD YOUR OWN .EXE on a Windows PC that has Python:
+   double-click "DEVELOPER ONLY - Build EXE.bat" (see
+   section 14). "Install LockHunter.bat" is the older
+   build-and-install route (it also makes a Desktop shortcut).
+
+UPDATING: just replace the old LockHunter.exe with the new
+one. Everything you have (settings, collection, database,
+logs) lives in  %USERPROFILE%\.lockhunter\  and
+carries over. Lock Hunter checks the Releases page once a day
+and tells you when a newer version exists (section 12).
+If the old copy is still running in the tray when you start
+the new one, the old window comes to the front and a message
+tells you to Exit it first (section 11).
+
+
+------------------------------------------------------------
+ 3. FIRST RUN
+------------------------------------------------------------
+
+THE CATALOG. On the very first start the status bar says
+"First run - downloading the LPU lock catalog..." and the
+catalog downloads by itself (10-20 seconds): every LPU lock
+with photo, belt and sub-tier, and the owner counts behind
+the rarity stars. It comes from the Belt Explorer's own
+public dataset. On every later start the catalog is quietly
+refreshed 1.5 s after launch, so new LPU locks show up on
+their own; "Update LPU catalog" (Search-tab toolbar) does the
+same on demand.
+
+"CONNECT LOCK HUNTER TO LPU". About half a second after the
+window opens, a dialog with that title asks for ONE thing,
+stored only on this computer: your LPU profile link. On
+lpubelts.com open your own profile and copy the address bar
+- any collection view is fine; both of these work:
+    https://lpubelts.com/#/profile/<your-id>?name=You
+    https://lpubelts.com/#/profile/<your-id>?name=You&collection=Any
+Lock Hunter pulls your member id out of the link and asks
+LPU's PROFILE SERVICE for your Owned and Wishlist locks -
+with Lock Hunter's own service token, so there is no key for
+you to fetch or paste. That is the ONLY way Lock Hunter reads
+your profile - at LPU's request it never reads their database
+directly (section 12).
+
+Press "Connect" and your collection loads straight away.
+Press "Later" and nothing is saved; the app works fully for
+searching, you just have no collection loaded. You won't be
+nagged: the dialog comes back once per new version, and you
+can connect any time from the LOCKS tab ("Update profile") or
+Settings... -> "LPU profile" -> Connect/Change...  If you are
+upgrading from a version that asked for a personal LPU API
+key: that key is no longer needed and is forgotten on the
+first start; your saved link keeps working.
+
+Worth knowing:
+  * If your LPU lists are genuinely empty, "Update profile"
+    says so ("Profile loaded - empty") and your local lists
+    become empty too. The silent startup refresh, on the other
+    hand, never wipes a saved collection on an empty answer -
+    it keeps what you have and says so in the status bar.
+  * If LPU's profile service is down (or not switched on yet),
+    "Update profile" says so (couldn't reach it, or an HTTP
+    error) and the startup refresh just skips - your saved
+    collection stays. Nothing falls back to reading LPU's
+    database.
+  * If LPU's service refuses a request (HTTP 401/403), the
+    message says what to do: for every profile -> Lock
+    Hunter's access changed, get a newer Lock Hunter (status
+    bar -> Check for updates); for one profile only -> that
+    member's collection isn't available through the service.
+    The startup refresh reports it ONCE per session ("LPU
+    profile service refused").
+
+
+------------------------------------------------------------
+ 4. THE WINDOW
+------------------------------------------------------------
+
+Four tabs across the top: Search, Locks, Collection, Compare.
+(The former OWNERS tab - who owns a lock - was retired in
+v6.2.8: it worked by reading every collector's record from
+LPU's database, which LPU has asked tools to stop doing. In
+v7.0.1 that database-reading code was deleted from the
+program altogether; the hidden Owners screen code remains,
+with nothing left to feed it.)
+
+The SEARCH tab has a small toolbar above the search card:
+  * "Update LPU catalog" - re-download the lock catalog.
+  * "Clear all" - the full reset (section 13).
+  * "Settings..." (top-right) - opens the Settings dialog.
+
+SETTINGS... has four sections:
+  * AI web search - "Enter/Change API key" for your Anthropic
+    (Claude) key. Optional; only for the AI search (sec. 10).
+  * LPU profile - shows which profile is connected;
+    "Connect/Change..." opens the same connect dialog to
+    change your profile link (the new collection loads at
+    once).
+  * Walled sites - Chrome extension - "Search walled sites
+    via my extension" + "Set up..." (section 10).
+  * Phone link - "Phone link on this Wi-Fi" + "Set up..."
+    (section 10 / PHONE-LIVE-SEARCH.md).
+
+The STATUS BAR along the bottom shows what the app is doing
+and, at the right: the version number, "Check for updates",
+"Help" (builds a diagnostic report - section 13) and
+"Export Lock Search" (the results table to Excel, sec. 5).
+
+Ctrl/Shift-click picks several rows in any table. A sorted
+column shows a small arrow in its header. The window
+remembers its size, position and maximized state.
+
+
+------------------------------------------------------------
+ 5. SEARCH TAB
+------------------------------------------------------------
+
+THE SEARCH CARD ("SEARCH A LOCK")
+
+  Belt   - optional filter for the Lock picker (All belts,
+           White ... Black, Unranked).
+  Lock   - start typing; it auto-completes from the catalog
+           (accent-blind: "wachter" finds "Burg Wächter"; the
+           rest of the best match is filled in and selected,
+           so just keep typing or press Enter). Locks YOU added
+           by hand ("Not on LPU?" on the Locks tab) are offered
+           too, at the top of the list - pick one and the card
+           says "your own entry - not in the LPU catalog". They
+           carry no belt, so setting the Belt filter hides them.
+           You can also type anything at all that isn't in
+           either list.
+  Sales  - Both (default), "Auction / secondhand" or
+           "Website sales". eBay and the marketplace sweep
+           run for Both/Auction; "Website sales" alone runs
+           only the Lock Bazaar (plus AI/Facebook if ticked).
+  "Search live" - go. Searches always cover BOTH new and used
+           items (there is no condition picker any more).
+
+  Under the card:
+  * "Also use AI web search" - OFF by default and OPTIONAL.
+    Ticking it also asks Anthropic's Claude to web-search each
+    lock, which can find listings the built-in sites miss. It
+    uses YOUR OWN Anthropic API key (asked for when you tick
+    the box, or Settings...) and a full search typically costs
+    SEVERAL US DOLLARS of API credit. The normal search is
+    completely free.
+  * "Also search Facebook Marketplace (public listings,
+    slower)" - OFF by default. Searches Facebook Marketplace
+    for the single lock you search - up to 6 country markets
+    picked from the lock's likely origin (out of a roster of
+    12), public listings only, no Facebook login. It is slower
+    (one market at a time, up to a minute) and capped at 3
+    Facebook searches per hour; the box unticks itself at the
+    cap. Hunts never use Facebook.
+  * "My country" - pick yours. It sets the language listing
+    titles are translated into (see THE TABLE), enables the
+    "Only eBay that ships to me" toggle, and, if the developer
+    eBay API keys are configured (section 10), filters eBay
+    API results to items that deliver to you.
+  * "Photo scrub:" row - "Scrub now", "nightly at [02:30]",
+    "Open gallery": the photo-wall sweep for unnamed locks.
+    See PHOTO-SCRUB.md.
+
+  WHAT ONE SEARCH DOES. The LPU Lock Bazaar feed is read
+  first (its rows always sit at the top of the table). Then,
+  all at the same time: eBay (a direct page search; the eBay
+  API too if the developer keys are set), and 48 marketplaces
+  in their own languages - Catawiki, Leboncoin, Kleinanzeigen,
+  Delcampe, Ricardo, Marktplaats, Tradera, Subito, Blocket,
+  Willhaben, Etsy, 2dehands, Buyee, Yahoo Auctions JP, Mercari
+  JP, Tori.fi, Huuto.net, Gumtree UK, Gumtree AU, Wallapop,
+  Milanuncios, Finn.no, ShopGoodwill, GovDeals, LiveAuctioneers,
+  Yad2, Avito, Taobao, Bland.is, DoneDeal, DBA.dk, Osta.ee,
+  SS.com, Skelbiu, Kufar, Bazos (CZ and SK), Jofogas, Njuskalo,
+  KupujemProdajem, Maltapark, Sahibinden, Bazaraki, Allegro,
+  Mercado Libre, Vinted, Trade Me and OLX (in-app texts round
+  this to "~46"). Then Facebook and/or the AI search if ticked.
+  Six of the sites (Leboncoin, Etsy, Allegro, DoneDeal, Gumtree
+  AU, Skelbiu) wall off automated searches; they answer only
+  through the optional Chrome extension (section 10) and are
+  otherwise simply empty. Lock names are expanded (aliases,
+  part numbers, "the same lock in three spellings"), matches
+  are accepted from the title OR the description, dead/ended
+  links are verified and dropped, and the whole result set
+  replaces the previous one in the table.
+
+THE SELECTED-LOCK CARD (left)
+  Photo, name, belt, and "Owned" / "Wishlist" if it's yours.
+  "Open LPU page" opens the lock on lpubelts.com. "Open Lock
+  Bazaar" opens the Bazaar searched for that lock; it lights
+  up light-blue when the Bazaar feed currently has entries
+  for it (and stays lit if the feed couldn't be checked), and
+  goes grey when the feed was read and had none.
+
+THE RESULTS CARD (right)
+  Title row: the result count, "Filter:" (type part of a lock
+  name), a "$ min - max" price band (in USD, so a euro price
+  and a dollar price are compared alike; unreadable prices are
+  kept), a "Site:" dropdown to show one site only (a site that
+  used to deliver listings but has come back empty in 5 big
+  hunts in a row - hunts of 20+ locks where the other sites
+  did find things - is shown in RED as "not responding", and
+  you get one warning dialog about it; one good result clears
+  it), "Open log" (opens lockhunter.log) and "Clear results"
+  (empties the table only - catalog, collection and price
+  history are untouched).
+
+  Toggles below it - all work on what is already on screen,
+  no re-search:
+  * "Show USD estimate" (off) - appends (~$N) to foreign
+    prices using exchange rates fetched once per 12 hours.
+  * "Lock results only" (ON) - hides same-name things that
+    are not locks (sunglasses, games, "Love Story"), key
+    blanks/cut keys sold FOR the lock, and parts-only listings
+    (pins, wafers, springs). Bazaar rows are always kept.
+    Turn it off only if you think it hid something real.
+  * "Only eBay that ships to me" (needs "My country") - hides
+    eBay listings that say they won't ship to you; a
+    background check reads the listings' shipping sections.
+  * "Exclude pickup / meetup-only" (off).
+  * "Hide listings older than 6 months" (off) - listings whose
+    site gave no date are never hidden.
+
+THE TABLE
+  Columns: [] (tick box), Lock, Title, Price, Site, Location,
+  Rarity. Click a header to sort (ascending, descending, back
+  to default); the default order is Lock Bazaar rows first,
+  then newest first, and it is remembered between sessions.
+  * PRIORITY locks (section 6) come back BLUE and pinned to the
+    top whatever the sort.
+  * "V deal" in GREEN after a price = the price is at or below
+    80% of the median of every price Lock Hunter has recorded
+    for that lock, once it has at least 4 recorded prices
+    (compared in USD, so exchange rates must have loaded). A
+    fresh install flags nothing - it needs your searches to
+    build the evidence; "Clear price history" (Collection tab)
+    resets it.
+  * Rarity stars, same scale as the Locks tab: 5 stars = 0-5
+    LPU owners, 4 = 6-15, 3 = 16-25, 2 = 26-35, 1 = 36+.
+  * Location: normalized (USA, full country names); each
+    site's home country is filled in when the listing doesn't
+    say (eBay -> USA, Tradera -> Sweden, ...).
+  * Titles are TRANSLATED automatically into your country's
+    language (English if no country is set): after each scan
+    the visible titles go, in batches, to Google Translate's
+    free endpoint; if that isn't reachable you get the original
+    with a compact glossary of the lock words instead. Only
+    the titles are sent.
+  * Hover a row for ~0.3 s to see the listing's own photo
+    (when it has one). Double-click opens the listing. Delete
+    or Backspace removes the selected rows from the table.
+  * The [] column: click it to tick rows (the header ticks or
+    unticks all). Ticked rows are what "Open Listings" opens.
+
+  RIGHT-CLICK a result (or a Ctrl/Shift-picked group):
+    Open listing - Copy link - Open Listings (N) (opens the
+    ticked rows in your browser, 15 at most) - Clear checkboxes
+    - Remove from results (gone until a future scan re-finds
+    it) - NEVER SHOW AGAIN (hides those exact listings from
+    every future search, hunt, phone result and export until
+    you press "Clear all 'Never show again'" on the Locks tab).
+
+  EXPORT: "Export Lock Search" in the status bar saves the
+  results to an .xlsx (Excel) file you choose: Lock name,
+  Rarity, Title, Price, Price (USD), Site, Seller, a clickable
+  Listing link and the Image link. Hidden ("never show
+  again") listings, the Filter box, the ships-to / pickup /
+  lock-only toggles, the price band and the Site choice all
+  apply. The Price (USD) column is filled once exchange rates
+  have loaded (they load by themselves shortly after start;
+  if they didn't, tick "Show USD estimate" to fetch them).
+
+
+------------------------------------------------------------
+ 6. LOCKS TAB
+------------------------------------------------------------
+
+The full catalog ("LOCK DATABASE") and your collection.
+
+  Show: All locks / Locks I own / My wishlist / My priorities.
+  Belt: any belt (Black includes Black 1-5).   Find: type.
+  "Update profile" (top right) re-imports your Owned +
+  Wishlist through LPU's profile service (section 3). It uses
+  the profile link you connected; to change the link go to
+  Settings... -> LPU profile -> Connect/Change...
+
+  "Not on LPU?" - type any lock name and press "Add to
+  priority": locks that aren't in the LPU catalog at all join
+  your priority list (they show only under Show: My
+  priorities). If the name turns out to be a catalog lock,
+  that real lock is made a priority instead.
+
+  "Clear all 'Never show again' (N)" - brings back every
+  listing you hid from the results (section 5); greyed out
+  until you have hidden at least one.
+
+  THE TABLE: [] Lock, Belt, Rarity, Owned, Wishlist,
+  Priority. Owned/Wishlist show a check mark; Priority shows a
+  star, and priority rows are BLUE. Sort by Lock, Belt or
+  Rarity (rarest first). Click a row to see its photo, belt,
+  owner count and rarity in the panel on the right;
+  double-click opens its LPU page. The list shows at most 2000
+  rows - narrow the filter if you need the rest.
+
+  RIGHT-CLICK a lock (or a Ctrl/Shift-picked group):
+    Search for "<name>" - a full live search straight from
+      the catalog (switches to the Search tab).
+    Hunt the N selected locks (when several are picked).
+    Mark as priority / Remove from priorities - your PRIORITY
+      list is your chase list: priority finds come back blue
+      and pinned to the top of every search, "Show: My
+      priorities" lists them, and the phone's Search tab shows
+      the same list ("Your PC's priority list"). Marking a
+      name marks all its catalog twins together; removing a
+      "Not on LPU?" entry deletes it.
+    Open LPU page.
+    (Escape clears the picks; "Clear picks" appears while
+    something is picked.)
+
+  THE HUNT BUTTONS (bottom right):
+  * "Search for Wishlist Locks" - live-searches EVERY lock on
+    your wishlist in one run (needs Show = All locks or My
+    wishlist; the Belt filter narrows it). It asks once to
+    confirm, then hunts lock by lock with the FREE search
+    (eBay + the marketplaces + Bazaar; no AI, no Facebook),
+    always locks-only, results appearing on the Search tab as
+    they arrive. It can take a while and return a lot.
+  * "Only new searches" - the same wishlist hunt, but the
+    results show only listings NOT seen in your previous
+    wishlist hunt (each completed wishlist hunt sets the
+    baseline; a cancelled one merges into it). Greyed out
+    until a first wishlist hunt has run.
+  * "Hunt these locks" - hunts your PICKED rows if any,
+    otherwise everything currently shown in the list (minus
+    locks you already own, unless you're viewing "Locks I
+    own" or "My priorities"). The button always states its
+    real scope ("Hunt 3 picked", "Hunt all 41"). More than 40
+    locks gets a "BIG hunt" warning.
+  While a hunt runs, the button you pressed reads "Cancel
+  hunt": press it and the hunt stops after the current lock,
+  keeping everything found so far. A hunt refuses to start
+  while a single search is running, and vice versa.
+
+
+------------------------------------------------------------
+ 7. COLLECTION TAB
+------------------------------------------------------------
+
+Your collection at a glance - all local, no network.
+
+  MY COLLECTION: Owned / Wishlist / Catalog counts and the
+  overall % of the catalog you own; belt-by-belt progress
+  bars in the LPU belt colours (two columns; Black gets the
+  dotted bar; Unranked in grey).
+
+  HUNT NEXT - your wishlist, most gettable first: one row per
+  wishlist lock with Belt, Rarity, "Times seen" (how many
+  times a listing for it has turned up in YOUR searches),
+  "Typical price" (the median of those, in USD, once rates are
+  loaded) and a Verdict: "Grab it" (seen often and common),
+  "Shows up often", "Keep hunting", "Grail - pounce" (never
+  seen, and rare) or "Not seen yet". DOUBLE-CLICK a row to
+  jump to the Search tab with that lock selected, ready to
+  search. "Clear price history" on the card's title line
+  deletes the recorded prices behind this and the "V deal"
+  flag (your collection and results are untouched).
+
+  RAREST YOU OWN / RAREST YOU'RE MISSING: the twelve rarest
+  locks in each list, by LPU owner count.
+
+
+------------------------------------------------------------
+ 8. COMPARE TAB
+------------------------------------------------------------
+
+A two-way trade check with any collector - just their link.
+
+  Paste the other collector's lpubelts.com profile link
+  (https://lpubelts.com/#/profile/<their-id>...) and press
+  "Compare". You get TWO groups: locks THEY own that are on
+  YOUR wishlist, and locks YOU own that are on THEIR wishlist
+  - everything you need to build a trade offer, with belts
+  (Black tiers included). Sort by Lock or Belt; DOUBLE-CLICK
+  a lock (or right-click -> Open LPU page) to see it on
+  lpubelts.com. "Export" offers Copy to clipboard, Save as
+  CSV..., Save as Excel... (columns: Lock name, Belt, Who has
+  it). Don't have someone's link? "LPU profile search" opens
+  the LPU locks leaderboard - find the collector, open their
+  profile, copy the address bar.
+
+  How it reads them: the member id is pulled out of the link
+  and LPU's profile service is asked for that member's Owned
+  and Wishlist - the same call, with Lock Hunter's own token,
+  that loads your own profile. Nothing reads LPU's database.
+  A repeat compare of the same member within 10 minutes is
+  served from memory (the status line says "read N min ago"),
+  so re-sorting or trying again costs LPU nothing. Your own
+  side comes from your last profile import, so connect your
+  profile first (section 3);
+  if both your lists are empty the tab tells you so.
+
+
+------------------------------------------------------------
+ 9. CHEAT SHEET - THE DIFFERENT WAYS TO SEARCH
+------------------------------------------------------------
+
+1. Single lock, live: Search tab, pick or type the lock,
+   press "Search live".
+2. Whole wishlist at once: Locks tab, "Search for Wishlist
+   Locks" ("Only new searches" repeats it but shows only what
+   is new since last time).
+3. THE PRIORITY HUNT - your daily driver: right-click the
+   locks you're actively chasing -> "Mark as priority" (add
+   off-catalog locks via the "Not on LPU?" box), then set
+   Show to "My priorities" and press "Hunt these locks". One
+   click sweeps your whole chase list - owned or not - and
+   priority finds come back BLUE, pinned to the top.
+4. Any set of locks: pick rows with Ctrl/Shift-click (any
+   view, any belt filter) and press "Hunt these locks" - the
+   button always states its real scope.
+5. Straight from the catalog: Locks tab, right-click a lock,
+   Search for "<name>".
+6. From the phone: PHONE-LIVE-SEARCH.md - single locks, your
+   PC's priority list, or your whole wishlist, always deep,
+   with the PC doing the work.
+7. The no-name locks: Photo scrub (PHOTO-SCRUB.md) - a
+   generic padlock sweep of 12 marketplaces that builds a
+   photo wall of every listing, for the locks nobody labelled.
+8. Compare a collector: Compare tab with their profile link -
+   two-way, so you see what to offer them back.
+
+
+------------------------------------------------------------
+ 10. OPTIONAL ADD-ONS
+------------------------------------------------------------
+
+Everything here is off until you turn it on. The core search
+never needs any of it.
+
+PHONE LINK  (Settings... -> Phone link)  - PHONE-LIVE-SEARCH.md
+  Tick "Phone link on this Wi-Fi", press "Set up..." and open
+  the shown address on your iPhone (same Wi-Fi), enter the
+  pairing code once, add it to the Home Screen. Your phone can
+  then run live searches (single lock, your PC's priority
+  list, batch hunts of the priority list or wishlist) with the
+  PC doing the work and the results coming back with photos,
+  USD prices, deal flags, rarity stars and "Never show again".
+  Your Owned/Wishlist come from YOUR LPU PROFILE LINK, and
+  THIS PC does the read for the phone (page v1.8.5) - one
+  request to LPU's profile service with Lock Hunter's own
+  service token, the same call this app makes. It has to be
+  the PC: a browser is only allowed to read another site's
+  service if that site sends a cross-origin header, and LPU's
+  does not, so the phone cannot ask LPU itself. A paired phone
+  picks up the link this PC has, so there is usually nothing
+  to type, and "Update profile" on the phone always asks LPU
+  afresh. The phone's Compare goes through the PC the same
+  way, and neither ever touches LPU's database. The
+  server listens only on your Wi-Fi (ports 8761-8765) and the
+  pairing code keeps other devices out. Nothing goes through
+  any third party.
+
+PHOTO SCRUB  (Search tab, "Photo scrub:" row)  - PHOTO-SCRUB.md
+  A generic padlock search, in each site's own language, of
+  up to 12 marketplaces (Tradera, Vinted, Leboncoin, Finn.no,
+  DBA.dk, Tori.fi, Huuto.net, Osta.ee, Kleinanzeigen,
+  Marktplaats, Blocket, Skelbiu), building a photo wall of
+  every lock-worded listing - the unnamed and mislabelled
+  locks a normal search can never find. Runs on demand or
+  nightly at a time you set (the PC must be on with Lock
+  Hunter open - the tray icon is enough).
+
+WALLED SITES - CHROME EXTENSION  (Settings...)  - see
+  chrome-extension\README-INSTALL.md
+  Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU and Skelbiu
+  block automated searches. The optional companion extension
+  runs those searches inside your own Chrome and drops the
+  listings into the results like any other site. WHERE THE
+  FOLDER IS: chrome-extension\ sits next to this README in
+  the release zip (LockHunter-v7.0.2.zip) and in the source
+  zip - if you only downloaded LockHunter.exe, get either zip
+  from the Releases page and unpack that folder anywhere.
+  Load it in Chrome (chrome://extensions -> Developer mode ->
+  Load unpacked), tick "Search walled sites via my extension"
+  in Settings..., press "Set up..." for the pairing code,
+  paste it into the extension. It talks only to Lock Hunter
+  on your own machine (127.0.0.1) and to those sites. Hunts
+  hand it at most 25 locks at a time.
+
+AI WEB SEARCH  (Search tab checkbox / Settings...)
+  Optional, paid by YOU: Anthropic's Claude web-searches each
+  lock with your own API key (from console.anthropic.com).
+  A full search typically costs several US dollars of API
+  credit. Off by default; the free search doesn't need it.
+
+FACEBOOK MARKETPLACE  (Search tab checkbox)
+  Optional, single-lock searches only, public listings, no
+  login, up to 6 country markets picked from the lock's likely
+  origin, capped at 3 searches per hour, slower. Off by
+  default.
+
+EBAY API  (developer only)
+  eBay is searched by reading its public search pages. If the
+  environment variables EBAY_CLIENT_ID and EBAY_CLIENT_SECRET
+  are set on the PC, the official eBay Browse API runs as
+  well (with your "My country" as the delivery filter). There
+  is no in-app setting for this.
+
+
+------------------------------------------------------------
+ 11. RUNNING IN THE BACKGROUND
+------------------------------------------------------------
+
+THE TRAY ICON is there from the moment Lock Hunter opens
+(the little icons near the clock; on Windows 11 it may land in
+the hidden-icons area first - click the ^ chevron and drag it
+out to pin it). Its menu: "Open Lock Hunter" and "Exit".
+
+CLICKING THE X hides the window to the tray instead of closing
+- so the phone link, a running hunt and the nightly photo
+scrub keep going with nothing on your taskbar. The first time
+this happens a small notification says so.
+  * Double-click the tray icon (or "Open Lock Hunter") to
+    bring the window back.
+  * RIGHT-CLICK the tray icon -> "Exit" to really close.
+  * While one of Lock Hunter's own dialogs is open (the
+    connect dialog, Settings..., a text prompt) the X just
+    beeps - close the dialog first.
+  * If the tray isn't available on a machine (no pystray, or
+    Windows refuses the icon), the X simply closes the app as
+    it always did - the window is never hidden without an
+    icon to get it back.
+
+ONE COPY AT A TIME. Starting Lock Hunter while it is already
+running - hidden or not - does NOT start a second copy: the
+running window comes to the front and the new one quits.
+This works from the very first moment the first copy starts.
+If the running copy is a DIFFERENT VERSION (you double-clicked
+a new LockHunter.exe while the old one sat in the tray), a
+message tells you which version is running and how to switch:
+right-click the tray icon -> Exit, then start the new one.
+
+WHAT KEEPS RUNNING while hidden: the phone-link server, the
+walled-sites bridge, a hunt or search in progress, the nightly
+photo scrub timer, the once-a-day update check and Bazaar
+watch. Nothing runs at all once you Exit - there is no
+background service.
+
+
+------------------------------------------------------------
+ 12. WHAT HAPPENS AT STARTUP, AND WHAT LEAVES YOUR PC
+------------------------------------------------------------
+
+STARTUP HOUSEKEEPING (all quiet, all local unless noted):
+  * The log is trimmed to about 1 MB once it passes 2 MB; the
+    photo cache is capped at 200 MB (oldest first); the window
+    reopens where and how you left it.
+  * Catalog auto-refresh (1.5 s), profile auto-refresh
+    (2.6 s, with a saved link - never wipes a saved
+    collection on an empty answer), exchange rates (3.5 s,
+    cached 12 h), tray icon (0.9 s), phone link and extension
+    bridge if you left them on.
+  * Update check (4 s): once per day it asks GitHub for the
+    latest release tag and, ONLY if it is newer, offers to open
+    the download page. "Check for updates" in the status bar
+    does the same on demand.
+  * Bazaar watch (6 s): the Lock Bazaar feed is compared with
+    your last visit; if NEW listings match your wishlist you
+    get one small note ("New on the LPU Lock Bazaar").
+
+WHAT LEAVES YOUR PC, AND TO WHOM (nothing else, ever):
+  * The LPU catalog and owner counts: downloaded from the Belt
+    Explorer's public dataset on GitHub (fallback:
+    lpubelts.com). Lock photos: from lpubelts.com / Flickr.
+  * Your profile: your member id (from your link) + Lock
+    Hunter's own service token, to LPU's profile service
+    (explore.lpubelts.com/API/profile/) - only when you
+    connect, press "Update profile", or at the startup refresh.
+  * Compare: the OTHER member's id (from the pasted link) +
+    the same token, to the same service - only when you press
+    Compare (or the phone does); repeats within 10 minutes are
+    served from memory. Nothing - not for you, not for them -
+    reads LPU's database any more: every line of code that
+    once did was deleted in v7.0.1 (the only Google host the
+    app ever contacts is Google Translate, for titles).
+  * Searches: the lock name (and its expansions), to eBay, the
+    marketplaces, the Lock Bazaar feed, and - only if ticked -
+    Facebook and Anthropic (with your Claude key).
+  * Listing titles: to Google Translate's free endpoint, for
+    the automatic translation.
+  * Exchange rates: one request to open.er-api.com.
+  * Update check: one request to api.github.com per day.
+  * Help: nothing is sent until you yourself post the GitHub
+    issue it prepares (the report is on your clipboard).
+  Nothing is uploaded anywhere else. Your Claude API key (if
+  you use AI search) is stored on this PC only (config.json),
+  shown only as "API key saved", and never goes into exports.
+  Lock Hunter's LPU service token is part of the program (it
+  is in the public source), not something of yours.
+
+
+------------------------------------------------------------
+ 13. WHERE YOUR DATA LIVES / IF SOMETHING BREAKS
+------------------------------------------------------------
+
+Everything is in   %USERPROFILE%\.lockhunter\
+    lockhunter.db        catalog, collection, results, price
+                         history, priorities, hidden listings,
+                         photo-scrub listings
+    config.json          settings, profile link, Claude key, window
+    config.json.corrupt  only if config.json was unreadable on a
+                         start - the old file, kept aside
+    lockhunter.log       activity log ("Open log" opens it)
+    crash_log.txt        written if something goes wrong
+    help_report.txt      the report "Help" prepares
+    wishlist_seen.json   baseline for "Only new searches"
+    bazaar_seen.json     baseline for the Bazaar watch
+    owners_cache.json    only if you have used the hidden Owners
+                         screen - its last result, safe to delete
+    images\              lock + listing photo cache
+    scrub_thumbs\, scrub_gallery.html   photo scrub
+    assets\              icons
+That folder survives updates - replacing the .exe never
+touches your collection.
+
+* Something went wrong during an action: a dialog says so and
+  a crash_log.txt is written. Click "Help" at the bottom of
+  the window: it builds a full diagnostic report (version,
+  counts, the last log lines - never your keys), copies it to
+  your clipboard and opens a pre-filled GitHub issue page -
+  describe the problem, Ctrl+V to paste the report, submit.
+* Black locks show plain "Black" instead of Black 1-5, photos
+  or owner counts are missing, a lock is missing: press
+  "Update LPU catalog" once.
+* "Profile not loaded ...": the message says why - a link
+  without a profile id, LPU's profile service unreachable /
+  not live yet, or a profile LPU doesn't know. Check the link
+  under Settings... -> LPU profile.
+* A site is shown red as "not responding" in the Site
+  dropdown: a site that used to deliver has come back empty
+  in 5 big hunts in a row - please report it via Help.
+* Everything is broken / start over: "Clear all" on the
+  Search-tab toolbar. After two confirmations it deletes the
+  local database (catalog, collection, results, price
+  history, priorities and custom locks), the log, the crash
+  log, the two baselines, the photo cache and every setting
+  except the window size - your LPU profile link and Claude
+  API key included. (The "Never show again" list
+  has its own button on the Locks tab.) It refuses while a
+  search, hunt, catalog update or profile import is running.
+* The database file is corrupt: Lock Hunter offers to move it
+  aside (lockhunter.db.broken-<date>) and start fresh; the
+  collection re-imports in seconds.
+
+
+------------------------------------------------------------
+ 14. FOR THE DEVELOPER
+------------------------------------------------------------
+
+(End users can ignore this section.)
+
+RUN FROM SOURCE - see section 2 B. Everything is in the single
+file lock_hunter.py; lockhunter_phone.html is the phone page
+it serves; assets\ holds the icons; chrome-extension\ is the
+Chrome add-on.
+
+THE .BAT FILES in this zip:
+  * "DEVELOPER ONLY - Build EXE.bat" - freezes a standalone
+    dist\LockHunter.exe with PyInstaller (bundles Python, the
+    phone page, the assets and curl_cffi). This single-file
+    exe is what the Releases page, Sign EXE.bat and
+    package_release.bat expect. Run it as
+      "DEVELOPER ONLY - Build EXE.bat" onedir
+    for the OPTIONAL folder build (dist\LockHunter\), which
+    unpacks nothing at run time - handy for local use, but the
+    Sign/package scripts do not take it.
+  * "Install LockHunter.bat" - the older route: builds AND
+    installs on a machine that already has Python, with a
+    Desktop shortcut (since v7.0.2 it bundles curl_cffi like
+    Build EXE.bat does).
+  * "DEVELOPER ONLY - Sign EXE.bat" - code-signs the built exe
+    with your certificate.
+  * "package_release.bat" - makes LockHunter-v#.#.#.zip for a
+    GitHub Release: the built exe + all the guides + LICENSE +
+    the chrome-extension folder, and prints/saves the exe's
+    SHA-256 for the release notes (run the build first).
+  Only the BUILD machine needs Python; the people you give
+  LockHunter.exe to need nothing.
+
+COMMAND-LINE FLAGS: "--write-version-file [out.txt]" writes
+the PyInstaller version-info file; "--extract-icon [out.ico]"
+writes the embedded icon. Neither starts the app.
+
+TESTING NOTE: the marketplace parsers, the phone server, the
+tray/single-instance logic and the LPU policy (no database
+reads at all - the checks fail if that code ever comes
+back) each have automated checks the maintainer
+runs before a release; if you change a probe, please keep its
+label unique - the site-health tracking keys on it.
+
+
+------------------------------------------------------------
+ 15. WHAT'S NEW
+------------------------------------------------------------
+
+v7.0.3 (desktop) + phone page v1.9.0 - 2026-08-19
+
+  Your member id, three ways - and the phone stops asking
+  for something it already has.
+  * The profile box now takes ANY of three things: your
+    lpubelts.com profile link, the profile service address
+    (the one with ?token=...&id=... in it), or just your
+    member id on its own. Before, only the first worked -
+    pasting the service address, which is the very address
+    Lock Hunter builds for you, came back "that doesn't look
+    like an LPU profile link" without ever asking LPU. This
+    applies to the desktop connect dialog, the desktop
+    Compare box and the phone.
+  * Whatever you paste is stored as one tidy link, so the
+    "open profile" tap always works.
+  * On the phone, when it is linked to this PC, the profile
+    box is gone: the card simply says which profile it is
+    using and offers Refresh. A "use a different profile"
+    link is there if this phone should follow a different
+    member than the PC - and "use my PC's profile" puts it
+    back. A profile you chose on the phone still survives
+    every reconnect, exactly as before.
+  * If the desktop later connects a different member, a
+    phone that was only following the PC now follows it
+    there instead of quietly staying on the old one.
+  * Your phone pairing code is refused if you paste it into
+    the profile box by mistake, rather than being sent to
+    LPU.
+  * Names with an "&" in them no longer cut the Owners
+    profile links short.
+
+v7.0.2 (desktop) + phone page v1.8.5 - 2026-08-19
+
+  The phone's collection comes from your LPU profile link,
+  and THIS PC does the read.
+  * A browser is only allowed to read another site's service
+    if that site sends a cross-origin header, and LPU's does
+    not - so the phone cannot ask LPU's profile service
+    itself. (Nothing is wrong with the link or the token: the
+    same address opened in Safari answers. A *page* asking is
+    what the browser blocks.) Lock Hunter has no such
+    restriction, so the phone hands this PC the member id from
+    your link and the PC does the read, through the endpoint
+    it already used for Compare.
+  * "Update profile" on the phone always asks LPU afresh. This
+    PC keeps a ten-minute cache for Compare; your own
+    collection skips it, so a lock you added on lpubelts.com a
+    moment ago shows up. The quiet sync that runs when the
+    phone connects may still use it.
+  * The two kinds of failure are told apart: this PC failing
+    to REACH LPU is not the same as LPU saying "no such
+    profile", and only the second stops the sync - the first
+    tries the other routes. Whatever LPU says reaches the
+    phone in LPU's own words; this PC's raw connection errors
+    (which contain the service URL and the token) do not.
+  * The hosted GitHub Pages copy still tries the direct read,
+    so it will start working on its own if LPU ever allows it.
+    Until then it says exactly that instead of failing
+    silently.
+
+v7.0.2 (desktop) + phone page v1.8.4 - 2026-08-19
+
+  Phone page only; the desktop was unchanged in this one.
+  * YOUR COLLECTION NOW COMES FROM YOUR PROFILE LINK. Paste
+    your lpubelts.com profile link on the phone and it loads
+    your owned locks and wishlist itself - one request to
+    LPU's profile service with Lock Hunter's own service
+    token, the same call this app makes, so LPU's database is
+    still never touched. It works with the PC switched off,
+    and it works on the hosted GitHub Pages copy, which until
+    now could not sync a collection at all and just told you
+    to open the copy your PC serves.
+  * THE LINK BOX NO LONGER DISAPPEARS. It used to exist only
+    until the first sync - after that the card showed a count
+    and an Update button, so anyone who left the page to go
+    and copy their profile link came back to find nowhere to
+    put it. It is now always on the phone's Collection tab,
+    prefilled with the link in use, and a half-typed link
+    survives a background redraw.
+  * A paired phone still syncs by itself on connect, using the
+    link this PC has if the phone hasn't been given one - and
+    a profile chosen on the phone is no longer replaced by the
+    PC's at the next connect.
+  * Guardrails: LPU answering "no such profile", "that's a
+    different member" or "refused" is reported as that, and
+    the PC's saved collection is only used when the LPU call
+    did not get through AND the PC holds the same member, so
+    one member's locks can never be saved under another's. A
+    background sync that comes back empty keeps what is saved
+    (the same rule the desktop uses); an explicit Update
+    applies it. The call is bounded at 20 seconds, body
+    included.
+  * Live search, Compare and "Never show again" still need the
+    PC, and the phone says so.
+
+v7.0.2 (desktop) + phone page v1.8.3 - 2026-08-18 - bug update
+  Nineteen items from the v7 code review, plus one small
+  addition to the Search box.
+
+  The second round (phone page v1.8.3):
+  * Phone, live results: the PC now sends only the rows you
+    have not seen yet instead of re-sending the whole table
+    every second, and the page appends them. A 40-lock batch
+    used to re-download hundreds of rows a second and reset
+    your scroll position with it; now it stays where you put
+    it and the phone stops warming up in your hand. A search
+    started the moment the previous one finished (or while the
+    phone was waking up) can no longer end up showing the
+    PREVIOUS search's listings; the results list is cleared
+    only once the PC has accepted the new hunt, so a "already
+    running" answer no longer blanks the one you are watching.
+  * Phone, after a batch hunt: ticking "Locks only" keeps the
+    results grouped BY LOCK (it used to silently regroup them
+    by site), and if it hides everything the screen now says
+    so instead of "Nothing yet…". "Newest first" really uses
+    the listing date now, inside each group - only a couple of
+    the 48 marketplaces publish one, so sorting the whole list
+    by it would push a months-old ad from those sites above
+    everything found today, and above the Lock Bazaar. Groups
+    stay in the PC's order; undated listings keep it too.
+  * Phone: the pairing code in the address is no longer wiped
+    from it, so a page you add to your Home screen opens
+    already paired - before, the icon started asking for the
+    code again. If that saved code later stops working (the
+    PC's settings were reset, you re-pointed the phone at
+    another PC), the page remembers that it was refused and
+    stops overwriting the working one you typed in. Leftover
+    bookkeeping from the old Bazaar snapshot is gone (and
+    cleared from the phone's storage).
+  * Batch and wishlist hunts: the confirmation now tells you
+    what will actually happen - if "Lock results only" is
+    unticked it says the run shows EVERY matching listing,
+    instead of promising "locks only" either way. A hunt
+    limited to a belt now limits its Lock Bazaar step to that
+    belt too (it searched all belts there before).
+  * Titles that arrive HTML-escaped read normally again:
+    "Las &amp; nycklar" shows as "Las & nycklar", &quot; and
+    &#039; likewise - in results, the photo-scrub page and
+    anywhere a title is shown.
+  * Settings: "Show USD estimate" is remembered between runs
+    like every other checkbox (it reset to on each start).
+  * The hidden Owners screen no longer reads its cache file
+    or re-indexes its lock list at startup or after each LPU
+    sync - it only wakes up if you open it. Slightly faster
+    start, one less file touched.
+  * NEW: locks you added by hand ("+ Add lock") are offered
+    in the Search box's suggestions, marked "your own entry",
+    so you no longer have to retype them exactly.
+  * The phone guide no longer claims browsing and Collection
+    "keep working" with the PC switched off - the page the PC
+    serves cannot even load then; what survives is a tab you
+    already had open, and the GitHub Pages copy of the page.
+    The photo-scrub guide marks Skelbiu as bot-walled.
+
+  The first round (eleven items, no new features):
+  * Walled-site results (Chrome extension) no longer vanish
+    at "Search done": a single search's end-of-search table
+    swap now removes only rows OLDER than that search, so the
+    extension's rows for it stay (they usually arrive before
+    the sweep finishes).
+  * Relaunching while a copy has sat in the tray for a day can
+    no longer damage that copy: the leftover-temp-folder sweep
+    runs only in the copy that won the single-instance lock,
+    and only deletes a folder it could first RENAME (in-use
+    folders refuse). Before, a second launch could strip the
+    running copy's certificate bundle and every HTTPS call
+    failed until a restart.
+  * Matching: accented catalog names (Burg Waechter, Semag,
+    Deny, Borkey, Bruder Mannesmann, Supersurete, Metal, Keso
+    8000...) now match plain-ASCII titles and the Bazaar feed
+    (they matched only the exact accented spelling before);
+    and a model number or brand must stand on its own - "ASSA
+    600" no longer matches "ASSA Twin 6000", "Yale 500" not
+    "Yale 5000", "ABUS 65/40" not "165/40", "Titan" not
+    "Titanium", "DOM" not "random". Compact spellings
+    ("Masterlock 150", "abus8345", "RUKO600") and plurals
+    still match. New aliases: Burg-Waechter/Burgwaechter,
+    AssaAbloy.
+  * Photo scrub: thumbnails are downloaded BEFORE the page's
+    rows are written, in one short transaction - a search,
+    "Never show again", a hunt or the phone no longer wait
+    30 s and fail "database is locked" while a scrub runs.
+    Also: the "ran today" stamp is set when a run STARTS (a
+    late-evening nightly whose run crossed midnight used to
+    fire only every other night); one site's error no longer
+    ends the whole sweep (recorded per site, the rest run;
+    prune + gallery always happen); no second worker if the
+    nightly fires while the site chooser is open; a photo
+    that can't be decoded is not stored as a broken thumbnail;
+    the DST spring-forward night fires at the next existing
+    time instead of being skipped.
+  * AI web search: an AI failure (bad key, rate limit,
+    timeout, odd answer) no longer throws away the free eBay
+    + marketplace results - they are stored, the status says
+    "AI search failed - free results only". A stray value in
+    the model's list is dropped instead of failing the search.
+  * Phone: prices are converted with the SITE's currency like
+    the desktop ("$45" on Gumtree AU is AUD, "¥" on Taobao is
+    CNY, "kr" on Tradera is SEK) - USD estimates, the price
+    filter and the deal tick were wrong or missing for those;
+    the USD line shows unless the price really is USD.
+  * Marketplace parsers: a "/" inside a search term ("ABUS
+    83/45") is percent-encoded on Ricardo, Buyee, OLX and
+    Mercado Libre instead of splitting the URL path;
+    Marktplaats/2dehands read their structured results again
+    (the JSON block was mis-located whenever another script
+    came first); Kleinanzeigen prices read past the price
+    wrapper; DBA/Tori/Finn/Blocket accept "1.200 kr." and use
+    a card-wide price scan as fallback; a Leboncoin bot wall
+    that answers HTTP 200 now counts as a failure (fallback
+    GET runs, session re-warmed); the lock-word filter learned
+    Nordic/Dutch/Czech/Slovak/Polish/Finnish/Estonian/
+    Hungarian/Turkish compounds and plurals (dorrlas, lashus,
+    laskista, insteekslot, deurslot, bezpecnostni vlozka,
+    klodki, lukot, avaimet, kilitler...).
+  * Settings...: opens once (a second click raises it); the
+    AI-key line updates after you enter a key; the AI blurb
+    says single-lock searches (hunts never use it); the grab
+    comes back to Settings after a nested dialog so the main
+    X can't hide the app under it; a pasted key that doesn't
+    start with sk-ant- is confirmed before saving; the key
+    guide names the real buttons.
+  * Packaging: package_release.bat now zips the exe WITH the
+    guides, LICENSE and the chrome-extension folder and prints
+    the exe's SHA-256; Install LockHunter.bat bundles
+    curl_cffi like Build EXE.bat; Build EXE.bat's Python
+    fallback survives paths with spaces; the .bat files are
+    CRLF; the docs and the walled-sites setup dialog say where
+    the extension folder comes from.
+
+v7.0.1 (desktop) - 2026-08-17 - no more personal API key
+  * Connecting to LPU is one step again: paste your
+    lpubelts.com profile link. Lock Hunter pulls your member
+    id out of it and reads your Owned/Wishlist from LPU's
+    profile service with Lock Hunter's OWN service token -
+    the "get your personal API key at lpulocks.com" step is
+    gone, and a key saved by v6.2.7-v6.2.11 is forgotten on
+    the first start.
+  * Compare uses the same service call for the other member
+    (from the link you paste), so nothing in Lock Hunter reads
+    LPU's database any more - and every line of code that once
+    did (the readers, the anonymous sign-in, the Firebase
+    config, the policy switches) has been DELETED from the
+    program, desktop and phone page alike (about 930 lines
+    between the two). The hidden Owners screen code stays, its
+    data loader retired.
+  * Settings... section is now "LPU profile" (which profile
+    is connected + Connect/Change...); "Remove key" and "Get
+    my key..." are gone with the key.
+  * If the profile service is unreachable (or not live yet),
+    imports say so and the startup refresh skips - nothing
+    falls back to the database.
+  * Phone page v1.8.1: the same clean-out - its unreachable
+    Owners view, the leaderboard feed and the direct-database
+    helpers are gone from the page (they were already switched
+    off since v1.7.0).
+
+v6.2.11 (desktop) + phone page v1.8.0 - 2026-08-17
+  * Startup: a second launch during the first seconds of
+    startup no longer opens a duplicate copy; a different
+    version already running is now named in a message with
+    the way to switch.
+  * Tray: no more ghost icons after Exit or a crash; the X is
+    refused (beep) while one of the app's own dialogs is
+    open; the icon is always double-checked with the shell
+    before the window hides.
+  * Profile: an EMPTY LPU collection is no longer treated as
+    an error (new members can connect); a refused API key is
+    reported once per session instead of vanishing from the
+    status bar; two imports can never overlap; the connect
+    dialog is asked once per version, not every launch;
+    Settings... "LPU profile & API key" said it was also
+    where you change the profile link, and gained "Remove
+    key" (both superseded by v7.0.1's link-only flow).
+  * Compare: the same member is not re-read from LPU within
+    10 minutes; the phone can run one compare at a time.
+  * Phone page: pairing box inside the first-run card and
+    clear messages before pairing (a rejected code is called
+    that); every call to the PC has a timeout, and a lost link
+    reconnects by itself when you sync or compare again; a
+    search whose job the PC no longer has stops polling at
+    once ("was Lock Hunter restarted?"); the Compare heading
+    is HTML-escaped; the web (GitHub Pages) copy says up front
+    what it cannot do instead of failing; stale Owners data is
+    deleted from the phone; the PC now reports a failed
+    collection read as such.
+  * This README rewritten from the code; the other guides
+    corrected (Settings lives on the Search tab; the phone
+    runs the same 48-site sweep as the desktop; Vinted scrub
+    uses "hänglås" only; the extension is set up in
+    Settings...; first-run and tray notes in HOW-TO-INSTALL).
+
+v6.2.8 - v6.2.10 (recap)
+  * LPU database policy: no more direct database reads for
+    your own profile - LPU's profile service + your personal
+    API key (Connect dialog, lpulocks.com -> Import); Owners
+    tab retired; the phone's collection and Compare go
+    through the PC; Compare reads other members from their
+    public link (one read, no key). Tray icon from launch;
+    single instance.
+
+Happy hunting!
+
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+Still reading? Good. The first five people who read this
+README and tag me in Discord with "@Ferf Lockhunter is
+bananas! B-A-N-A-N-A-S!" get a free mystery lock.

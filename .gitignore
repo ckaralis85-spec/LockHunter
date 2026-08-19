@@ -1,0 +1,44 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# --- PyInstaller / build output ---
+build/
+dist/
+*.spec
+version_info.txt
+_built_icon.ico
+
+# --- Lock Hunter runtime state (never belongs in the repo) ---
+# The app stores its database, config, log and image cache under ~/.lockhunter
+*.db
+*.db-journal
+lockhunter.log*
+
+# --- generated test/report artefacts ---
+coverage_progress.json
+coverage_report.xlsx
+*.xlsx
+
+# --- release packaging ---
+LockHunter-v*.zip
+LockHunterv*.zip
+
+# --- editor / OS ---
+.ruff_cache/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# --- historical backups of the monolith ---
+# Deliberately NOT tracked: lock_hunter_5.0.2.py and
+# lock_hunter_SCHEDULER_backup.py each embed LPU's Firebase Web API key
+# (AIzaSy...), which v7.0.1 removed on purpose after LPU asked third-party
+# tools to stop reading their database. Publishing them would undo that.
+archive/
+lock_hunter_5.0.2.py
+lock_hunter_SCHEDULER_backup.py

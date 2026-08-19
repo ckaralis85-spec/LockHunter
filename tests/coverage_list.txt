@@ -1,0 +1,550 @@
+# Locks never searched in your Jul 31 - Aug 3 log, plus Lucznik E8
+# (searched then, zero matches ever). One name per line; # lines are
+# ignored. Duplicate-belt names are listed once - one search covers both.
+Any Acrylic Padlock
+Any Cutaway Lock
+Any lock with any tool
+ABUS 45
+Generic/Unknown 1 or 2 Lever Cabinet lock
+Master Lock #1
+Master Lock #2
+Master Lock #3
+Master Lock #4
+Master Lock #5
+Master Lock #6
+Master Lock #7
+Master Lock #8
+ABUS 45/30 / ABUS 45/35
+ABUS 55/30
+ABUS 64Ti/30
+ABUS 65/35
+ABUS 72/40
+ABUS 84/35
+ABUS 85
+ABUS Nautic T84MB/40 / ABUS 84/35
+ACE Laminated padlock
+American Lock 5200
+ARFE
+ASSA 8450 / ASSA 10450
+BASI CO
+Brinks 164 padlock
+Brinks Brass Padlocks
+Brinks Laminated Padlock
+Brinks R60 disk lock / Brinks R70 disk lock / Brinks R80 disk lock
+Burg Wächter "Alutitan" 770 40
+Burg Wächter "C-Line" 222 30 / Burg Wächter "C-Line" 222 40
+Burg Wächter "Look" 402 40
+Burg Wächter "SecuLock" 405 40
+Burg Wächter "Yacht" 460 Ni 40
+Defiant 5-pin Deadbolt
+Egret 5-pin Padlock
+ERA Mortice
+Faithfull
+Generic/Unknown 3 Lever Cabinet lock
+Generic/Unknown 3 Lever Mortice lock
+Guri
+Heracles y7
+IFAM Start 50 Padlock
+ISEO F3
+Koala
+Master Lock 130
+Master Lock 140 Series
+Master Lock 930
+Master Lock DG
+Master Lock Magnum
+Master Lock V-line 4140
+Schlage Original Commercial/Residential
+Squire 660
+Squire Defiant
+Thirard Eco
+Wolfdog
+ABUS 41
+ABUS 45/40
+ABUS 5/45 Silver Rock
+ABUS 54TI/50 Titalium
+ABUS 55/40
+ABUS 64Ti Titalium / ABUS MyLock T65AL
+ABUS 65/40
+ABUS 82/63
+ABUS 83/40
+ABUS Buffo (Ecoline)
+ABUS Cisa
+ABUS Diskus
+ABUS E50 / Citadel N
+ABUS Monobloc
+ACE Tubular
+ASSA H5 / ASSA H7
+BASI AS
+BASI V50
+Brinks House Key
+Burg Wächter Boccia
+Burg Wächter Karat
+Burg Wächter Profi 116
+CES KB
+CISA 220/50
+Commando Peacemaker
+DOM RN
+FCV
+Federal Lock Super F50 / Federal Lock Super F60
+Garrison 40mm Brass Padlock
+Heracles 5G
+ISEO F5
+LOB Standard
+Lockwood 110/40
+Lockwood 120/30
+Mailboss "12" wafer mailbox camlock
+Master Lock 150
+Master Lock 1921D "100 Anniversary" Padlock
+Master Lock 532
+Master Lock 570 / Master Lock 575 / Master Lock 576
+Master Lock V-line 4150
+Medeco KeyMark
+Schlage Original F-series KiK with collapsible bible
+SOLXD
+TESA TE-5
+Trelock Euro Cylinder
+Wilka standard profile
+Winkhaus VS 5
+Yale 112
+Yale 122/50
+Yale 125/40
+Yale 5 lever sashlock
+Yale Mortise
+Yale Y110 series brass padlock
+Yale Y120 series brass padlock
+ABUS 74/40 LOTO
+ABUS 76/40
+ABUS 80TI Titalium
+ABUS A90 / ABUS C95
+ABUS Brady 71/40 LOTO (Lock Out Tag Out)
+ABUS C73 / ABUS C83 / ABUS C90
+ABUS D6
+ABUS EC 75/30
+ABUS EC750 / ABUS EC850
+ABUS Magtec 1500
+ABUS V14 / ABUS XV14 / ABUS Y14 / ABUS Vitess 1000 / ABUS Vitess 2000 / ABUS Vitess 4000
+ABUS WavyLine / ABUS Pfaffenhain WavyLine
+ABUS XD25
+ACE A527
+ACE Brass Padlock
+American Lock 1100 / A1100
+American Lock 1160
+American Lock 2000 puck lock
+American Lock 700 / A700
+American Lock S1100
+AXA Clinch
+Bab IKON P031
+BASI BM / Titan i6
+BASI CX6
+BASI V55
+BKS 51 (Livius) / BKS 51-SL (Livius)
+BKS 88
+BKS Detect 3
+BKS Helius
+Brady SafeKey
+Bricard Serial
+Burg Wächter Atlantic
+CES Standard
+Chateau C970 disk padlock
+CISA 285
+Commando IC3 Tactical
+Commando Marine
+Corbin Russwin Master Ring
+Corbin Standard cylinder
+Corona Cylinder
+Digby Lock and Tool Bravo
+DOM RN / DOM R
+DOM RS 5
+ERA Pro-Fit
+ERA Viscount
+EVVA Standardcylinder (Normalprofil)
+EVVA TSC
+FAB 200RS
+FJM Padlock
+Generic/Unknown 4 Lever Curtained lock
+Generic/Unknown 4 Lever Uncurtained lock
+greenteQ Standard
+GTV APS / EMR APS
+IKON P031
+ISEO MC 6500
+ISEO R6
+Kaba Micro
+Kasp 14040
+Kenaurd
+Kryptonite 6-pin padlock
+Lockwood 120/40
+Lockwood 234B45
+MAKO 425
+MAKO 427
+Master Lock 410 LOTO (Lockout Tagout)
+Master Lock 6835
+Master Lock 911
+Master Lock 931
+Master Lock Pro Series
+Master Lock S32 LOTO (Lockout Tagout) / Master Lock LOTO 406
+Mauer Elite 1 / Mauer Elite 2
+Mauer MLS Redline
+Mul-T-Lock 7X7
+PACLOCK 100A
+PACLOCK 100G
+PACLOCK 90A
+PACLOCK 95G
+PACLOCK UCS
+Sargent Mortise
+Schlage Everest
+Sepa 5000
+Solon Super-Lock Company Nix Pix
+Unity Disc Detainer Padlock
+Vachette Standard cylinder
+Wilka 1400
+Wilka 3600
+Wilka PR100 Series / Wilka TH6 / Wilka SI6
+Winkhaus VS
+Winkhaus XR
+Yale 1000 / Yale 1500
+Yale 210C/51
+Yale 500+
+Yardeni 6
+Zarker J45/J45S
+Any SFIC format lock
+ABUS Bravus 1000 / ABUS Bravus 2000 / ABUS Bravus 3000
+ABUS D10
+ABUS E20 / ABUS E30 / ABUS E60 / ABUS E70 / ABUS NP (6-pin)
+ABUS EC 75/50 / ABUS 75IB/50
+ABUS EC550 / ABUS EC660
+ABUS EC880 / ABUS P12R / ABUS X12R
+ABUS K14 / ABUS KV14 / ABUS KY14
+ABUS Pfaffenhain 410 / ABUS S6+ / ABUS Zolit
+ABUS WavyLine Pro / ABUS Pfaffenhain WavyLine Pro
+ALPHA Z cam lock
+ASSA 500
+ASSA 500 / ASSA Flexcore/Flexcore Plus
+Baton 6000 series
+Bricard Bloctout
+Bricard Serial S
+Burg Wächter Diamant
+Chubb Cruiser
+CISA Astral S
+Cobra C3 Sidewinder
+DeGuard interactive clone
+DOM ix 5 HT
+DOM IX 5KG
+DOM Plura
+DOM R Plus
+DOM RS Sigma / DOM RS Sirius
+DOM S / DOM S PP1024
+DOM SV
+Dorma DC3003
+ERA Fortress
+ERA Insurance (975)
+EVVA DPI
+EVVA DPS
+EVVA EPS
+EVVA GPI/ALS
+FAB 3* Profi / FAB 4* Profi
+Fontaine
+Gege ANS-2
+Gege AP2000
+Gege AP3000
+Gege pExtra / Alfa "pExtra"
+GOAL S
+IKON P031 N6 / IKON P031 AEP10
+IKON RW6
+iNAHO Tierkey
+Kaken KX3
+Kale Kilit 164 GNC
+Kale Kilit 164 YGS SE
+Kenaurd Dimple
+Lockwood 334B45 / Lockwood 356S63 / Lockwood 214A40 / Lockwood 215A40 / Lockwood 270S70
+Lockwood V7
+M&C Color / M&C Color Pro / M&C Color+ / M&C Minos
+Magnum Mont Blanc
+Medeco BiLevel
+Medeco Original Camlock
+Metal Zx5J
+Mindy Pagoda (round key)
+MIWA DS
+Mottura Champions C28 / Mottura Champions C29
+Mul-T-Lock Classic
+Omellow R3
+Opnus XZ
+PACLOCK 90A Pro
+PACLOCK PL410
+Ruko 500
+Stanley Vidmar SEA SL-10 / Ezcurra SEA 23 / Ezcurra SEA 3 / SEA Locking System (Original)
+Takigen 10-pin
+TESA T60
+Tokoz Tech
+TrioVing 508 / Ving Vingcard 55##
+U-Shin Showa Mortise
+U-Shin Showa X Key
+Union Strongbolt (2100)
+Vachette HDI
+Vachette VIP / Vachette VIP+
+Winkhaus N-Tra
+Winkhaus RPE
+Yale 2100
+Yale 500 / Yale B
+Yale KM 1 star Superior
+Yale Superior / Yale Platinum / Millenco Magnum
+Any SFIC format lock (unless otherwise specified)
+ABA 109582
+ABA Pagoda
+ABUS Bravus 4000
+ABUS XP1 / ABUS TS5000
+Agent LS3 / Agent LS4 / Agent LS5
+Aldon Corporation Hot Dog Lock
+Anchor Las Disc Detainer
+ASEC BS Sash lock
+ASSA 600 / ASSA Max+ Restricted / Ruko 600
+ASSA Desmo
+ASSA Guideline
+Avocet ABS / ERA Professional Cylinder / Federal Lock U-systems (UCF/UCH/UCS/UUS)-3100 / Thirard Federal S / Thirard Federal 2
+Bricard Chifral / ABUS EP10 / CISA RS3
+Bricard Supersureté
+Burg Wächter Gamma 700
+Capitol magnetic cam lock
+Chubb Battleship
+Clavis S10
+CompX Chicago TuBAR / Inceca Plana
+DeGuard Interactive clone / HQ High Security interactive clone
+Dierre New Power
+DOM ix 6 kg
+DOM ix 6 sr
+DOM ix Teco
+DOM ix Twido
+DOM ix10
+EVVA DPI / EVVA DPS / EVVA DPX / EVVA EPS
+Generic/Unknown 6 or 7 Lever lock
+Godrej Ultra
+GSK GSK-301 Rabbit Lock
+IFAM WX1000
+Illinois Duo
+Ingersoll 10 lever padlock
+ISEO F6 extra
+ISEO Perfecta
+ISEO R50 / ISEO R7
+Kale Kilit 164 BNE
+Keso 10RS / Keso 1000 / Keso 2000 / Keso 2000S / Keso 4000S (Omega)
+Kwikset Smartkey (Gen III)
+Kwikset Smartkey (Gens I & II)
+LIPS Keso (door cylinder) / LIPS Octro
+Liquidonics Miracle Magnetic
+Lockman Megacross
+Lockwood MT5
+Lockwood Twin
+M&C Color / M&C Color Pro / M&C Color+ / M&C Minos / Vachette V-DIS / Vachette V-DIS+
+M&C Condor / M&C Move
+Magnum Atlantic
+Master Lock #19
+Medeco Original / Medeco Biaxial / Medeco M3
+Mindy Pagoda AF 16-50
+MIWA Magnetic Camlock
+Mottura 3D Key
+Mul-T-Lock Jr / Mul-T-Lock Classic / Mul-T-Lock Interactive
+Mul-T-Lock MT5 / Mul-T-Lock MTL 500
+Mul-T-Lock Omega Plus
+Nagasawa KCY-7x
+Nemef NF2 / Nemef NF3 / LIPS 8300
+Opnus TZ
+Opnus UX
+Pollux 5
+Rav Bariach Locxis
+Rielda rekeyable lock
+Ruko Combi 900
+Sargent Signature
+Schlage Everest 29SL
+Securemme K22 / Securemme K2
+Sepa HDS
+TESA T80 / TESA TX80 / Nemef NF4 / Yale HS-K / Azbe HS-K
+TESA TK100
+Titan T250 / Picard VTX / UCEM T200
+Vachette Axi'Home
+Walsall Locks Ace (S1311)
+Western Electric 29A / Western Electric 29B
+Yale 5000
+Any SFIC with security pins
+Abloy Classic
+ABUS Plus
+ABUS X-Plus
+ABUS XP20s / ABUS XP2s / ABUS XP2 / CISA AP3 / CISA AP4S / Bricard XP S2 / Bricard Mistral S
+Aegis HPC lock / Kodai G15
+Agent GMD-500
+ALPHA FB
+ALPHA YKK AP
+Anbo X18u / Lex X18 / GLK X18 / Apec XS
+ASSA d12 / ASSA P600 / ASSA Neptun 1900 / Ruko Merkur / TrioVing d12 level 1 / Ruko 1200
+ASSA Desmo RCX
+ASSA Twin Combi / ASSA 1800 / ASSA 4800
+Australian Lock Co. Galaxy
+BKS Multipin
+Burg Wächter Alpha 800
+Cavers Cavith
+Diamond K3 / Gerda Exxo / Securemme Evo K64
+DOM ix 10 kg / STS IX bola / BASI K10
+DOM ix 10 / STS IX
+DOM System D
+Dorma DC500 / Dorma DC5400
+Eagle "Supr-Security" (with shutter)
+FAB Dynamic
+Fichet 666
+Fichet-Bauche Monopole
+FTH Thirard Cobra
+FTH Thirard Surveyor / Profalux pump lock
+Fuki Tierkey
+Gege MRT
+Gerda HSS
+Gerda Tytan ZX / Gerda Rim 6000
+GOAL D9
+GOAL P
+IKON tk5 sperwellenprofil
+Izis
+JPM 405
+Kaba 14
+Kaken KXR
+Keso 8000Ω²
+Laperche Rols
+Mauer NW4 / Mauer NW5 / Mauer NW6
+Mauer President (71111)
+Medeco Duracam
+MIWA EC
+Pollux 7
+Robur 2391 Safe Deposit Lock
+Schlage Primus / Schlage Everest Primus
+Scorpion CX-5 / Marks High Security Lock
+U-Shin Showa NX
+Van Lock
+VSR 3-row
+Walsall Locks 2000
+WEST 916 / WEST 955
+Abloy Disklock
+Abloy High Profile
+ABUS EC700 / ABUS EC800
+ASSA 600 / Ruko 600
+ASSA 700 / Ruko 700
+ASSA dp2400 / ASSA dp10 / TrioVing System 10 / Ruko DP2
+Banham m2002
+BKS Janus
+Bramah bp17
+DOM ix Saturn / INN Key Smart
+DOM RS 8 / Dorma RS 8
+Elzett M
+EVVA 3KS / EVVA 3KS+ / EVVA 4KS
+EVVA ICS
+FAB NZS3
+Fontaine Dynaxis
+FTH Thirard Pacific
+IKON SK6 Sperrwelleprofil
+IKON Verso
+Kaba 20 / MIWA JN / Kaba Star
+Kaba experT / Kaba Quattro
+Maglok
+MIWA E6 / MIWA 83EC
+MIWA PR
+MIWA SR
+MIWA U9 / MIWA UR
+MIWA/Anker 3800
+Mottura Champions C55 / Mottura Champions CP6
+Picard Vigie / Heracles Pericles
+Rosengrens 32A / Rosengrens 32A8
+S&G 4544 / S&G 4440 series
+Schlage Everest 29 SL Primus XP
+Tann
+Tann Detector / Chubb Detector from 1950's / WLN Detector
+Vachette Axi'Tec
+Abloy Disklock Pro / Abloy Novel
+Abloy Exec
+Abloy Protec
+Abloy Protec2
+Abloy Sento
+Abloy Sentry
+ALPHA Frost
+ASSA dp4400 / ASSA dp11 / TrioVing dp / Ruko Garant+
+ASSA Twin 6000
+ASSA Twin Combi / ASSA Triton / ASSA Neptun 4900 / TrioVing Twin Control
+ASSA Twin Combi / Ruko Garant
+ASSA Twin Exclusive 5700 (Baltic)
+ASSA Twin Exclusive / ASSA Twin 6000
+ASSA Twin Maximum / ASSA Twin Pro / ASSA Twin v10 / ASSA Twin 2 / ASSA Twin Global
+ASSA Twin v10
+Australian Lock Co. Bilock (SCEC approved; formerly known as ASIO)
+Australian Lock Co. BiLock Exclusive
+Bowley Door Lock
+Clavis F-22
+Clavis Q-18
+DOM Diamant
+DOM ix Twinstar
+EVVA 3KS / EVVA 3KS+
+EVVA MCS gen 1 / EVVA MCS gen 2 / IKON M
+Fichet 787
+Fichet F3D
+Fichet-Bauche M2B / Fichet-Bauche M3B
+GOAL Grand V
+IKON SK6 Sperrwelle Extra Code
+IKON WSW
+JPM Surf / Ruko Combi Plus
+Kaba Matrix
+Kaba Titan
+Kromer Protector (BP55K)
+Kromer Protector (Non-BP55K)
+MIWA LB
+MIWA U9
+MIWA WR
+Mottura Champions C43 / Mottura Champions C43 Plus / Mottura Champions C44 / Mottura Champions C48 / Mottura Champions C9P
+Mul-T-Lock MT5+ / Mul-T-Lock 800 / Lockwood MT5 / IKON R10
+Opnus Memolis
+Opnus MMXII
+Robur Disc Detainer Safe Deposit Lock
+Rosengrens 32A81S / Rosengrens 32C81P
+Ruko Combi 2 / Ruko Garant 10 / FAB Variant
+Sargent Keso
+Tokoz Pro
+UrbanAlps Stealth Key SK1
+UrbanAlps Stealth Key SK2
+WEST 917
+WEST 941
+Western Electric 30B
+Western Electric 30C
+Yuema 750 series / Forte Enigma
+A.S.I. Inc. Royal Guardian
+Abloy AVA
+ABUS 34/55
+ABUS MyLock / T65AL
+Angal
+Arrow ChoICe HS SFIC
+BKS Belvius
+Bovii LOTO
+Bowley 543
+Bowley Rotasera
+Chubb AVA
+CISA 810
+Ezcurra DS-15
+Folger Adam 80
+Generic/Unranked Lock Cylinder
+Helason
+Hori 1601
+Kaba Gemini T
+Kawaha (any) / Magmaus (any)
+La Gard 2270
+Marks high security SFIC
+Master Lock 160
+Medeco X4
+MIWA PX
+Picard VAK10
+Rav Bariach Dynamic
+Reliabilt Deadbolt cylinder
+Ri-Key High Security (MTL clone)
+Schlage Cor-Key / Keiden M40
+Segal Six Lever
+Squire 550
+STUV 4.19.97 IVOX
+Takigen Wavelock disc detainer / Clover Wavelock disc detainer
+Thirard Axira
+U-Change
+Union 2134e
+War-Lok
+Wilson 18 Pins
+Yale Bicentric
+Yale YE3B
+Zarker J55/J55S
+Lucznik E8

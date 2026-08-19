@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#161a1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lock Hunter">
+<title>Lock Hunter — Companion</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161a1e'/%3E%3Crect x='18' y='28' width='28' height='22' rx='5' fill='%23e0a231'/%3E%3Cpath d='M23 28v-6a9 9 0 0 1 18 0v6' fill='none' stroke='%23e0a231' stroke-width='5'/%3E%3Ccircle cx='32' cy='38' r='3.4' fill='%23161a1e'/%3E%3Crect x='30.4' y='38' width='3.2' height='7' rx='1.6' fill='%23161a1e'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#161a1e; --panel:#1e2429; --panel2:#272e35; --field:#0f1317;
+  --text:#eceef0; --mute:#969ea6; --accent:#e0a231; --sel:#2f3841;
+  --deal:#3fb950; --bad:#f2545b; --line:#39424b;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  overscroll-behavior-y:none}
+header{position:sticky; top:0; z-index:30; background:rgba(22,26,30,.96);
+  backdrop-filter:blur(6px); padding:calc(env(safe-area-inset-top) + 10px) 14px 8px;
+  border-bottom:1px solid var(--line)}
+header h1{margin:0; font-size:17px; font-weight:650; letter-spacing:.2px}
+header h1 span{color:var(--accent)}
+header .sub{font-size:11px; color:var(--mute); margin-top:1px}
+.hdrtop{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.hdrver{font-size:11px; color:var(--mute); font-variant-numeric:tabular-nums; flex:none; white-space:nowrap}
+#feedPills{display:flex; gap:6px; margin-top:7px; flex-wrap:wrap}
+.pill{font-size:10.5px; padding:2px 8px; border-radius:20px; background:var(--panel2);
+  color:var(--mute); border:1px solid var(--line)}
+.pill.ok{color:var(--deal); border-color:rgba(63,185,80,.4)}
+.pill.fail{color:var(--bad); border-color:rgba(242,84,91,.45)}
+.pill.warn{color:var(--accent); border-color:rgba(224,162,49,.45)}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+.view{display:none}
+.view.active{display:block}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:12px; margin-bottom:12px}
+.card h2{margin:0 0 8px; font-size:11px; letter-spacing:1.1px; color:var(--accent);
+  font-weight:650; text-transform:uppercase; display:flex; align-items:center; gap:8px}
+.card h2::before{content:""; width:3px; height:13px; background:var(--accent); border-radius:2px}
+.muted{color:var(--mute); font-size:12.5px}
+input[type=text],input[type=search],input[type=url],select{
+  width:100%; background:var(--field); color:var(--text); border:1px solid var(--line);
+  border-radius:10px; padding:10px 12px; font-size:16px; outline:none; appearance:none}
+input:focus,select:focus{border-color:var(--accent)}
+button{background:var(--panel2); color:var(--text); border:1px solid var(--line);
+  border-radius:10px; padding:10px 14px; font-size:14px; font-weight:600; cursor:pointer}
+button.primary{background:var(--accent); color:#20140a; border-color:var(--accent)}
+button.small{padding:6px 10px; font-size:12.5px; font-weight:600}
+button:disabled{opacity:.45}
+.row{display:flex; gap:8px; align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1; min-width:0}
+/* ---- tiles (Collection) ---- */
+.tiles{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px}
+.tile{background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:10px 8px; text-align:center; position:relative}
+.tile.tap{cursor:pointer}
+.tile.tap:active{background:var(--sel)}
+.tile.tap::after{content:"›"; position:absolute; top:5px; right:10px; color:var(--mute); font-size:16px; line-height:1}
+.tile .n{font-size:22px; font-weight:700; color:var(--text)}
+.tile .l{font-size:10.5px; color:var(--mute); letter-spacing:.4px; text-transform:uppercase; margin-top:2px}
+.tile .s{font-size:11px; color:var(--accent); margin-top:1px}
+/* ---- belt bars ---- */
+.beltrow{display:flex; align-items:center; gap:8px; margin:6px 0}
+.beltrow .bl{width:64px; font-size:12px; color:var(--text); flex:none}
+.beltrow .track{flex:1; height:12px; background:var(--field); border-radius:6px;
+  overflow:hidden; border:1px solid var(--line); position:relative}
+.beltrow .fill{height:100%; border-radius:6px 0 0 6px; min-width:0}
+.beltrow .bn{width:66px; text-align:right; font-size:11.5px; color:var(--mute);
+  flex:none; font-variant-numeric:tabular-nums}
+/* ---- lock list ---- */
+#lockControls{position:sticky; top:calc(env(safe-area-inset-top) + 58px); z-index:20;
+  background:var(--bg); padding:4px 0 8px; margin:0 0 4px}
+.beltchips{display:flex; gap:6px; overflow-x:auto; padding:8px 2px 2px; scrollbar-width:none}
+.beltchips::-webkit-scrollbar{display:none}
+.chip{flex:none; font-size:12px; padding:5px 11px; border-radius:18px;
+  background:var(--panel2); color:var(--mute); border:1px solid var(--line); font-weight:600}
+.chip.on{background:var(--accent); color:#20140a; border-color:var(--accent)}
+.chip .dot{display:inline-block; width:8px; height:8px; border-radius:50%;
+  margin-right:5px; border:1px solid rgba(255,255,255,.35); vertical-align:1px}
+ul.list{list-style:none; margin:0; padding:0}
+ul.list li{display:flex; gap:10px; align-items:center; background:var(--panel);
+  border:1px solid var(--line); border-radius:12px; padding:8px 10px; margin-bottom:7px}
+ul.list li:active{background:var(--sel)}
+.thumb{width:46px; height:46px; border-radius:9px; background:var(--field);
+  object-fit:cover; flex:none; border:1px solid var(--line)}
+.thumb.ph{display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:16px}
+.lname{font-size:14px; font-weight:600; line-height:1.25; word-break:break-word}
+.lmeta{display:flex; gap:7px; align-items:center; margin-top:3px; flex-wrap:wrap}
+.beltpill{font-size:10.5px; padding:1px 7px; border-radius:12px; background:var(--panel2);
+  color:var(--text); border:1px solid var(--line); white-space:nowrap}
+.beltpill .dot{display:inline-block; width:7px; height:7px; border-radius:50%;
+  margin-right:4px; border:1px solid rgba(255,255,255,.4)}
+.stars{color:var(--accent); font-size:11px; letter-spacing:1px; white-space:nowrap}
+.badges{margin-left:auto; display:flex; flex-direction:column; gap:3px; align-items:flex-end; flex:none}
+.badge{font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:9px; letter-spacing:.4px}
+.b-own{background:rgba(63,185,80,.16); color:var(--deal); border:1px solid rgba(63,185,80,.4)}
+.b-wish{background:rgba(224,162,49,.14); color:var(--accent); border:1px solid rgba(224,162,49,.4)}
+.b-bz{background:rgba(62,113,189,.16); color:#7ea9e0; border:1px solid rgba(62,113,189,.45)}
+/* ---- detail sheet ---- */
+#sheetWrap{position:fixed; inset:0; z-index:60; display:none}
+#sheetWrap.open{display:block}
+#sheetBack{position:absolute; inset:0; background:rgba(0,0,0,.55)}
+#sheet{position:absolute; left:0; right:0; bottom:0; max-height:86vh; overflow-y:auto;
+  background:var(--panel); border-radius:18px 18px 0 0; border:1px solid var(--line);
+  padding:14px 14px calc(20px + env(safe-area-inset-bottom))}
+#sheet .grab{width:38px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 12px}
+#sheetImg{width:100%; max-height:250px; object-fit:contain; border-radius:12px;
+  background:var(--field); border:1px solid var(--line)}
+.bzrow{background:var(--field); border:1px solid var(--line); border-radius:10px;
+  padding:9px 10px; margin-top:8px; font-size:13px}
+.bzrow .p{color:var(--deal); font-weight:700}
+.bzrow a{color:var(--accent); text-decoration:none; font-weight:600}
+/* ---- compare results ---- */
+.orow{display:flex; align-items:center; gap:8px; background:var(--panel);
+  border:1px solid var(--line); border-radius:11px; padding:9px 11px; margin-bottom:6px; font-size:13.5px}
+.orow a{color:var(--accent); text-decoration:none; font-weight:650}
+.orow.tap{cursor:pointer}
+.orow.tap:active{background:var(--sel)}
+.grphead{font-size:11px; color:var(--accent); letter-spacing:.8px; text-transform:uppercase;
+  font-weight:650; margin:14px 2px 6px}
+/* ---- bottom nav ---- */
+nav{position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex;
+  background:rgba(30,36,41,.97); backdrop-filter:blur(8px);
+  border-top:1px solid var(--line); padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1; background:none; border:none; color:var(--mute); font-size:10.5px;
+  font-weight:650; padding:5px 2px; display:flex; flex-direction:column; align-items:center; gap:3px}
+nav button svg{width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round}
+nav button.on{color:var(--accent)}
+/* ---- onboarding ---- */
+#onboard{position:fixed; inset:0; z-index:80; background:var(--bg); display:none;
+  padding:calc(30px + env(safe-area-inset-top)) 20px 30px; overflow-y:auto}
+#onboard.open{display:block}
+#onboard h1{font-size:22px; margin:0 0 4px}
+#onboard h1 span{color:var(--accent)}
+.msg{font-size:12.5px; margin-top:8px; min-height:16px}
+.msg.err{color:var(--bad)} .msg.ok{color:var(--deal)}
+a.plain{color:var(--accent); text-decoration:none}
+.notice{background:rgba(224,162,49,.08); border:1px solid rgba(224,162,49,.35);
+  border-radius:10px; padding:9px 11px; font-size:12.5px; color:var(--text); margin-bottom:10px}
+.notice.bad{background:rgba(242,84,91,.08); border-color:rgba(242,84,91,.4)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdrtop">
+    <h1>Lock <span>Hunter</span> <span style="font-weight:400;color:var(--mute);font-size:12px">companion</span></h1>
+    <div class="hdrver" id="hdrVer"></div>
+  </div>
+  <div class="sub" id="hdrSub">catalog loading…</div>
+</header>
+
+<main>
+
+<!-- ================= LOCKS ================= -->
+<section class="view active" id="view-locks">
+  <div id="lockControls">
+    <div class="row">
+      <input type="search" id="lockFind" class="grow" placeholder="Find a lock…">
+      <select id="lockShow" style="width:118px; flex:none">
+        <option value="all">All locks</option>
+        <option value="own">I own</option>
+        <option value="wish">Wishlist</option>
+      </select>
+    </div>
+    <div class="beltchips" id="beltChips"></div>
+  </div>
+  <div class="muted" id="lockCount" style="margin:2px 2px 8px"></div>
+  <ul class="list" id="lockList"></ul>
+</section>
+
+<!-- ================= COLLECTION ================= -->
+<section class="view" id="view-collection">
+  <div class="card" id="profileCard">
+    <h2>My LPU profile</h2>
+    <div id="profileBody"></div>
+  </div>
+  <div class="tiles" id="collTiles"></div>
+  <div class="card">
+    <h2>Belt progress</h2>
+    <div id="beltBars"></div>
+    <div class="muted" id="beltNote" style="margin-top:6px"></div>
+  </div>
+  <div class="card">
+    <h2>Rarest you own</h2>
+    <div id="rarestOwn"></div>
+  </div>
+  <div class="card">
+    <h2>Rarest you're missing</h2>
+    <div id="rarestMiss"></div>
+  </div>
+  <div class="card">
+    <h2>This page</h2>
+    <div class="muted" id="aboutBox"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="small" id="wipeBtn">Clear local data</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMPARE ================= -->
+<section class="view" id="view-compare">
+  <div class="card">
+    <h2>Compare collections</h2>
+    <div class="muted" style="margin-bottom:8px">Paste another collector's lpubelts profile link to compare their collection with yours. Find collectors on the
+      <a class="plain" href="https://lpubelts.com/#/leaderboard/locks" target="_blank" rel="noopener">LPU leaderboard</a>.</div>
+    <div id="cmpWebNote" class="msg" style="display:none"></div>
+    <input type="url" id="cmpUrl" placeholder="https://lpubelts.com/#/profile/…">
+    <div class="row" style="margin-top:8px">
+      <button class="primary grow" id="cmpBtn">Compare</button>
+    </div>
+    <div class="msg" id="cmpMsg"></div>
+  </div>
+  <div id="cmpOut"></div>
+</section>
+
+</main>
+
+<!-- detail sheet -->
+<div id="sheetWrap">
+  <div id="sheetBack"></div>
+  <div id="sheet">
+    <div class="grab"></div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- onboarding -->
+<div id="onboard">
+  <h1>Lock <span>Hunter</span></h1>
+  <div class="muted" style="margin-bottom:16px" id="obVer">phone companion</div>
+  <div class="card">
+    <h2>Sync your collection</h2>
+    <div class="muted" style="margin-bottom:10px">
+      Paste your <a class="plain" href="https://lpubelts.com" target="_blank" rel="noopener">lpubelts.com</a>
+      profile link and your owned locks + wishlist load from LPU.
+      (Open lpubelts.com, go to your profile, copy the address.) You can always change it
+      later on the <b>Collection</b> tab.
+    </div>
+    <div id="obPairRow" class="row" style="display:none;margin-bottom:8px">
+      <input id="obTok" type="text" class="grow" placeholder="Pairing code from your PC" autocapitalize="off" autocomplete="off" spellcheck="false">
+      <button id="obPairGo">Connect</button>
+    </div>
+    <input type="url" id="obUrl" placeholder="https://lpubelts.com/#/profile/…">
+    <div class="row" style="margin-top:10px">
+      <button class="primary grow" id="obGo">Load my collection</button>
+      <button id="obSkip">Skip</button>
+    </div>
+    <div class="msg" id="obMsg"></div>
+  </div>
+  <div class="muted" style="font-size:12px">Your data stays on this phone. Add this page to your home screen (Share → Add to Home Screen) to use it like an app.</div>
+</div>
+
+<script>
+/* =====================================================================
+   LOGIC — pure functions + network, no DOM. Ported line-for-line from
+   lock_hunter.py 6.1.0 (function names cited). Kept DOM-free so the
+   node test harness can run every function against the live dataset.
+   ===================================================================== */
+"use strict";
+const LHC = (() => {
+  const VERSION = "1.9.0";
+  const CANONICAL_BELTS = ["White","Yellow","Orange","Green","Blue","Purple",
+                           "Brown","Red","Black","Unranked"];
+  const BELT_RANK = Object.fromEntries(CANONICAL_BELTS.map((b,i)=>[b,i]));
+  // verbatim from lpu-belt-explorer belts.js via lock_hunter._BELT_COLORS
+  const BELT_COLORS = {White:"#eeeeee",Yellow:"#dcdc1f",Orange:"#e16936",
+    Green:"#34732f",Blue:"#3e71bd",Purple:"#9f21e5",Brown:"#9d6837",
+    Red:"#c52323",Black:"#000000",Unranked:"#000000"};
+  const UNRANKED_GREY = "#8b939b";
+  const URLS = {
+    catalog: ["https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/data.json",
+              "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/data.json"],
+    stats:   ["https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/collectionStatsById.json",
+              "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/collectionStatsById.json"],
+    bazaar:  ["https://data.lpulocks.com/lockbazaar/lockBazaarData.json"],
+  };
+  const BAZAAR_URL = "https://lpulocks.com/#/lockbazaar";
+
+  // ---- _canonical_belt (L5775)
+  function canonicalBelt(raw){
+    raw = String(raw||"").trim();
+    const low = raw.toLowerCase();
+    if (low.startsWith("black")) return "Black";
+    for (const b of CANONICAL_BELTS) if (low === b.toLowerCase()) return b;
+    return "Unranked";
+  }
+  // ---- _disp_belt (L5789)
+  function dispBelt(belt, beltFull){
+    return (belt === "Black" && beltFull) ? beltFull : (belt || "");
+  }
+  // ---- _rarity_stars (L5796) — returns the star COUNT
+  function rarityStars(ownerCount){
+    const n = (ownerCount === null || ownerCount === undefined) ? 0 : Math.trunc(Number(ownerCount));
+    if (n <= 5) return 5;
+    if (n <= 15) return 4;
+    if (n <= 25) return 3;
+    if (n <= 35) return 2;
+    return 1;
+  }
+  const starsTxt = c => "★".repeat(rarityStars(c));
+  // ---- _lpu_slug (L5834)
+  function lpuSlug(text){
+    let out = "";
+    for (const ch of String(text||"")) {
+      if (/[A-Za-z0-9]/.test(ch)) out += ch;
+      else if (ch === " " || ch === "/") out += "_";
+    }
+    return out;
+  }
+  // ---- dataset row mapping (_sync_from_lpu_dataset loop, L5957-5984)
+  function mapCatalog(data, stats){
+    const counts = {};
+    if (stats && typeof stats === "object" && !Array.isArray(stats))
+      for (const [k,v] of Object.entries(stats))
+        if (typeof v === "number" && isFinite(v)) counts[String(k)] = Math.trunc(v);
+    const rows = [];
+    for (const e of (Array.isArray(data) ? data : [])) {
+      if (!e || typeof e !== "object") continue;
+      const lid = String(e.id||"").trim();
+      const parts = [];
+      for (const mm of (e.makeModels||[])) {
+        if (mm && typeof mm === "object") {
+          const t = (String(mm.make||"").trim() + " " + String(mm.model||"").trim()).trim();
+          if (t) parts.push(t.replace(/\s+/g," "));
+        }
+      }
+      const name = parts.join(" / ");
+      if (!lid || !name) continue;
+      const rawBelt = String(e.belt||"").trim();
+      const belt = canonicalBelt(rawBelt);
+      const beltFull = (belt === "Black") ? rawBelt : belt;
+      const page = `https://lpubelts.com/locks/${lid}.html?name=${lpuSlug(parts[0])}`;
+      let img = null;
+      const media = e.media || [];
+      if (media.length && media[0] && typeof media[0] === "object") {
+        img = media[0].thumbnailUrl || media[0].fullSizeUrl || null;
+        if (img && !String(img).startsWith("http")) img = null;
+      }
+      rows.push({id:lid, name, belt, beltFull, page, img,
+                 count: (lid in counts) ? counts[lid] : null,
+                 // extra vs desktop mapper: the dataset's version string
+                 // ("0 (zero) mastered elements") — the only thing that
+                 // tells apart catalog twins like the three EVVA Duals.
+                 version: String(e.version||"").trim() || null});
+    }
+    return rows;
+  }
+  // ---- light fold for page-side matching (subset of _fold L1029: explicit
+  // map + NFKD-diacritic strip + lowercase + non-alnum→space). The desktop's
+  // extra alias/size steps are for messy marketplace titles; bazaar rows are
+  // clean make/model text.
+  const FOLD_MAP = [["ø","o"],["Ø","o"],["æ","ae"],["Æ","ae"],
+    ["œ","oe"],["Œ","oe"],["ß","ss"],["ł","l"],["Ł","l"],
+    ["đ","d"],["Đ","d"],["ð","d"],["Ð","d"],
+    ["þ","th"],["Þ","th"],["ı","i"]];
+  function foldLight(s){
+    s = String(s||"");
+    for (const [a,b] of FOLD_MAP) s = s.split(a).join(b);
+    s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"");
+    return s.toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  }
+  function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"); }
+  // ---- FULL fold, faithful to desktop _fold (L1034): explicit map + NFKD +
+  // drop combining, but KEEP ASCII punctuation and turn non-ASCII into a space
+  // (so the alias/size regexes below see "s&g" and "83/45" exactly as _fold does;
+  // foldLight above strips punctuation and is kept only for the UI find boxes).
+  function fold(s){
+    s = String(s||"");
+    for (const [a,b] of FOLD_MAP) s = s.split(a).join(b);
+    // v1.8.2: drop EVERY combining mark (desktop uses unicodedata.combining,
+    // which is not limited to U+0300-U+036F) and turn C0 controls into spaces
+    // (a title can carry one, and \x01 is the size-seam marker below).
+    s = s.normalize("NFKD").replace(/\p{M}/gu,"");
+    s = s.replace(/[^\x00-\x7f]/g," ").replace(/[\x00-\x1f]/g," ");
+    return s.replace(/\s+/g," ").trim().toLowerCase();
+  }
+  // ---- _norm_sizes: glue digit<delim>digit (83/45, 83-45, 83x45 → 8345).
+  // `seam` (v1.8.2, desktop v7.0.2) leaves a marker where a delimiter was
+  // removed, for the matching copy only — see tokenOccurs.
+  const SIZE_SEAM = "\u0001";
+  const SIZE_DELIM_RE = /(?<=\d)\s*[/xX×✕-]\s*(?=\d)/g;
+  function normSizes(s, seam){
+    return String(s).replace(SIZE_DELIM_RE, seam === undefined ? "" : seam);
+  }
+  // ---- brand aliases → one canonical token, from desktop _BRAND_ALIASES /
+  // _ALIAS_CANON (L1803-1849). Applied longest-alias-first with alnum boundary
+  // guards so multi-word brands survive tokenizing (Mul-T-Lock→mtl,
+  // "Sargent and Greenleaf"→sng). List mirrors the desktop's computed canon.
+  // longest alias first, ties alphabetical — the desktop's _ALIAS_CANON order
+  const ALIAS_CANON = [
+    ["sargent and greenleaf","sng"],["sargent & greenleaf","sng"],["sargent greenleaf","sng"],
+    ["corbin russwin","corbin"],["abloy protec2","protec2"],["burg waechter","burg"],
+    ["burg-waechter","burg"],["carl wittkopp","cawi"],["abloy protec","protec2"],
+    ["burg wachter","burg"],["burg-wachter","burg"],["burgwaechter","burg"],
+    ["burgwachter","burg"],["assa abloy","assa"],["dorma kaba","kaba"],
+    ["mul t lock","mtl"],["mul-t-lock","mtl"],["zeiss ikon","zi"],
+    ["assaabloy","assa"],["dormakaba","kaba"],["mult-lock","mtl"],
+    ["multlock","mtl"],["protec 2","protec2"],["wittkopp","cawi"],
+    ["protec2","protec2"],["russwin","corbin"],["s and g","sng"],
+    ["zi ikon","zi"],["corbin","corbin"],["emhart","emha"],
+    ["s & g","sng"],["zeiss","zi"],["assa","assa"],
+    ["burg","burg"],["cawi","cawi"],["emha","emha"],
+    ["kaba","kaba"],["mtl","mtl"],["s&g","sng"],
+    ["sng","sng"],["zi","zi"]
+  ];
+  const _canonMemo = new Map();
+  function canonAliases(folded){
+    const hit = _canonMemo.get(folded);
+    if (hit !== undefined) return hit;
+    let out = folded;
+    for (const [alias, canon] of ALIAS_CANON)
+      out = out.replace(new RegExp("(?<![a-z0-9])"+escRe(alias)+"(?![a-z0-9])","g"), canon);
+    if (_canonMemo.size > 8000) _canonMemo.clear();
+    _canonMemo.set(folded, out);
+    return out;
+  }
+  const _shortReMemo = new Map();
+  function shortRe(tok){
+    let re = _shortReMemo.get(tok);
+    if (!re) {
+      if (_shortReMemo.size > 4000) _shortReMemo.clear();
+      re = new RegExp("(?<![a-z0-9])"+escRe(tok)+"(?![a-z0-9])");
+      _shortReMemo.set(tok, re);
+    }
+    return re;
+  }
+  // ---- _lock_tokens (L1863) — fold → canon-alias → size-glue → split; keep
+  // single-char model designators (digit always, letter only if UPPERCASE in
+  // the source) and carry non-Latin words through as their own tokens.
+  function tokensOf(name){
+    name = String(name||"");
+    const prepared = normSizes(canonAliases(fold(name)));
+    const keep = new Set();
+    for (const t of name.split(/[^0-9A-Za-z]+/))
+      if (t.length === 1 && (/[0-9]/.test(t) || t === t.toUpperCase())) keep.add(t.toLowerCase());
+    const toks = prepared.split(/[^a-z0-9]+/).filter(t => t && (t.length > 1 || keep.has(t)));
+    // v1.8.2 (desktop v7.0.2): a non-Latin word rides along as its own token
+    // ONLY when fold() erases it (CJK, Cyrillic…); an accented Latin word
+    // ('Wächter') is already in toks as 'wachter' and must not be a literal too.
+    for (const t of name.toLowerCase().split(/[^\p{L}\p{N}_]+/u))
+      if (t.length > 1 && /[^\x00-\x7f]/.test(t) && !fold(t)) toks.push(t);
+    return toks;
+  }
+  const titleWords = tl => new Set(String(tl).split(/[^a-z0-9]+/));
+  // ---- _only_in_part_number (L1937): reject an alpha token that only heads a
+  // long part number ("FUG" in "FUG500010") and isn't the compact spelling of
+  // this very lock ("MTL400").
+  function onlyInPartNumber(tok, tl, toks){
+    const others = toks.filter(t => t !== tok && t);
+    let found = false;
+    for (const w of titleWords(tl)){
+      if (!w.includes(tok)) continue;
+      const tail = w.slice(tok.length);
+      if (!(w.startsWith(tok) && tail.length >= 3 && /^[0-9]{3}/.test(tail))) return false;
+      if (others.some(o => tail.startsWith(o))) return false;
+      if (tail.length <= 4 && /^[0-9]+$/.test(tail)) return false;
+      found = true;
+    }
+    return found;
+  }
+  // ---- _match_tokens (L1887) — EVERY token present, size/alias-tolerant; short
+  // tokens (≤2) must stand alone on boundaries; long alpha tokens can't hide
+  // inside a part number; non-ASCII tokens are checked against the raw title.
+  // Split into foldTitle (the expensive fold→canon→size, run ONCE per row by
+  // matchBazaar) + matchPrepared (per-token check), so the O(rows×locks×comps)
+  // inner loop no longer re-folds every title. Public matchTokens = the two
+  // composed, keeping the exact desktop-equivalent API used by the tests.
+  function foldTitle(title){
+    const raw = String(title == null ? "" : title);
+    const tlRaw = canonAliases(fold(raw));
+    const tl = normSizes(tlRaw);
+    // seam copy: equal to tl when the title had no size delimiters (usual case)
+    const tlSeam = tl.length !== tlRaw.length ? normSizes(tlRaw, SIZE_SEAM) : tl;
+    return { raw, tlRaw, tl, tlSeam };
+  }
+  function matchPrepared(P, toks){
+    if (!toks || !toks.length) return false;
+    let tlNative = null, words = null;
+    for (const tok of toks){
+      if (/[^\x00-\x7f]/.test(tok)){
+        if (tlNative === null) tlNative = P.raw.toLowerCase();
+        if (tlNative.includes(tok)) continue;
+        return false;
+      }
+      const tk = normSizes(canonAliases(tok));
+      if (tok.length <= 2){
+        const re = shortRe(tok);
+        if (re.test(P.tl) || re.test(P.tlRaw)) continue;
+        // seam copy too (v1.8.2): "Mul-T-Lock 7X7 x 2" glues to "772", where
+        // the boundary would look broken; in the seam copy the join is marked
+        if (P.tlSeam !== P.tl && seamRescues(tok, P.tlSeam)) continue;
+        if (tk !== tok && P.tl.includes(tk)) continue;
+        return false;
+      }
+      if (tokenOccurs(tok, tk, P.tl, toks, P.tlSeam)){
+        if (/^[a-z]+$/.test(tok)){
+          if (words === null) words = titleWords(P.tl);
+          if (!words.has(tok) && onlyInPartNumber(tok, P.tl, toks)) return false;
+        }
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+  // ---- _LOOSE_TOKENS / _COMPACT_FILLER / _compact_spelling / _token_occurs
+  // (desktop v7.0.2, A4): boundary-aware presence test for tokens of 3+ chars.
+  // Generic lock nouns and name fillers keep the old anywhere rule; brand and
+  // model tokens must stand on their own — no digit glued to a digit end
+  // ("600" is not in "6000"), letters glued to a letter end only when the whole
+  // word is a compact spelling of this lock ("masterlock", "yalelock") or a
+  // plural ("levers"). Sets are the desktop's, verbatim.
+  const LOOSE_TOKENS = new Set(["lock","locks","padlock","padlocks","key","keys","lever","levers",
+    "cylinder","cylinders","pin","pins","disc","disk","camlock","cabinet","door","rim","safe","mortice",
+    "mortise","deadbolt","tubular","dimple","wafer","chain","shackle","laminated","brass","steel","metal",
+    "combination","cutaway","tool","any","with","and","from","non","out","otherwise","unless","known",
+    "specified","formerly","model","brand","company","corporation","inc","tbd","unranked","generic",
+    "unknown","series","serie","system","systems","clone","look","double","dual","five","six","nine",
+    "round","level","code","magnetic","security","professional","commercial","residential","marine",
+    "home","house","profile","profil"]);
+  // Lock NOUNS only (desktop _COMPACT_FILLER, same order): the compound parts
+  // a seller may glue onto a brand. Name fillers ("any", "series"…) are NOT
+  // here — they are not compound parts.
+  const COMPACT_FILLER = [
+    "vorhangeschloss","hangeschloss","riippulukko","schlossern","cylinders","haengelas","lucchetti","lucchetto",
+    "schlosser","schlussel","candados","cilinder","cilindro","cylinder","cylindre","deadbolt",
+    "hangelas","hangslot","hengelas","padlocks","serrures","tabalukk","zylinder","avaimet",
+    "cabinet","cadenas","camlock","candado","hanglas","mortice","mortise","nycklar",
+    "padlock","schloss","serrure","shackle","tubular","chiave","chiavi","dimple",
+    "kilidi","kladka","klodka","klodki","levers","llaves","nokkel","nyckel",
+    "sloten","slotje","votmed","avain","chain","kilit","klucz","lakat",
+    "lasen","laset","lever","llave","locks","lukko","lukot","lukud",
+    "nogle","wafer","zamek","zamki","clef","cles","disc","disk",
+    "door","keys","klic","kluc","lock","lukk","pins","safe",
+    "slot","voti","cle","key","las","pin","rim","zar"
+  ];
+  const COMPACT_FILLER_SET = new Set(COMPACT_FILLER);
+  const COMPACT_LENS = [...new Set(COMPACT_FILLER.map(t => t.length))].sort((a,b) => b - a);
+  const COMPACT_MAX_WORD = 64;
+  const _compactMemo = new Map();
+  // ---- _compact_spelling (desktop v7.0.2): can the word be tiled end to end
+  // by this search's tokens, lock nouns and digit runs, with an optional
+  // 's'/'es' tail? (Stripping the pieces one by one depended on the order and
+  // shredded tokens that CONTAIN a lock noun — 'classic' holds 'las'.)
+  function compactSpelling(word, toks){
+    if (!word || word.length > COMPACT_MAX_WORD) return false;
+    const pieces = new Set(toks.filter(t => t && !/[^\x00-\x7f]/.test(t)));
+    const key = word + "\u0000" + toks.join(",");
+    const memo = _compactMemo.get(key);
+    if (memo !== undefined) return memo;
+    const lens = [...new Set([...pieces].map(t => t.length).concat(COMPACT_LENS))].sort((a,b) => b - a);
+    const n = word.length;
+    const reach = new Array(n + 1).fill(false);
+    reach[0] = true;
+    for (let i = 0; i < n; i++){
+      if (!reach[i]) continue;
+      let j = i;
+      while (j < n && word[j] >= "0" && word[j] <= "9") j++;
+      if (j > i) reach[j] = true;
+      for (const L of lens){
+        if (i + L > n) continue;
+        const part = word.slice(i, i + L);
+        if (pieces.has(part) || COMPACT_FILLER_SET.has(part)) reach[i + L] = true;
+      }
+    }
+    let out = reach[n];
+    if (!out) for (const t of ["es","s"]) if (word.endsWith(t) && reach[n - t.length]) { out = true; break; }
+    if (_compactMemo.size > 20000) _compactMemo.clear();
+    _compactMemo.set(key, out);
+    return out;
+  }
+  const isDigit = ch => ch >= "0" && ch <= "9";
+  const isAlpha = ch => ch >= "a" && ch <= "z";
+  const isAlnum = ch => isDigit(ch) || isAlpha(ch);
+  const _seamBoundMemo = new Map();
+  function seamBounded(tok){
+    let re = _seamBoundMemo.get(tok);
+    if (!re) {
+      if (_seamBoundMemo.size > 4000) _seamBoundMemo.clear();
+      // the lookBEHIND also refuses a seam: a token sitting AFTER a glue join
+      // is the second operand of a size/quantity ("Master Lock 150x2"), not
+      // the model (desktop v7.0.2 rv-2)
+      re = new RegExp("(?<![a-z0-9" + SIZE_SEAM + "])" + [...tok].map(escRe).join(SIZE_SEAM + "?") + "(?![a-z0-9])", "g");
+      _seamBoundMemo.set(tok, re);
+    }
+    re.lastIndex = 0;
+    return re;
+  }
+  // only a span that CONTAINS a seam says anything new — a plain occurrence
+  // was already judged against the glued and the raw title
+  function seamRescues(tok, hay){
+    const re = seamBounded(tok);
+    let m, i = 0;
+    while (i <= hay.length - tok.length){
+      re.lastIndex = i;
+      m = re.exec(hay);
+      if (!m) return false;
+      if (m[0].includes(SIZE_SEAM)) return true;
+      i = m.index + 1;
+    }
+    return false;
+  }
+  const _seamPatMemo = new Map();
+  function seamPattern(tok){
+    let re = _seamPatMemo.get(tok);
+    if (!re) {
+      if (_seamPatMemo.size > 4000) _seamPatMemo.clear();
+      re = new RegExp([...tok].map(escRe).join(SIZE_SEAM + "?"), "g");
+      _seamPatMemo.set(tok, re);
+    }
+    re.lastIndex = 0;
+    return re;
+  }
+  function tokenOccurs(tok, tk, tl, toks, tlSeam){
+    const cands = [...new Set([tok, tk])].filter(Boolean);
+    if (!cands.length) return false;
+    if (cands.some(c => LOOSE_TOKENS.has(c))) return cands.some(c => tl.includes(c));
+    if (!cands.some(c => tl.includes(c))) return false;
+    const hay = (tlSeam === undefined || tlSeam === null) ? tl : tlSeam;
+    const seamed = hay !== tl && hay.length !== tl.length;
+    for (const c of cands){
+      const headDigit = isDigit(c[0]), tailDigit = isDigit(c[c.length-1]);
+      const headAlpha = isAlpha(c[0]), tailAlpha = isAlpha(c[c.length-1]);
+      const spans = [];
+      if (seamed) {
+        const re = seamPattern(c);
+        let m;
+        while ((m = re.exec(hay)) !== null){
+          spans.push([m.index, m.index + m[0].length]);
+          re.lastIndex = m.index + 1;
+        }
+      } else {
+        let i = hay.indexOf(c);
+        while (i >= 0){ spans.push([i, i + c.length]); i = hay.indexOf(c, i + 1); }
+      }
+      let lastI = null, lastJ = null, lastOk = false;
+      for (const [a, b] of spans){
+        const left = a > 0 ? hay[a-1] : "";
+        const right = b < hay.length ? hay[b] : "";
+        let ok = !((headDigit && isDigit(left)) || (tailDigit && isDigit(right)));
+        if (ok && ((headAlpha && isAlpha(left)) || (tailAlpha && isAlpha(right)))){
+          // one verdict per enclosing word — a long unbroken word would
+          // otherwise be re-scanned for every span inside it
+          if (lastI === null || !(lastI <= a && b <= lastJ)){
+            let i2 = a, j2 = b;
+            while (i2 > 0 && (isAlnum(hay[i2-1]) || hay[i2-1] === SIZE_SEAM)) i2--;
+            while (j2 < hay.length && (isAlnum(hay[j2]) || hay[j2] === SIZE_SEAM)) j2++;
+            lastI = i2; lastJ = j2;
+            lastOk = compactSpelling(hay.slice(i2, j2).split(SIZE_SEAM).join(""), toks);
+          }
+          if (!lastOk) ok = false;
+        }
+        if (ok) return true;
+      }
+    }
+    return false;
+  }
+  function matchTokens(title, toks){
+    if (!title || !toks || !toks.length) return false;
+    return matchPrepared(foldTitle(title), toks);
+  }
+  // ---- _split_catalog_names (L562-605) — EXACT port, incl. the
+  // numeric-fragment reattach ("ABUS 74/40" stays one lock) and keeping the
+  // untouched full name first whenever a split actually happened.
+  function splitCatalogNames(name){
+    name = String(name||"");
+    if (!name || !name.includes("/")) return [name];
+    const parts = name.split(/\s*\/\s*/).map(s=>s.trim()).filter(Boolean);
+    const cleaned = [];
+    for (const p of parts) {
+      if (cleaned.length && /^\d+(\s|$)/.test(p))
+        cleaned[cleaned.length-1] = cleaned[cleaned.length-1] + "/" + p;
+      else cleaned.push(p);
+    }
+    const seen = new Set(), out = [];
+    for (const p of cleaned) {
+      const k = p.toLowerCase();
+      if (p && !seen.has(k)) { seen.add(k); out.push(p); }
+    }
+    const full = name.trim().replace(/\s+/g," ");
+    if (full && !out.some(o => o.toLowerCase() === full.toLowerCase())) out.unshift(full);
+    return out.length ? out : [name];
+  }
+
+  // ---- bazaar helpers (_bz_* L6375-6403)
+  const bzSeller = e => String((e&&(e.sellerName||e.name))||"").trim();
+  const bzMake   = e => String((e&&(e.make||e.sheetMake))||"").trim();
+  const bzModel  = e => String((e&&(e.model||e.sheetModel))||"").trim();
+  const bzBelt   = e => String((e&&(e.belt||e.lockBelt))||"").trim();
+  const bzLockName = e => String((e&&e.lpubeltsName)||"").trim();
+  const bzPrice  = e => String((e&&e.price)||"").trim();
+  // ---- _bazaar_entry_key (L6448) — EXACT port; snapshot compatibility
+  function bzEntryKey(e){
+    const u = String((e&&e.url)||"").trim();
+    if (u) return "u:" + u;
+    const seller = bzSeller(e).toLowerCase();
+    let lock = (bzLockName(e) || (bzMake(e)+" "+bzModel(e))).trim().toLowerCase();
+    lock = lock.replace(/\s+/g," ");
+    const digits = bzPrice(e).replace(/[^0-9]/g,"");
+    return "c:" + [seller,lock,digits].join("|");
+  }
+  // Per-LOCK bazaar link. Mirrors the belt explorer's OWN "VIEW LISTINGS FOR THIS
+  // LOCK" button (lpu-belt-explorer OpenLinkToLockbazaarButton.jsx), which opens
+  //   https://lpulocks.com/#/lockbazaar?search=<catalogLockId>&name=<safeName>
+  // The bazaar fuzzy-matches ?search= against each entry (keys ['fuzzy','id'] in
+  // lock-trackers DataProviderLB.jsx); its entry ids are "<catalogLockId>-<sellerId>",
+  // so searching the 8-hex catalog id opens exactly that lock's listings — robust for
+  // slash-joined multi-name locks where ?search=<name> matched nothing. NOTE: on the
+  // bazaar, ?id= and ?name= are destructured out and NEVER read (id is inert there —
+  // it is only the query key of the SEPARATE share.lpubelts.com page), so the old
+  // ?id= link opened the unfiltered bazaar. ?search= is the correct key.
+  function bazaarLockUrl(lock){
+    if (!lock || !lock.id) return BAZAAR_URL;
+    const safeName = String(lock.name || "").replace(/[\s/]/g, "_").replace(/\W/g, "");
+    return `${BAZAAR_URL}?search=${encodeURIComponent(lock.id)}&name=${safeName}`;
+  }
+  // ---- feed → flat listings (desktop accepts list, {listings}, nested validListings)
+  function collectListings(data){
+    const out = [];
+    const seen = new Set();
+    (function walk(node){
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      if (!node || typeof node !== "object") return;
+      for (const [k,v] of Object.entries(node)) {
+        if ((k === "listings" || k === "validListings") && Array.isArray(v)) {
+          for (const row of v)
+            if (row && typeof row === "object" && !seen.has(row)) { seen.add(row); out.push(row); }
+        } else walk(v);
+      }
+    })(data);
+    if (!out.length && Array.isArray(data))
+      for (const row of data) if (row && typeof row === "object") out.push(row);
+    return out;
+  }
+  const isLockListing = e => !e.listingType || String(e.listingType).toLowerCase() === "lock";
+  // ---- match bazaar rows to catalog locks (bazaar_entries_for_lock rule,
+  // L6347: any name-component's tokens all present in the row's lock text;
+  // belt word narrows when both sides state one). The desktop runs this
+  // per-LOCK, so one bazaar row can legitimately appear under several locks
+  // ("Abloy Protec2" row under both "Abloy Protec" and "Abloy Protec2");
+  // byLock mirrors that. rowLock (the row's own label/link) takes the most
+  // specific match: exact lpubeltsName first, else highest matched token
+  // count, tie broken by longer lock name.
+  function matchBazaar(listings, catalog){
+    const byFold = new Map();
+    for (const lock of catalog)
+      for (const comp of splitCatalogNames(lock.name)) {
+        const f = foldLight(comp);
+        if (f && !byFold.has(f)) byFold.set(f, lock);
+      }
+    const lockToks = catalog.map(lock =>
+      ({lock, beltWord: (lock.belt||"").split(" ")[0].toLowerCase(),
+        comps: splitCatalogNames(lock.name).map(tokensOf).filter(t=>t.length)}));
+    const byLock = new Map();
+    const rowLock = new Map();
+    const push = (lock, i) => {
+      if (!byLock.has(lock.id)) byLock.set(lock.id, []);
+      byLock.get(lock.id).push(i);
+    };
+    listings.forEach((row, i) => {
+      if (!isLockListing(row)) return;
+      const lbn = bzLockName(row);
+      const exact = lbn ? (byFold.get(foldLight(lbn)) || null) : null;
+      // fold+canon+size the row text ONCE here (not per lock) — see foldTitle/matchPrepared.
+      // Fold first so P mirrors the desktop's bazaar_entries_for_lock, which token-matches
+      // against _fold(rowtext) (non-ASCII already stripped) — keeps the match set identical.
+      const P = foldTitle(fold(bzMake(row)+" "+bzModel(row)+" "+lbn));
+      const rowBelt = bzBelt(row).toLowerCase();
+      let best = null, bestScore = -1;
+      const hits = new Set();
+      if (P.tl) {
+        for (const {lock, beltWord, comps} of lockToks) {
+          if (beltWord && rowBelt && !rowBelt.includes(beltWord)) continue;
+          let score = -1;
+          for (const toks of comps)
+            if (matchPrepared(P, toks) && toks.length > score) score = toks.length;
+          if (score >= 0) {
+            hits.add(lock);
+            if (score > bestScore ||
+                (score === bestScore && best && lock.name.length > best.name.length)) {
+              best = lock; bestScore = score;
+            }
+          }
+        }
+      }
+      if (exact) hits.add(exact);
+      if (!hits.size) return;
+      for (const lock of hits) push(lock, i);
+      rowLock.set(i, exact || best || hits.values().next().value);
+    });
+    return {byLock, rowLock};
+  }
+
+  // ---- LPU's profile service (desktop v7.0.1: LPU_PROFILE_API /
+  // LPU_APP_TOKEN / _lpu_api_payload / _lpu_api_ids / fetch_profile_via_api).
+  // v1.8.4: the page reads a collection itself instead of asking the PC for
+  // it, so pasting a profile link works with the PC off (and on the hosted
+  // copy, which has no PC at all). ONE GET per sync, LPU's own endpoint,
+  // Lock Hunter's own service token — never LPU's database.
+  const LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/";
+  const LPU_APP_TOKEN = "cdfac03d";
+  function lpuProfileUrl(uid, token){
+    return LPU_PROFILE_API + "?token=" + encodeURIComponent(token || LPU_APP_TOKEN) +
+           "&id=" + encodeURIComponent(String(uid || ""));
+  }
+  // _lpu_api_payload: pick the payload object out of their response,
+  // whatever its position.
+  function lpuPayload(data){
+    if (data && typeof data === "object" && !Array.isArray(data)) return data;
+    if (Array.isArray(data)){
+      for (const el of data)
+        if (el && typeof el === "object" && !Array.isArray(el)
+            && ("collections" in el || "status" in el)) return el;
+    }
+    return null;
+  }
+  // _lpu_api_ids
+  function lpuIds(collections, keys){
+    const out = new Set();
+    for (const k of keys){
+      const v = (collections || {})[k];
+      if (Array.isArray(v))
+        for (const x of v)
+          if ((typeof x === "string" || typeof x === "number") && String(x)) out.add(String(x));
+    }
+    return out;
+  }
+  // The body of fetch_profile_via_api after the HTTP call: same shape checks,
+  // same refusals, same wording. Throws Error with `.kind` set to "rejected"
+  // where the desktop raises ProfileKeyRejected. An EMPTY collection is a
+  // valid answer, not an error (desktop review B1).
+  function lpuProfileFromResponse(uid, data){
+    const payload = lpuPayload(data);
+    if (!payload) throw new Error("unexpected response shape from the profile service");
+    // str(payload.get("status") or ""): only a string or a number reads as a
+    // status; anything else stringifies to something that can't start "200"
+    const rawSt = payload.status;
+    const st = (!rawSt) ? ""
+             : (typeof rawSt === "string") ? rawSt
+             : (typeof rawSt === "number") ? String(rawSt)
+             : JSON.stringify(rawSt);
+    if (st && st.indexOf("200") !== 0){
+      if (st.indexOf("418") === 0)
+        throw new Error("LPU has no profile with that id — check the profile link");
+      if (st.indexOf("401") === 0 || st.indexOf("403") === 0){
+        const e = new Error("LPU's profile service refused this request (" + st + ").");
+        e.kind = "rejected"; throw e;
+      }
+      throw new Error("profile service said: " + st);
+    }
+    const got = String(payload.userId || "");
+    if (got && got !== String(uid))
+      throw new Error("the profile service returned a different member (" + got +
+                      ") than the one requested (" + uid + ") — not using it");
+    // `cols.get(...)` on the desktop: a truthy non-dict raises there, so it is
+    // a bad shape here too — never an empty collection we would then SAVE.
+    let cols = payload.collections;
+    if (!cols || (Array.isArray(cols) && !cols.length)) cols = {};
+    else if (typeof cols !== "object" || Array.isArray(cols))
+      throw new Error("unexpected response shape from the profile service");
+    return { own: lpuIds(cols, ["own", "safelocksOwn"]),
+             wish: lpuIds(cols, ["wishlist"]) };
+  }
+
+  // ---- extract_profile_uid (L6665)
+  // ---- id parsing: EXACT twins of lock_hunter.py (v7.0.3). THREE forms:
+  //   1. the lpubelts.com profile link   .../#/profile/<id>[?name=...]
+  //   2. the profile service URL itself  .../API/profile/?token=<t>&id=<id>
+  //   3. the bare member id              <id>
+  // Form 2 used to be REJECTED: the pattern wanted the id straight after
+  // "profile/", and in the service URL what follows is "?token=" - so
+  // pasting the very URL the app builds got you "that doesn't look like an
+  // LPU profile link" and no request was ever made (Ferf, 2026-08-19).
+  //
+  // The ONE whitespace set both sides strip. String.trim() and Python's
+  // str.strip() do NOT agree and the gap is invisible on screen: JS strips a
+  // BOM but leaves \x1c-\x1f and \x85; Python does the opposite. Keep this
+  // string character for character identical to _PROFILE_TRIM in the Python.
+  const PROFILE_TRIM = " \t\n\u000b\f\r\u001c\u001d\u001e\u001f\u0085\u00a0\u1680" +
+    "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007" +
+    "\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+  function profileTrim(v){
+    const s = String(v || "");
+    let a = 0, b = s.length;
+    while (a < b && PROFILE_TRIM.indexOf(s.charAt(a)) >= 0) a++;
+    while (b > a && PROFILE_TRIM.indexOf(s.charAt(b - 1)) >= 0) b--;
+    return s.slice(a, b);
+  }
+  // Case-insensitivity is spelled out per character rather than with /i:
+  // Python's re.IGNORECASE also folds the CHARACTER CLASS (it matches U+017F
+  // and U+212A inside [A-Za-z0-9_-]) where JS /i does not, so the twins
+  // returned DIFFERENT ids for the same paste. Keep these literal.
+  const RE_PROFILE_PATH = /[Pp][Rr][Oo][Ff][Ii][Ll][Ee]\/([A-Za-z0-9_-]{10,})/;
+  const RE_ID_PARAM = /[?&][Ii][Dd]=([A-Za-z0-9_-]{10,})/;
+  // A bare id arrives with no context to prove it is one, so it has to LOOK
+  // like one: an LPU member id is 28 alphanumeric characters.
+  // Unbounded, this accepted any 10+ of [A-Za-z0-9_-] - so an API key, a
+  // password, or this app's own pairing token pasted into the wrong box was
+  // forwarded to a service whose notice says every request is logged.
+  const RE_BARE_UID = /^[A-Za-z0-9]{24,36}$/;
+  function extractUid(url){
+    const s = profileTrim(url);
+    if (!s) return null;
+    let m = RE_PROFILE_PATH.exec(s);
+    if (m) return m[1];
+    m = RE_ID_PARAM.exec(s);
+    if (m) return m[1];
+    if (RE_BARE_UID.test(s)) return s;
+    return null;
+  }
+  // twin of canonical_profile_url. A link already spelling the path the
+  // canonical way is kept exactly as pasted; anything else carrying an id
+  // is rewritten, so what we SAVE is always a real link (the "open profile"
+  // tap needs one) and always one shape.
+  function canonicalProfileUrl(url){
+    const uid = extractUid(url);
+    if (!uid) return "";
+    const s = profileTrim(url);
+    // Keep the member's own link verbatim only when the whole string IS a
+    // link spelling the path the canonical way. "my link https://…/profile/x
+    // thanks" used to be stored whole, shown in Settings, pushed to the phone,
+    // and then failed the ^https?:// test that gates "open profile".
+    if (/^https?:\/\//i.test(s) && s.indexOf(" ") < 0 &&
+        s.indexOf("profile/") >= 0 && RE_PROFILE_PATH.test(s)) return s;
+    return "https://lpubelts.com/#/profile/" + uid;
+  }
+  // ---- network (fetchFn injectable for tests)
+  async function fetchJson(url, opts, fetchFn){
+    const f = fetchFn || fetch;
+    const r = await f(url, Object.assign({cache:"no-store"}, opts||{}));
+    if (!r.ok) {
+      let body = "";
+      try { body = (await r.text()).slice(0, 200).replace(/\s+/g, " ").trim(); } catch (e) {}
+      throw new Error("HTTP " + r.status + (body ? " — " + body : ""));
+    }
+    return r.json();
+  }
+  async function fetchFirstJson(urls, fetchFn){
+    let last = null;
+    for (const u of urls) {
+      try { return {data: await fetchJson(u, null, fetchFn), url: u}; }
+      catch (ex) { last = ex; }
+    }
+    throw last || new Error("no url worked");
+  }
+  const profileUrlFor = (uid, name) =>
+    `https://lpubelts.com/#/profile/${uid}?name=${encodeURIComponent(String(name||"").replace(/ /g,"_"))}&collection=Own`;
+  // Open the Lock Bazaar filtered to ONE seller's listings. The bazaar treats every
+  // non-exempt query key as a strict field-equality filter, and sellerName is NOT
+  // exempt (desktop _bz_url) — so ?sellerName=<name> shows exactly that seller's
+  // listings. Falls back to viewSeller=<uid> when only an id is known.
+  function bazaarSellerUrl(name, uid){
+    const nm = String(name||"").trim();
+    if (nm) return `${BAZAAR_URL}?sellerName=${encodeURIComponent(nm)}`;
+    if (uid) return `${BAZAAR_URL}?viewSeller=${encodeURIComponent(uid)}`;
+    return BAZAAR_URL;
+  }
+
+  return {VERSION, CANONICAL_BELTS, BELT_RANK, BELT_COLORS, UNRANKED_GREY,
+          URLS, BAZAAR_URL,
+          canonicalBelt, dispBelt, rarityStars, starsTxt, lpuSlug, mapCatalog,
+          foldLight, fold, normSizes, canonAliases, tokensOf, matchTokens, splitCatalogNames,
+          bzSeller, bzMake, bzModel, bzBelt, bzLockName, bzPrice,
+          bzEntryKey, bazaarLockUrl, collectListings, isLockListing, matchBazaar,
+          extractUid, canonicalProfileUrl, profileTrim,
+          LPU_PROFILE_API, LPU_APP_TOKEN, lpuProfileUrl, lpuPayload, lpuIds,
+          lpuProfileFromResponse,
+          fetchJson, fetchFirstJson,
+          profileUrlFor, bazaarSellerUrl};
+})();
+if (typeof globalThis !== "undefined") globalThis.LHC = LHC;
+</script>
+
+<script>
+/* =====================================================================
+   UI — everything below touches the DOM. Skipped by the node tests.
+   ===================================================================== */
+"use strict";
+(() => {
+if (typeof document === "undefined") return;   // node test harness guard
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- storage (all guarded — quota / private-mode safe) ---------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem("lhc_"+k);
+                   return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem("lhc_"+k, JSON.stringify(v)); return true; }
+             catch(e){ return false; } },
+  del(k){ try { localStorage.removeItem("lhc_"+k); } catch(e){} },
+};
+
+/* ---------- state ---------- */
+const S = {
+  catalog: [], byId: new Map(),
+  own: new Set(store.get("own", [])),
+  wish: new Set(store.get("wish", [])),
+  profile: store.get("profile", null),           // {uid,url,ts,ownN,wishN,mine}
+  listings: [], bzMatch: null,                   // {byLock,rowLock}
+  cmpResults: null,
+  feeds: {catalog:{st:"…"}, stats:{st:"…"}, bazaar:{st:"…"}},
+  view: "locks", beltFilter: "All",
+};
+
+/* ---------- feed status ---------- */
+const FEED_LABELS = {catalog:"Catalog", stats:"Rarity", bazaar:"Bazaar"};
+function setFeed(name, st, detail){
+  S.feeds[name] = {st, detail: detail||""};
+  const pills = Object.entries(S.feeds).map(([k,v]) => {
+    const cls = v.st === "ok" ? "ok" : v.st === "fail" ? "fail" : v.st === "warn" ? "warn" : "";
+    const mark = v.st === "ok" ? "✓" : v.st === "fail" ? "✗" : "…";
+    return `<span class="pill ${cls}" title="${esc(v.detail)}">${FEED_LABELS[k]} ${mark}</span>`;
+  }).join("");
+  const _fp = $("feedPills"); if (_fp) _fp.innerHTML = pills;
+  const fails = Object.entries(S.feeds).filter(([,v])=>v.st==="fail");
+  $("hdrSub").textContent = fails.length
+    ? fails.map(([k,v])=>`${FEED_LABELS[k]}: ${v.detail}`).join("  ·  ")
+    : (S.catalog.length ? `${S.catalog.length} locks in catalog` : "loading…");
+  renderAbout();
+}
+function renderAbout(){
+  const rows = Object.entries(S.feeds).map(([k,v]) => {
+    const mark = v.st === "ok" ? "✓" : v.st === "fail" ? "✗" : v.st === "warn" ? "!" : "…";
+    return `${FEED_LABELS[k]}: ${mark} ${esc(v.detail||"")}`;
+  }).join("<br>");
+  $("aboutBox").innerHTML =
+    `Lock Hunter phone companion v${LHC.VERSION} — browsing, collection and compare;` +
+    ` live searches run through Lock Hunter on your PC.<br><br>` +
+    `<b>Data feeds</b> (this open):<br>${rows}` +
+    (S.feeds.bazaar.st === "fail"
+      ? `<br><br><span style="color:var(--bad)">A feed is blocked from this page's origin — tell Claude which one and the mirror fallback gets built.</span>`
+      : "");
+}
+
+/* ---------- boot loads ---------- */
+function setCatalog(rows){
+  // ONE place the catalog lands, so S.byId can never go stale — the tiles
+  // and Compare all read it (a cached-load early return once skipped it and
+  // every byId consumer silently saw an empty map).
+  S.catalog = rows;
+  S.byId = new Map(rows.map(l => [l.id, l]));
+}
+async function loadCatalog(force){
+  const cached = store.get("catalog", null);
+  if (!force && cached && cached.v === 1 && Date.now() - cached.ts < 86400e3 &&
+      Array.isArray(cached.rows) && cached.rows.length >= 500) {
+    setCatalog(cached.rows);
+    setFeed("catalog","ok",`${cached.rows.length} locks (cached)`);
+    setFeed("stats", cached.hadStats ? "ok" : "warn", cached.hadStats ? "collector counts loaded" : "counts unavailable");
+    return;
+  }
+  try {
+    const {data} = await LHC.fetchFirstJson(LHC.URLS.catalog);
+    let stats = null;
+    try { stats = (await LHC.fetchFirstJson(LHC.URLS.stats)).data;
+          setFeed("stats","ok","collector counts loaded"); }
+    catch(e){ setFeed("stats","warn","counts unavailable — rarity defaults to 5★"); }
+    const rows = LHC.mapCatalog(data, stats);
+    if (rows.length < 500) throw new Error("dataset too small ("+rows.length+")");
+    setCatalog(rows);
+    store.set("catalog", {v:1, ts:Date.now(), rows, hadStats: !!stats});
+    setFeed("catalog","ok",`${rows.length} locks (live)`);
+  } catch(ex) {
+    if (cached && Array.isArray(cached.rows) && cached.rows.length) {
+      setCatalog(cached.rows);
+      setFeed("catalog","warn","using saved copy — refresh failed: "+ex.message);
+    } else setFeed("catalog","fail", ex.message);
+  }
+}
+async function loadBazaar(){
+  try {
+    const {data} = await LHC.fetchFirstJson(LHC.URLS.bazaar);
+    S.listings = LHC.collectListings(data);
+    if (!S.listings.length) throw new Error("feed empty/unexpected");
+    setFeed("bazaar","ok",`${S.listings.length} listings`);
+    if (S.catalog.length) S.bzMatch = LHC.matchBazaar(S.listings, S.catalog);
+    // (v1.8.3, C3: the "new since last visit" bookkeeping that used to sit
+    // here was dead — the phone has had no Bazaar browse view since v1.0.3,
+    // so nothing ever rendered it, and the snapshot was written once and
+    // never advanced. Its stored keys are dropped at boot.)
+  } catch(ex) { setFeed("bazaar","fail", ex.message); }
+}
+/* ---------- profile sync ---------- */
+// v1.8.4 (per Ferf): your collection comes from your own LPU PROFILE LINK,
+// read here on the phone — one GET to LPU's profile service with Lock
+// Hunter's own token, exactly the call the desktop makes. It works with the
+// PC switched off and on the hosted copy, which has no PC at all. LPU's
+// DATABASE is still never touched; v1.7.0-1.8.3 asked the PC for the
+// collection instead, which meant the hosted copy could not sync at all.
+// v1.8.0: say what is actually wrong, depending on where we are (B6). Since
+// v1.8.4 this is only for the features that still NEED the PC — Compare and
+// live search; the collection no longer does.
+function pcStateMessage(feature){
+  if (typeof LAN === "undefined" || !LAN_MODE) {
+    return feature + " runs through Lock Hunter on your PC. Open the copy your PC serves — " +
+      "the address under Settings… → Phone link → Set up… (same Wi-Fi) — to use it. " +
+      "(Your own collection loads from your profile link, read through your PC.)";
+  }
+  if (LAN.ok) return "";
+  if (!LAN.token) return feature + " needs your PC: enter the pairing code from Lock Hunter first (Search tab, or the box in the first-run card).";
+  if (LAN.rejected) return "Your PC rejected the saved pairing code — enter the current one (Search tab; Lock Hunter → Settings… → Phone link → Set up…).";
+  return "Can't reach your PC right now — make sure Lock Hunter is open and your phone is on the same Wi-Fi, then try again.";
+}
+// The profile link this phone should use: what was just typed, else what is
+// saved here, else the link the PC has (so a paired phone syncs with nothing
+// typed at all, as it did before v1.8.4).
+// v1.9.0 added `mine` to the stored profile. A profile written by an older
+// build has no such key, and reading that as false would hand the PC's
+// member to a phone that had deliberately chosen its own - silently, on the
+// first background sync, overwriting the saved link with no undo and no
+// message. Anything stored before this release keeps working exactly as it
+// did: treat it as this phone's own choice. The new follow-the-PC behaviour
+// starts the first time someone taps "use my PC's profile".
+if (S.profile && S.profile.url && S.profile.mine === undefined) S.profile.mine = true;
+function profileLinkFor(url){
+  if (url) return String(url).trim();
+  // v1.9.0: the PC's own uid counts as a link now - extractUid takes a bare
+  // id - so a PC that advertises {uid} without {url} no longer dead-ends the
+  // phone at "paste your profile link" with the box hidden.
+  const pc = String((typeof LAN !== "undefined" && LAN.profile &&
+                     (LAN.profile.url || LAN.profile.uid)) || "").trim();
+  // v1.8.4's rule was "a profile chosen HERE survives every reconnect", and
+  // it still does - but ONLY when this phone actually chose it. Without that
+  // distinction a phone that merely inherited profile A from the PC kept
+  // re-syncing A forever after the desktop moved to B, and the card blamed
+  // the user for an override they never made.
+  const mine = !!(S.profile && S.profile.mine && S.profile.url);
+  if (!mine && pc) return pc;
+  return String((S.profile && S.profile.url) || pc || "").trim();
+}
+// ONE GET to LPU's profile service. A browser can refuse this in a way the
+// desktop never sees — if LPU's endpoint sends no CORS header the request is
+// blocked before it leaves, and fetch rejects with a bare TypeError. Say so
+// in words instead of "failed to fetch".
+function lpuBlocked(detail){
+  const e = new Error(detail || "this phone couldn't reach LPU's profile service " +
+    "(no answer, or your browser blocked the request). Check you're online — " +
+    "if it keeps happening, sync on the PC instead and the phone will pick it up.");
+  e.kind = "blocked"; return e;
+}
+// Was the service unreachable, or reachable but refused to the page? A
+// no-cors request succeeds (opaquely) when the host answered and only the
+// CORS rule stopped us reading it — so we can say which it was instead of
+// guessing. Never throws; worst case we keep the general wording.
+async function lpuReachableButBlocked(uid){
+  try {
+    const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    const timer = ac ? setTimeout(() => ac.abort(), 8000) : null;
+    try {
+      await fetch(LHC.lpuProfileUrl(uid), ac ? {mode: "no-cors", cache: "no-store", signal: ac.signal}
+                                             : {mode: "no-cors", cache: "no-store"});
+      return true;
+    } finally { if (timer) clearTimeout(timer); }
+  } catch (e) { return false; }
+}
+async function fetchProfileFromLPU(uid){
+  // the desktop passes timeout=30 to requests.get; a phone on a half-open
+  // Wi-Fi link would otherwise sit on "Reading your collection…" for ever.
+  // The guard has to cover the BODY as well as the headers: fetch() resolves
+  // the moment the headers land, so cancelling the abort there left the body
+  // read unbounded — a response that stops mid-stream hung the sync, and with
+  // it the hello this sync runs inside (Connect and Compare with it).
+  const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), 20000) : null;
+  try {
+    let r;
+    try {
+      r = await fetch(LHC.lpuProfileUrl(uid), ac ? {cache: "no-store", signal: ac.signal} : {cache: "no-store"});
+    } catch (ex) {
+      throw lpuBlocked(await lpuReachableButBlocked(uid)
+        ? ("LPU's profile service answered, but your browser is not allowed to read it " +
+           "from a page (LPU sends no cross-origin header). Lock Hunter on your PC can " +
+           "read it for you — " + (LAN_MODE
+             ? "make sure Lock Hunter is open on your PC and tap this again."
+             : "open the copy your PC serves (Settings… → Phone link → Set up…)."))
+        : undefined);
+    }
+    if (r.status === 401 || r.status === 403){
+      const e = new Error("LPU's profile service refused this request (HTTP " + r.status +
+        "). If it happens for every profile, Lock Hunter's access to the service has " +
+        "changed — check for a newer Lock Hunter.");
+      e.kind = "rejected"; throw e;
+    }
+    if (r.status === 429) throw new Error("LPU's profile service is rate-limiting us (HTTP 429). Try again shortly.");
+    if (!r.ok) throw new Error("LPU profile service returned HTTP " + r.status);
+    let data = null;
+    try { data = await r.json(); }
+    catch (ex) {
+      if (ac && ac.signal.aborted) throw lpuBlocked();   // stalled mid-body
+      throw new Error("LPU profile service didn't return JSON");
+    }
+    return LHC.lpuProfileFromResponse(uid, data);   // throws with LPU's own wording
+  } finally { if (timer) clearTimeout(timer); }
+}
+// last resort only: if LPU can't be reached FROM THE PHONE but the PC is
+// right there and already has the collection, use it rather than leaving the
+// user with nothing. Always says which source it used.
+// v1.8.5: the PC reads LPU for us. A BROWSER cannot call LPU's profile
+// service cross-origin unless LPU sends an Access-Control-Allow-Origin header
+// — and it does not, so the direct read from the phone is blocked before it
+// leaves. The PC has no such restriction (it is Python, not a browser), and
+// its /api/compare endpoint already reads ANY member's collection through the
+// same service with the same app token. So when a PC is reachable we ask it,
+// and the direct read becomes the path for when there is no PC at all.
+async function readProfileViaPc(uid, fresh){
+  if (typeof LAN === "undefined" || !LAN_MODE || !LAN.ok) return null;
+  const path = "/api/compare?uid=" + encodeURIComponent(uid) + (fresh ? "&fresh=1" : "");
+  // the PC allows itself 30 s for the LPU read and takes a one-at-a-time lock
+  // for it, which the Compare tab shares — so wait out a busy PC rather than
+  // giving up after one blink
+  for (let attempt = 0; attempt < 4; attempt++){
+    if (attempt) await new Promise(res => setTimeout(res, 3000));
+    let r;
+    try { r = await lanApi(path, null, 45000); }
+    catch (e) { return null; }                     // PC unreachable — caller tries LPU
+    if (r.status === 409) continue;                // the PC is mid-compare
+    if (r.status === 404) return null;             // older Lock Hunter on the PC
+    let j = null;
+    try { j = await r.json(); } catch (e) { return null; }
+    if (!r.ok || !j || j.ok === false){
+      // Which failure was it? "answered" = LPU replied and said no, so there
+      // is nothing to retry and no fallback that could be more right.
+      // Anything else is the PC not getting through, and the caller should
+      // try the other routes. Older PCs send no `kind`; their unreachable
+      // message has a known prefix, and their raw one is a wall of Python
+      // internals (with the app token and the member id in it) — never shown.
+      const raw = String((j && j.error) || "");
+      const kind = String((j && j.kind) || "");
+      // 401/403 from the PC is about OUR pairing code, not about LPU
+      const routeFailed = (r.status === 401 || r.status === 403)
+        || (kind && kind !== "answered")
+        || (!kind && /^couldn't reach the LPU profile service/.test(raw));
+      if (routeFailed) return null;
+      // A PC that told us the kind is sending one of its own hand-written
+      // messages, and the longest of them — "LPU refused this request, check
+      // for a newer Lock Hunter" — is the ONE the user can act on. Only an
+      // older PC's message needs the length guard against raw Python.
+      const e = new Error((raw && (kind || raw.length <= 200)) ? raw
+        : ("the PC couldn't read that profile (HTTP " + r.status + ")"));
+      e.kind = "answered"; throw e;
+    }
+    return { own: new Set((j.own || []).map(String)),
+             wish: new Set((j.wish || []).map(String)) };
+  }
+  return null;                                     // busy every time — try LPU
+}
+async function syncProfileViaPc(msgEl){
+  if (typeof LAN === "undefined" || !LAN_MODE || !LAN.ok) return null;
+  try {
+    const r = await lanApi("/api/collection");
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || j.ok === false) return null;
+    const own = new Set((j.own || []).map(String)), wish = new Set((j.wish || []).map(String));
+    if (!own.size && !wish.size) return null;
+    return {own, wish, url: String(j.url || "")};
+  } catch (e) { return null; }
+}
+// sticky flag for the profile card: "use a different profile" was tapped.
+// Declared HERE, above both users (finishSync clears it, renderProfileCard
+// reads it), so neither sits above its own declaration.
+let profEdit = false;
+// The user has typed in the box since it was last opened. The v1.8.4 guard
+// asked "does the box hold text different from the prefill?", which is false
+// the instant someone selects-all and deletes to retype - and a background
+// renderAll() landing in that gap removed the input, and the keyboard with
+// it, mid-edit. Interaction is the thing worth remembering, not content.
+let profTouched = false;
+// v1.9.0: renderAll() replaces #profMsg, so a handler that captured the old
+// node writes into a detached element and the user sees NOTHING. finishSync
+// already re-found it for the success text; every failure path used to write
+// to the captured node and silently vanish. One helper for both.
+function profMsg(msgEl, text, cls){
+  if (msgEl){ msgEl.textContent = text; msgEl.className = cls; }
+  if (msgEl && msgEl.id){
+    const again = $(msgEl.id);
+    if (again && again !== msgEl){ again.textContent = text; again.className = cls; }
+  }
+}
+async function syncProfile(url, msgEl, opts){
+  msgEl = msgEl || {textContent:"", className:""};
+  opts = opts || {};
+  // the PC is the reader now, so a sleeping one has to be woken BEFORE we
+  // decide it isn't there — that is what "tap Connect (or run a search) to
+  // reconnect" promises. Bounded by lanHello's own 8 s timeout, and instant
+  // on the hosted copy (ensurePc returns at once when there is no PC).
+  if (typeof LAN !== "undefined" && LAN_MODE && LAN.token && !LAN.ok){
+    profMsg(msgEl, "Waking your PC…", "msg");
+  }
+  try { await ensurePc(); } catch(e){}
+  // v7.0.3: a bare id is accepted now, and this phone's pairing code is the
+  // same shape (32 hex characters). Pasted into the wrong box it would be
+  // forwarded to LPU's profile service, whose own notice says every request
+  // is logged - so refuse the one value we can actually recognise.
+  // Compare with the SHARED trim table, not String.trim(): the five
+  // characters Python strips and JavaScript does not (\x1c-\x1f, \x85) slipped
+  // straight past a native trim and the pairing code went to LPU anyway.
+  if (url && typeof LAN !== "undefined" && LAN.token &&
+      LHC.profileTrim(url) === LHC.profileTrim(LAN.token)){
+    profMsg(msgEl, "That's your PC pairing code, not your profile. Your profile " +
+      "link comes from lpubelts.com and has /profile/<id> in it.", "msg err");
+    return false;
+  }
+  let link = profileLinkFor(url);
+  let uid = LHC.extractUid(link);
+  // No link anywhere yet? A connected PC knows its own — take it and use it
+  // for the LPU read, so a paired phone still syncs with nothing typed. This
+  // is the one path where the PC is worth waiting for.
+  if (!uid){
+    await ensurePc();
+    const first = await syncProfileViaPc();
+    if (!first){
+      profMsg(msgEl, "Paste your lpubelts.com profile link — the one with /profile/<id> in it, " +
+        "or just your member id. Open lpubelts.com, go to your profile and copy the address.",
+        "msg err"); return false;
+    }
+    link = String(first.url || ""); uid = LHC.extractUid(link) || "";
+    if (!uid){                                  // PC has the lists but no link
+      // The PC handed over lists but nothing we can parse as a link. Keep
+      // whatever this phone already had rather than blanking it - wiping the
+      // saved link here also wiped `mine`, and the next background sync then
+      // adopted the PC's member.
+      finishSync(first.own, first.wish,
+                 String((S.profile && S.profile.uid) || ""),
+                 String((S.profile && S.profile.url) || link || ""),
+                 "your PC", msgEl,
+                 {silent: !!opts.silent, mine: !!(S.profile && S.profile.mine)});
+      return true;
+    }
+  }
+  // v7.0.3: save ONE shape whatever was typed (link / service URL / bare id)
+  link = LHC.canonicalProfileUrl(link) || link;
+  let own = null, wish = null, from = "LPU";
+  // 1. THE PC, if it is there. It reads the same service with the same token
+  //    and is not subject to the browser's cross-origin rule, so this is the
+  //    path that actually works on a phone. It reads the uid WE asked for, so
+  //    there is no way to end up with another member's locks.
+  const havePc = (typeof LAN !== "undefined" && LAN_MODE && LAN.ok);
+  if (havePc){
+    profMsg(msgEl, "Asking your PC to read your LPU profile…", "msg");
+    try {
+      // an explicit tap must never be served from the PC's ten-minute compare
+      // cache: someone who just added a lock on lpubelts.com and tapped
+      // "Update profile" has to see it. The quiet boot sync may use it.
+      const got = await readProfileViaPc(uid, !opts.silent);
+      if (got){ own = got.own; wish = got.wish; from = "your PC"; }
+    } catch(ex) {
+      // the PC reached LPU and LPU refused — that is an answer, not a route
+      // problem, so trying again from the browser would only be blocked
+      profMsg(msgEl, "Sync failed: " + ex.message, "msg err"); return false;
+    }
+  }
+  // 2. No PC, or the PC couldn't be asked: read LPU from here. This is the
+  //    only path the hosted copy has, and it needs LPU to allow cross-origin
+  //    reads — fetchProfileFromLPU says so plainly when it doesn't.
+  if (own === null){
+    profMsg(msgEl, "Reading your collection from LPU…", "msg");
+    try {
+      const got = await fetchProfileFromLPU(uid);
+      own = got.own; wish = got.wish;
+    } catch(ex) {
+      // 3. Last resort: the collection the PC already had saved — and only
+      //    when the call never GOT THROUGH and the PC holds the SAME member.
+      //    An LPU answer ("no such profile", "different member", "refused")
+      //    must never be papered over with someone else's locks.
+      const viaPc = (ex.kind === "blocked") ? await syncProfileViaPc() : null;
+      const pcUid = viaPc ? (LHC.extractUid(String(viaPc.url || "")) || "") : "";
+      if (!viaPc || pcUid !== uid){
+        profMsg(msgEl, "Sync failed: " + ex.message, "msg err"); return false;
+      }
+      own = viaPc.own; wish = viaPc.wish; from = "your PC";   // link stays the user's
+    }
+  }
+  // A quiet background sync must not wipe a saved collection because LPU
+  // answered empty this once — the desktop's silent refresh keeps the old
+  // lists too (review B1); only an explicit tap applies an empty answer.
+  if (opts.silent && !own.size && !wish.size && (S.own.size || S.wish.size)) return false;
+  // did THIS phone choose the profile, or did it inherit the PC's? An
+  // explicit link typed here says yes; a blank refresh keeps whatever it
+  // was; "use my PC's profile" (opts.fromPc) says no.
+  // Only a link we could actually READ counts as a choice. An unparseable
+  // paste falls through to the PC's profile below, and marking THAT as this
+  // phone's own choice both hid the bad paste and pinned the phone to the
+  // PC's current member for good.
+  const mine = url ? (!opts.fromPc && !!LHC.extractUid(String(url)))
+                   : !!(S.profile && S.profile.mine);
+  finishSync(own, wish, uid, link, from, msgEl, {silent: !!opts.silent, mine});
+  return true;
+}
+function finishSync(own, wish, uid, link, from, msgEl, opts){
+  opts = opts || {};
+  S.own = own; S.wish = wish;
+  S.profile = {uid, url: link, ts: Date.now(), ownN: own.size, wishN: wish.size,
+               mine: !!opts.mine};
+  store.set("own", [...own]); store.set("wish", [...wish]);
+  store.set("profile", S.profile);
+  // A sync the USER asked for spends whatever is in the box: clear the edit
+  // flag and put the saved link back, so the card can tuck the box away and
+  // label its button correctly. A SILENT background sync must do neither -
+  // it can fire from the boot autoSync or the Search-tab Connect button
+  // while the user is midway through pasting a different link, and wiping
+  // their text and pulling the box out from under them is precisely the
+  // "never taken away while it is in use" promise this card exists to keep.
+  // Never touch a box that currently has focus, whatever kind of sync it is.
+  const box = $("profUrl");
+  const busy = !!(box && typeof document !== "undefined" && document.activeElement === box);
+  if (!opts.silent && !busy){
+    profEdit = false; profTouched = false;
+    if (box) box.value = String(link || "");
+  }
+  // an empty collection is a valid answer, not a failure (desktop review B1)
+  const done = (!own.size && !wish.size)
+    ? `Synced from ${from}: that profile has no owned or wishlist locks saved yet.`
+    : `Synced from ${from}: ${own.size} owned, ${wish.size} wishlist.`;
+  renderAll();
+  // renderAll() rebuilds the profile card, replacing its message element —
+  // profMsg puts the confirmation on the fresh one too (v1.8.0), so a manual
+  // "Update profile" actually shows what it just did
+  profMsg(msgEl, done, "msg ok");
+}
+// v1.8.4: the link box is ALWAYS here. Before, it only existed until the
+// first sync — after that the card showed a count and an Update button, so a
+// user who left the page to fetch their profile link came back to find the
+// box gone and no way to enter or change the link (reported by Ferf).
+// v1.9.0: the box no longer ASKS when the PC has already answered (Ferf:
+// "why do you ask for a profile if you're pulling it from the PC anyway?").
+// On the PC-served copy the PC's own profile IS the answer — /api/hello
+// carries {url, uid} and /api/collection carries the lists — so the card
+// reports what it is using and keeps one "use a different profile" link for
+// the case where this phone wants a different member than the desktop.
+// v1.8.4 rule still holds underneath: whatever a user types HERE survives
+// every reconnect, and the box is never taken away while it is in use.
+function renderProfileCard(){
+  const el = $("profileBody");
+  // the card is rebuilt by every renderAll() — including the one the Bazaar
+  // feed fires whenever it lands. Keep whatever is half-typed in the box.
+  const live = $("profUrl");
+  const typing = live ? { v: live.value, focus: (document.activeElement === live),
+                          s: live.selectionStart, e: live.selectionEnd } : null;
+  const saved  = String((S.profile && S.profile.url) || "");
+  const pcLink = String((typeof LAN !== "undefined" && LAN.profile && LAN.profile.url) || "");
+  const pcUid  = String((typeof LAN !== "undefined" && LAN.profile && LAN.profile.uid) || "") ||
+                 (LHC.extractUid(pcLink) || "");
+  const savedUid = LHC.extractUid(saved) || String((S.profile && S.profile.uid) || "");
+  const pcOn   = !!(typeof LAN !== "undefined" && LAN_MODE && LAN.ok);
+  const pcHas  = !!(pcOn && pcUid);                 // the PC knows a profile
+  // this phone was pointed at a DIFFERENT member than the desktop. Compare
+  // ids, not link text: v7.0.3 accepts three ways of writing the same id.
+  // An override is a CHOICE made on this phone. Merely holding a different
+  // id than the PC is not one: the desktop may simply have moved to another
+  // member, and calling that "this phone is set to its own profile" blames
+  // the user for something the app did (and stranded them on the old member).
+  const override = !!(pcHas && savedUid && savedUid !== pcUid &&
+                      S.profile && S.profile.mine);
+  // The box must show the link that a tap would ACTUALLY sync. Resolving it
+  // here independently ("saved || pcLink") let the card display one member,
+  // link "open profile" to a second, and sync a third - and made a no-op tap
+  // on the prefilled value count as choosing it.
+  const prefill = profileLinkFor("");
+  // Show the box when we genuinely need an answer — and never yank it away
+  // from someone in the middle of typing into it (a Bazaar feed landing must
+  // not eat a half-pasted link just because the PC connected a moment ago).
+  const mid = !!(typing && (profTouched || typing.focus ||
+                           (typing.v && typing.v !== prefill)));
+  const askBox = !pcHas || override || profEdit || mid;
+  // ts comes back out of localStorage like the counts do - a corrupt value
+  // would otherwise render "NaNh ago".
+  const hrs = S.profile ? Math.round((Date.now() - (Number(S.profile.ts) || 0)) / 3600e3) : 0;
+  const ago = S.profile ? ((hrs < 1 || !Number(S.profile.ts)) ? "under an hour" : hrs + "h") : "";
+  // ownN/wishN come back out of localStorage, so they are whatever is
+  // stored there - Number() them rather than interpolating raw into HTML.
+  const syncLine = S.profile
+    ? `Synced ${Number(S.profile.ownN) || 0} owned + ${Number(S.profile.wishN) || 0}` +
+      ` wishlist · ${ago} ago`
+    : "";
+  const idHTML = u => `<span style="font-family:ui-monospace,Menlo,Consolas,monospace;` +
+                      `word-break:break-all">${esc(u)}</span>`;
+  let head;
+  if (pcHas && !override){
+    head = `<div class="muted">Using the profile Lock Hunter has on your PC — ${idHTML(pcUid)}. ` +
+           (S.profile ? `${syncLine}.` : `Not loaded on this phone yet — tap the button below.`) +
+           `</div>`;
+  } else if (override){
+    head = `<div class="muted">This phone is set to its own profile — ${idHTML(savedUid)}` +
+           (pcUid ? ` (your PC uses ${idHTML(pcUid)})` : ``) + `. ` +
+           (S.profile ? `${syncLine}.` : ``) + `</div>`;
+  } else if (pcOn){
+    // The PC is here but carries no profile of its own. That does NOT mean
+    // this phone has nothing: it may have synced from the PC's saved
+    // collection, or from a link entered here. Report what is held FIRST -
+    // dropping the count because the PC's hello was thin is a lie about
+    // this phone's state (caught by the LAN e2e).
+    head = `<div class="muted">` +
+           (S.profile
+             ? `${syncLine}. Your PC has no profile link saved of its own — set it there ` +
+               `(Settings… → LPU profile), or enter one below just for this phone.`
+             : `Lock Hunter on your PC has no profile link saved. Set it there ` +
+               `(Settings… → LPU profile) and this page picks it up — or enter one below, ` +
+               `just for this phone.`) + `</div>`;
+  } else if (LAN_MODE){
+    head = S.profile
+      ? `<div class="muted">${syncLine}. Can't reach your PC at the moment — it is what reads ` +
+        `your profile from LPU.</div>`
+      : `<div class="muted">Connect to your PC above and it loads your owned locks and wishlist ` +
+        `for you — nothing to paste here.</div>`;
+  } else {
+    head = `<div class="muted">` + (S.profile ? `${syncLine}. ` : ``) +
+           `This copy can't read LPU by itself — their profile service doesn't allow browser ` +
+           `reads (measured 2026-08-19) — so use the page your PC serves.</div>`;
+  }
+  const btn = (pcHas && !override && !askBox) ? "Refresh from PC"
+            : (S.profile ? "Update profile" : "Load my collection");
+  let html = head;
+  if (askBox){
+    html += `<input type="url" id="profUrl" placeholder="lpubelts.com profile link, or just the member id" ` +
+            `style="margin-top:8px" value="${esc(prefill)}">`;
+  }
+  html += `<div class="row" style="margin-top:8px">` +
+          `<button class="primary small" id="profGo">${btn}</button>`;
+  if (pcHas && !askBox)
+    html += `<a class="plain" href="#" id="profEdit" style="font-size:12.5px">use a different profile</a>`;
+  if (override || (profEdit && pcHas))
+    html += `<a class="plain" href="#" id="profPc" style="font-size:12.5px">` +
+            (override ? `use my PC's profile` : `keep my PC's profile`) + `</a>`;
+  if (/^https?:\/\//i.test(prefill))
+    html += `<a class="plain" style="font-size:12.5px" target="_blank" rel="noopener" ` +
+            `href="${esc(prefill)}">open profile</a>`;
+  html += `</div><div class="msg" id="profMsg"></div>`;
+  el.innerHTML = html;
+  $("profGo").onclick = () => {
+    const box = $("profUrl");
+    const v = box ? box.value.trim() : "";
+    // Tapping the button on an untouched prefill is a refresh, not a choice.
+    // Passing it as an explicit link would mark this phone's profile "mine"
+    // and stop it following the PC - from a tap that changed nothing.
+    syncProfile(v === prefill ? "" : v, $("profMsg"));
+  };
+  const boxNow = $("profUrl");
+  if (boxNow) boxNow.oninput = () => { profTouched = true; };
+  const ed = $("profEdit");
+  if (ed) ed.onclick = (ev) => {
+    ev.preventDefault(); profEdit = true; profTouched = false; renderProfileCard();
+    const box = $("profUrl"); if (box) { try { box.focus(); } catch(e){} }
+  };
+  const back = $("profPc");
+  if (back) back.onclick = (ev) => {
+    ev.preventDefault();
+    profEdit = false; profTouched = false;
+    // "keep" is a cancel - nothing was chosen, so don't re-read anything.
+    // The box has to be put BACK to the prefill as well, or the abandoned
+    // text keeps the mid-edit guard true and the card never closes up again.
+    if (!override){
+      const b = $("profUrl"); if (b) b.value = prefill;
+      renderProfileCard(); return;
+    }
+    // Read LAN.profile NOW, not at render time: _lanHello updates it without
+    // repainting the card, so a captured value points at the PC's previous
+    // member. No render-time fallback - that is the staleness we just removed.
+    const live = (typeof LAN !== "undefined" && LAN.profile) || {};
+    const target = String(live.url || live.uid || "");
+    if (!target){
+      profMsg($("profMsg"), "Your PC hasn't said which profile it uses.", "msg err");
+      renderProfileCard(); return;
+    }
+    syncProfile(target, $("profMsg"), {fromPc: true});
+  };
+  // Put back exactly what was in the box, INCLUDING an empty string: someone
+  // who selects-all and deletes to retype had their deletion undone and the
+  // keyboard closed by the next background render, because the old guard
+  // only restored non-empty text.
+  if (typing){
+    const box = $("profUrl");
+    // An EMPTY box is only worth putting back when the user emptied it. A box
+    // that merely rendered empty - the card drawn before the first sync had a
+    // link to show - would otherwise have its emptiness copied forward by
+    // every later render, and the prefill could never appear. (Caught as an
+    // intermittent failure in the LAN e2e, which is exactly the race.)
+    const userHas = typing.v !== prefill && (typing.v || profTouched || typing.focus);
+    if (box && userHas){
+      if (box.value !== typing.v) box.value = typing.v;
+      if (typing.focus){ try { box.focus(); box.setSelectionRange(typing.s, typing.e); } catch(e){} }
+    }
+  }
+}
+
+/* ---------- shared bits ---------- */
+const beltDot = (belt) => {
+  const c = LHC.BELT_COLORS[belt] || LHC.UNRANKED_GREY;
+  const border = (belt === "Black" || belt === "Unranked") ? "border-color:#777" : "";
+  return `<span class="dot" style="background:${c};${border}"></span>`;
+};
+const beltPill = l =>
+  `<span class="beltpill">${beltDot(l.belt)}${esc(LHC.dispBelt(l.belt,l.beltFull))}</span>`;
+const lockBadges = l => {
+  let b = "";
+  if (S.own.has(l.id)) b += `<span class="badge b-own">OWN</span>`;
+  if (S.wish.has(l.id)) b += `<span class="badge b-wish">WISH</span>`;
+  if (S.bzMatch && S.bzMatch.byLock.has(l.id)) b += `<span class="badge b-bz">BAZAAR</span>`;
+  return b;
+};
+
+/* ---------- LOCKS view ---------- */
+function renderBeltChips(){
+  const belts = ["All"].concat(LHC.CANONICAL_BELTS);
+  $("beltChips").innerHTML = belts.map(b =>
+    `<button class="chip ${S.beltFilter===b?"on":""}" data-belt="${b}">` +
+    (b==="All" ? "" : beltDot(b)) + b + `</button>`).join("");
+  for (const btn of $("beltChips").querySelectorAll(".chip"))
+    btn.onclick = () => { S.beltFilter = btn.dataset.belt; renderBeltChips(); renderLocks(); };
+}
+function filteredLocks(){
+  const q = LHC.foldLight($("lockFind").value);
+  const show = $("lockShow").value;
+  let rows = S.catalog;
+  if (show === "own")  rows = rows.filter(l => S.own.has(l.id));
+  if (show === "wish") rows = rows.filter(l => S.wish.has(l.id));
+  if (S.beltFilter !== "All") rows = rows.filter(l => l.belt === S.beltFilter);
+  if (q) rows = rows.filter(l => LHC.foldLight(l.name + " " + (l.version || "")).includes(q));
+  return rows.slice().sort((a,b) =>
+    (LHC.BELT_RANK[a.belt]-LHC.BELT_RANK[b.belt]) || a.name.localeCompare(b.name));
+}
+let lockRenderToken = 0;
+function renderLocks(){
+  const rows = filteredLocks();
+  $("lockCount").textContent =
+    `${rows.length} lock${rows.length===1?"":"s"}` +
+    (S.beltFilter !== "All" ? ` · ${S.beltFilter}` : "");
+  const ul = $("lockList");
+  ul.innerHTML = "";
+  const token = ++lockRenderToken;
+  let i = 0;
+  (function chunk(){
+    if (token !== lockRenderToken) return;
+    const frag = document.createDocumentFragment();
+    for (let n = 0; n < 120 && i < rows.length; n++, i++) {
+      const l = rows[i];
+      const li = document.createElement("li");
+      li.innerHTML =
+        (l.img ? `<img class="thumb" loading="lazy" src="${esc(l.img)}" alt="" onerror="this.className='thumb ph';this.removeAttribute('src')">`
+               : `<div class="thumb ph">▢</div>`) +
+        `<div class="grow"><div class="lname">${esc(l.name)}</div>` +
+        `<div class="lmeta">${beltPill(l)}<span class="stars">${LHC.starsTxt(l.count)}</span>` +
+        (l.version ? `<span class="muted" style="font-size:11px">${esc(l.version)}</span>` : "") +
+        `</div></div>` +
+        `<div class="badges">${lockBadges(l)}</div>`;
+      li.onclick = () => openLock(l);
+      frag.appendChild(li);
+    }
+    ul.appendChild(frag);
+    if (i < rows.length) requestAnimationFrame(chunk);
+  })();
+}
+function openSheet(){ const s=$("sheet"); s.style.transition=""; s.style.transform=""; s.scrollTop=0; $("sheetWrap").classList.add("open"); }
+function closeSheet(){ $("sheetWrap").classList.remove("open"); const s=$("sheet"); s.style.transition=""; s.style.transform=""; }
+function setupSheetSwipe(){
+  const s=$("sheet"); let y0=null, dy=0;
+  s.addEventListener("touchstart", e => { if (s.scrollTop>0){ y0=null; return; } y0=e.touches[0].clientY; dy=0; s.style.transition=""; }, {passive:true});
+  s.addEventListener("touchmove", e => { if (y0===null) return; dy=e.touches[0].clientY-y0; if (dy>0) s.style.transform="translateY("+dy+"px)"; }, {passive:true});
+  s.addEventListener("touchend", () => { if (y0===null) return; if (dy>90) closeSheet(); else { s.style.transition="transform .2s ease"; s.style.transform=""; } y0=null; }, {passive:true});
+}
+function openLock(l){
+  const rowsIdx = (S.bzMatch && S.bzMatch.byLock.get(l.id)) || [];
+  const bz = rowsIdx.map(i => S.listings[i]);
+  const ownerLine = (l.count !== null && l.count !== undefined)
+    ? `${l.count} LPU collector${l.count===1?"":"s"} own it`
+    : "not in the collector-count data";
+  $("sheetBody").innerHTML =
+    (l.img ? `<img id="sheetImg" src="${esc(l.img)}" alt="">` : "") +
+    `<div style="font-size:17px;font-weight:650;margin-top:10px">${esc(l.name)}</div>` +
+    (l.version ? `<div class="muted" style="font-size:12.5px">${esc(l.version)}</div>` : "") +
+    `<div class="lmeta" style="margin-top:6px">${beltPill(l)}` +
+    `<span class="stars">${LHC.starsTxt(l.count)}</span>` +
+    `<span class="muted" style="font-size:12px">${esc(ownerLine)}</span></div>` +
+    `<div style="margin-top:6px">${lockBadges(l)}</div>` +
+    `<div class="row" style="margin-top:12px">` +
+    `<a class="grow" href="${esc(l.page)}" target="_blank" rel="noopener"><button style="width:100%">LPU page</button></a>` +
+    (LAN_MODE ? `<button class="grow" id="sheetSearch" data-lock="${esc(l.name)}" data-belt="${esc(l.belt||"")}">Search live</button>` : "") +
+    `</div>` +
+    (bz.length ? `<div class="grphead">For sale on the Bazaar (${bz.length})</div>` +
+      bz.map(e => bzRowHtml(e, l)).join("") : "");
+  openSheet();
+}
+function bzRowHtml(e, matchedLock){
+  const ships = Array.isArray(e.shipsTo) ? e.shipsTo.length + " regions" : (e.shipsTo||"");
+  const bits = [LHC.bzPrice(e) ? `<span class="p">${esc(LHC.bzPrice(e))}</span>` : "",
+    e.condition ? esc(String(e.condition)) : "", e.format ? esc(String(e.format)) : "",
+    e.keys ? esc(String(e.keys))+" key(s)" : "", e.available ? "qty "+esc(String(e.available)) : "",
+    e.country ? esc(String(e.country)) : "", ships ? esc(ships) : ""].filter(Boolean);
+  return `<div class="bzrow"><b>${esc(LHC.bzSeller(e)||"?")}</b> · ${bits.join(" · ")}` +
+    (e.notes ? `<div class="muted" style="margin-top:3px">${esc(String(e.notes))}</div>` : "") +
+    `<div style="margin-top:4px"><a href="${esc(LHC.bazaarLockUrl(matchedLock))}" target="_blank" rel="noopener">on Lock Bazaar ↗</a></div></div>`;
+}
+
+/* ---------- COLLECTION view ---------- */
+function renderCollection(){
+  renderProfileCard();
+  const total = S.catalog.length || 1;
+  const ownN = [...S.own].filter(id => S.byId.has(id)).length;
+  const pct = (100*ownN/total).toFixed(1);
+  $("collTiles").innerHTML =
+    `<div class="tile tap" data-go="own"><div class="n">${ownN}</div><div class="l">Owned</div><div class="s">${pct}% of ${S.catalog.length}</div></div>` +
+    `<div class="tile tap" data-go="wish"><div class="n">${[...S.wish].filter(id=>S.byId.has(id)).length}</div><div class="l">Wishlist</div><div class="s">tap to view →</div></div>`;
+  for (const t of $("collTiles").querySelectorAll(".tile[data-go]"))
+    t.onclick = () => { S.beltFilter = "All"; $("lockFind").value = ""; $("lockShow").value = t.dataset.go; switchView("locks"); renderBeltChips(); renderLocks(); };
+  const byBelt = {}, ownBelt = {};
+  for (const b of LHC.CANONICAL_BELTS) { byBelt[b]=0; ownBelt[b]=0; }
+  for (const l of S.catalog) { byBelt[l.belt]++; if (S.own.has(l.id)) ownBelt[l.belt]++; }
+  $("beltBars").innerHTML = LHC.CANONICAL_BELTS.map(b => {
+    const tot = byBelt[b], own = ownBelt[b];
+    const w = tot ? Math.round(100*own/tot) : 0;
+    const color = (b==="Unranked") ? LHC.UNRANKED_GREY : LHC.BELT_COLORS[b];
+    const edge = (b==="Black") ? "box-shadow:inset 0 0 0 1px #666;" : "";
+    return `<div class="beltrow"><div class="bl">${b}</div>` +
+      `<div class="track"><div class="fill" style="width:${w}%;background:${color};${edge}"></div></div>` +
+      `<div class="bn">${own} / ${tot}</div></div>`;
+  }).join("");
+  $("beltNote").textContent = S.profile ? ""
+    : "Paste your lpubelts profile link above and these fill in automatically.";
+  const rare = arr => arr.slice().sort((a,b) =>
+      ((a.count??0)-(b.count??0)) || a.name.localeCompare(b.name)).slice(0,10);
+  const owned = S.catalog.filter(l => S.own.has(l.id));
+  const missing = S.catalog.filter(l => !S.own.has(l.id));
+  const rrow = l => `<div class="orow"><div class="grow">${esc(l.name)}` +
+      (l.version ? ` <span class="muted" style="font-size:11px">${esc(l.version)}</span>` : "") +
+      `</div>${beltPill(l)}<span class="stars">${LHC.starsTxt(l.count)}</span></div>`;
+  $("rarestOwn").innerHTML = owned.length ? rare(owned).map(rrow).join("")
+    : `<div class="muted">Nothing synced yet.</div>`;
+  $("rarestMiss").innerHTML = rare(missing).map(rrow).join("");
+}
+
+/* ---------- COMPARE view ---------- */
+async function runCompare(){
+  const msg = $("cmpMsg");
+  const uid = LHC.extractUid($("cmpUrl").value.trim());
+  if (!uid) { msg.textContent = "Paste a profile link with /profile/<id> in it."; msg.className="msg err"; return; }
+  msg.textContent = "Asking your PC to read their collection… (up to ~30 s)"; msg.className="msg";
+  $("cmpBtn").disabled = true;
+  try {
+    // v1.7.0+: the PC reads the other member's collection for us — one request to
+    // LPU's profile service (fetch_other_profile on the PC, desktop v7.0.1+). Neither
+    // the phone nor the PC touches LPU's database.
+    await ensurePc();
+    const why = pcStateMessage("Compare");
+    if (why) throw new Error(why);
+    // the PC runs one profile read at a time and the phone's own collection
+    // sync now shares that lock (v1.8.5) — wait it out instead of failing
+    let r = null, j = null;
+    for (let attempt = 0; attempt < 4; attempt++){
+      if (attempt) await new Promise(res => setTimeout(res, 3000));
+      r = await lanApi("/api/compare?uid=" + encodeURIComponent(uid), null, 45000);
+      if (r.status !== 409) break;
+      msg.textContent = "Your PC is busy reading a profile — waiting…";
+    }
+    try { j = await r.json(); } catch (e) {}
+    if (r.status === 404) throw new Error("your PC's Lock Hunter is older than this page — update it to v6.2.8+");
+    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ("PC returned HTTP " + r.status));
+    const theirs = {own: new Set((j.own || []).map(String)), wish: new Set((j.wish || []).map(String))};
+    if (!theirs.own.size && !theirs.wish.size)
+      throw new Error("that profile has no owned or wishlist locks saved (or it's private)");
+    // Trade check — mirrors the desktop app's Compare (_compare_worker):
+    //   theyHave = THEIR owned ∩ YOUR wishlist  (locks you want that they have)
+    //   youHave  = YOUR owned  ∩ THEIR wishlist  (locks they want that you have)
+    const lk = id => S.byId.get(id);
+    // desktop's default Compare sort is name only (_render_compare keyf =
+    // (r[0] or "").lower()); belt-rank is the desktop's opt-in column mode.
+    const bySort = a => a.filter(Boolean).sort((x,y) => {
+      const xn = String(x.name||"").toLowerCase(), yn = String(y.name||"").toLowerCase();
+      return xn < yn ? -1 : xn > yn ? 1 : 0;
+    });
+    const theyHave = bySort([...theirs.own].filter(id => S.wish.has(id)).map(lk));
+    const youHave  = bySort([...S.own].filter(id => theirs.wish.has(id)).map(lk));
+    const nm = $("cmpUrl").value.match(/[?&]name=([^&]+)/);
+    const who = nm ? decodeURIComponent(nm[1]).replace(/_/g," ").trim() || "They" : "They";
+    const whoP = (who === "They") ? "their" : who + "’s";
+    S.cmpResults = {uid, who, theyHave, youHave};
+    msg.textContent = (theyHave.length || youHave.length)
+      ? `Trade check: they have ${theyHave.length} you want · you have ${youHave.length} they want`
+      : `No overlap — none of ${whoP} owned locks are on your wishlist, and nothing you own is on ${whoP} wishlist.`;
+    msg.className = "msg " + ((theyHave.length || youHave.length) ? "ok" : "");
+    const sec = (title, arr) => arr.length
+      ? `<div class="grphead">${title} (${arr.length})</div>` +
+        arr.map(l => `<div class="orow tap" data-lock="${esc(l.id)}"><div class="grow">${esc(l.name)}` +
+          (l.version ? ` <span class="muted" style="font-size:11px">${esc(l.version)}</span>` : "") +
+          `</div>${beltPill(l)}<span class="stars">${LHC.starsTxt(l.count)}</span></div>`).join("")
+      : "";
+    $("cmpOut").innerHTML =
+      sec(`${esc(who)} has — on your wishlist`, theyHave) +
+      sec(`You have — on ${esc(whoP)} wishlist`, youHave) +
+      ((!theyHave.length && !youHave.length)
+        ? `<div class="muted" style="padding:8px">This shows locks you want that they own, and locks you own that they want. Sync your wishlist first if it's empty.</div>` : "");
+  } catch(ex) { msg.textContent = "Compare failed: " + ex.message; msg.className = "msg err"; }
+  finally { $("cmpBtn").disabled = !LAN_MODE; }   // web copy: stays disabled (C20)
+}
+/* ---------- render-all + nav ---------- */
+function renderAll(){
+  renderBeltChips(); renderLocks(); renderCollection();
+}
+function switchView(v){
+  if (v === "owners") v = "locks";          // v1.7.0: Owners tab retired (view removed in 1.8.1)
+  S.view = v;
+  for (const s of document.querySelectorAll(".view")) s.classList.remove("active");
+  $("view-"+v).classList.add("active");
+  for (const b of document.querySelectorAll("nav button")) b.classList.toggle("on", b.dataset.v === v);
+  if (v === "collection") renderCollection();
+  window.scrollTo(0,0);
+}
+
+/* ---------- wire up ---------- */
+function buildNav(){
+  const icons = {
+    locks: '<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+    collection: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+    compare: '<svg viewBox="0 0 24 24"><path d="M8 3v18M8 3l-4 4M8 3l4 4M16 21V3M16 21l-4-4M16 21l4-4"/></svg>',
+  };
+  // v1.7.0: no Owners tab — it read every collector's document from LPU's
+  // database, which LPU asked tools to stop doing. v1.8.1: its view and code
+  // are gone from this page (switchView still maps the old name to Locks).
+  const labels = {locks:"Locks", collection:"Collection", compare:"Compare"};
+  if (LAN_MODE) {
+    labels.search = "Search";
+    icons.search = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>';
+  }
+  const nav = document.createElement("nav");
+  nav.innerHTML = Object.keys(labels).map(v =>
+    `<button data-v="${v}" ${v==="locks"?'class="on"':""}>${icons[v]}${labels[v]}</button>`).join("");
+  document.body.appendChild(nav);
+  for (const b of nav.querySelectorAll("button")) b.onclick = () => switchView(b.dataset.v);
+}
+/* ============================ LAN live-search mode ========================
+   Active ONLY when this page is served over http:// — i.e. by the Windows
+   Lock Hunter app on your Wi-Fi (GitHub Pages is https, so this whole block
+   is inert there and the app is byte-identical to the hosted copy). Adds a
+   Search tab that asks the PC to run its eBay + top-marketplaces search. All
+   /api calls are same-origin (no mixed content) and token-gated. */
+const LAN_MODE = (location.protocol === "http:");
+const LAN = { token: "", ok: false, profile: null, rejected: false, helloPromise: null,
+              lastRows: null, rowsSeen: 0, pollGen: 0, pollOwner: 0,
+              batchView: false, urlToken: "", urlRetried: false,
+              lastOkAt: 0, connLine: "", jobDone: false, startErr: false };
+// rowsSeen: rows RECEIVED so far (v1.8.3, C2 — the delta cursor).
+// pollGen/pollOwner: lastRows, rowsSeen and the result area are shared by
+// every search and batch, so a poll loop whose reply lands after a NEWER job
+// has begun (the phone slept, a poll was retried, the priority card was
+// tapped the moment the PC finished) would append the old job's rows onto
+// the new one's empty list — and its cleanup would take the new job's Cancel
+// button away. Each loop takes the next pollGen when the PC accepts its job,
+// becomes the pollOwner, and stops the moment it isn't. A start the PC
+// refused (409 "already running") takes no number, so the loop that really
+// is running keeps the screen. pollOwner is 0 when nothing is polling.
+
+// v1.8.0: every call to the PC has a timeout (default 10 s; callers that
+// wait on LPU pass more) so a wrong address or a sleeping PC can't hang a
+// button forever. Network failures surface as "Can't reach your PC".
+async function lanApi(path, opts, timeoutMs){
+  const o = Object.assign({}, opts || {});
+  o.headers = Object.assign({}, o.headers || {},
+    LAN.token ? {"X-LH-Token": LAN.token} : {});
+  o.cache = "no-store";
+  const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  let timer = null;
+  if (ac){ o.signal = ac.signal; timer = setTimeout(() => ac.abort(), timeoutMs || 10000); }
+  try {
+    const res = await fetch(path, o);
+    // the PC answered (any status): the link is up. Every call counts, not
+    // just the status poll — otherwise "is anything getting through?" was
+    // blind to hello/collection/priority/hide and to the idle case. A 2xx
+    // also proves the pairing code is still good, so it clears a "Lost
+    // contact" banner (and the pairing box it re-opened) straight away.
+    LAN.lastOkAt = Date.now();
+    if (res.ok) lanLinkBackUp();
+    return res;
+  } catch (ex) {
+    const aborted = ex && (ex.name === "AbortError");
+    throw new Error(aborted ? "no answer from your PC (timed out)"
+                            : "can't reach your PC — is Lock Hunter open, same Wi-Fi?");
+  } finally { if (timer) clearTimeout(timer); }
+}
+function setLanConn(text, kind){
+  const c = $("lanConn"); if (!c) return;
+  c.textContent = text; c.className = "msg" + (kind ? " " + kind : "");
+  const pr = $("lanPairRow");
+  if (pr) pr.style.display = (kind === "err" || !LAN.token) ? "flex" : "none";
+}
+// v1.8.0: one hello at a time (a second caller awaits the one in flight);
+// autoSync=false lets Sync/Compare re-establish the link without the hello
+// running its own collection sync first (they do their own right after).
+function lanHello(autoSync){
+  if (LAN.helloPromise) return LAN.helloPromise;
+  const p = _lanHello(autoSync !== false).finally(() => { LAN.helloPromise = null; });
+  LAN.helloPromise = p;
+  return p;
+}
+// Sync / Compare call this first: if the PC link was lost (page opened while
+// the PC slept, "Lost contact" mid-search), try to reconnect before refusing —
+// otherwise "then try again" could never succeed without a reload (v1.8.0).
+async function ensurePc(){
+  if (LAN_MODE && LAN.token && !LAN.ok) { try { await lanHello(false); } catch(e){} }
+}
+async function _lanHello(autoSync){
+  if (!LAN.token){ setLanConn("Enter the pairing code shown on your PC (Lock Hunter → Settings… → Phone link → Set up…).", "err"); return; }
+  setLanConn("Connecting to your PC…", "");
+  try {
+    const r = await lanApi("/api/hello", null, 8000);
+    if (r.status === 401){
+      LAN.ok = false; LAN.rejected = true;
+      // v1.8.3 (C3): remember WHICH code the PC refused. The #t= fragment is
+      // kept in the address now, and a Home-screen icon always re-opens the
+      // address it was saved with — so a code that has since changed on the
+      // PC would overwrite the good one the user typed, on every launch.
+      if (LAN.token) store.set("phone_token_bad", LAN.token);
+      // we may have skipped the code in the address because it had been
+      // refused before; if the saved one is refused too, that memory is out
+      // of date — try the address's code once before giving up.
+      if (LAN.urlToken && LAN.urlToken !== LAN.token && !LAN.urlRetried){
+        LAN.urlRetried = true;
+        LAN.token = LAN.urlToken; store.set("phone_token", LAN.urlToken);
+        return await _lanHello(autoSync);
+      }
+      setLanConn("Your PC rejected that pairing code — check it and try again.", "err");
+      // first-run card still open with a stale saved code: offer the box right there
+      const ob = $("onboard");
+      if (ob && ob.classList.contains("open")) {
+        const pr = $("obPairRow"); if (pr) pr.style.display = "flex";
+        $("obMsg").textContent = "Your PC rejected the saved pairing code — enter the current one shown in Lock Hunter (Settings… → Phone link → Set up…)."; $("obMsg").className = "msg err";
+      }
+      return;
+    }
+    if (!r.ok){ LAN.ok = false; setLanConn("PC reachable but returned HTTP " + r.status + ".", "err"); return; }
+    const j = await r.json();
+    LAN.ok = true; LAN.rejected = false; LAN.profile = j.profile || null;
+    // forget the "refused" mark only for the code that just worked — a
+    // different dead code (the one frozen into a Home-screen icon's address)
+    // has to stay remembered, or it would overwrite this one at next launch
+    if (store.get("phone_token_bad", "") === LAN.token) store.del("phone_token_bad");
+    LAN.connLine = "Connected to Lock Hunter" + (j.version ? " v" + j.version : "") + " on your PC.";
+    setLanConn(LAN.connLine, "ok");
+    lanLoadPriority();
+    // v1.7.0: the PC is the source of the collection now — refresh it on
+    // every successful connect, so a desktop profile refresh shows here
+    if (autoSync) {
+      try {
+        // "" — NOT the PC's link: profileLinkFor prefers what this phone has
+        // saved, so a profile chosen here survives every reconnect (v1.8.4).
+        if (await syncProfile("", {textContent:"", className:""}, {silent: true})) {
+          const ob = $("onboard");
+          if (ob && ob.classList.contains("open")) setTimeout(() => ob.classList.remove("open"), 700);
+        }
+      } catch(e){}
+    }
+  } catch(ex){
+    LAN.ok = false;
+    setLanConn("Can't reach your PC. Make sure Lock Hunter is open and your phone is on the same Wi-Fi.", "err");
+  }
+}
+async function lanLoadPriority(){
+  const box = $("lanPrio"); if (!box) return;
+  try {
+    const r = await lanApi("/api/priority");
+    if (!r.ok){ box.innerHTML = ""; return; }        // older PC: no card
+    const j = await r.json();
+    const locks = (j && j.ok && Array.isArray(j.locks)) ? j.locks : [];
+    if (!locks.length){ box.innerHTML = ""; return; }
+    let html = `<div class="grphead">Your PC's priority list (${locks.length})` +
+      ` <a href="#" id="lanPrioR" style="float:right;text-decoration:none">↻</a>` +
+      ` <a href="#" id="lanPrioHunt" style="float:right;margin-right:14px;text-decoration:none">Hunt all ▶</a></div>`;
+    for (const l of locks){
+      const name = String((l && l.name) || "").trim(); if (!name) continue;
+      const belt = String((l && l.belt) || "").trim();
+      html += `<div class="bzrow"><a href="#" class="prioGo" data-lock="${esc(name)}"` +
+        ` data-belt="${esc(belt)}">${esc(name)}</a>` +
+        (belt ? ` · <span class="muted">${esc(belt)}</span>` : "") + `</div>`;
+    }
+    box.innerHTML = html;
+  } catch(e){ box.innerHTML = ""; }
+  lanLoadWishlistLine();
+}
+async function lanLoadWishlistLine(){
+  const box = $("lanWish"); if (!box) return;
+  try {
+    const r = await lanApi("/api/wishlist");
+    if (!r.ok){ box.innerHTML = ""; return; }
+    const j = await r.json();
+    const n = (j && j.ok && Array.isArray(j.locks)) ? j.locks.length : 0;
+    box.innerHTML = n ? `<div class="grphead">PC wishlist: ${n} lock(s)` +
+      ` <a href="#" id="lanWishHunt" style="float:right;text-decoration:none">Hunt all ▶</a></div>` : "";
+  } catch(e){ box.innerHTML = ""; }
+}
+async function lanBatch(kind, n){
+  const msg = $("lanMsg"), out = $("lanOut");
+  if (n > 10 && !confirm(`Hunt all ${n} locks? Deep search takes a few minutes per lock — the PC keeps working even if the phone sleeps.`)) return;
+  // the results area is cleared only once the PC has ACCEPTED the batch
+  // (v1.8.3): a 409 used to blank a running hunt's list, and with the new
+  // delta polling nothing redrew it until the next lock finished.
+  LAN.startErr = false;                    // see the note in lanSearch
+  msg.textContent = "Starting the batch hunt on your PC…"; msg.className = "msg";
+  $("lanGo").disabled = true;
+  // LAN.batchJob is claimed only once the PC accepts (v1.8.3): clearing it
+  // here meant a refused second "Hunt all" left the RUNNING batch's Cancel
+  // button on screen with no job id behind it — the button did nothing.
+  let gen = 0;
+  try {
+    const r = await lanApi("/api/batch", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({list: kind})});
+    if (r.status === 409){ msg.textContent = "A search is already running on the PC — wait for it to finish."; msg.className = "msg err"; LAN.startErr = true; return; }
+    if (!r.ok){ const e = await r.json().catch(()=>({})); msg.textContent = e.error || ("Couldn't start the batch (HTTP " + r.status + ")."); msg.className = "msg err"; LAN.startErr = true; return; }
+    const {job, total} = await r.json();
+    LAN.batchJob = job;
+    out.innerHTML = "";
+    LAN.lastRows = []; LAN.rowsSeen = 0; LAN.batchView = true; LAN.jobDone = false;
+    gen = LAN.pollOwner = ++LAN.pollGen;
+    $("lanCancel").style.display = "";
+    let misses = 0, resyncs = 0;
+    for (let i = 0; i < 14400; i++){
+      await new Promise(res => setTimeout(res, 1000));
+      if (gen !== LAN.pollOwner) return;    // a newer search/batch owns the screen
+      let s;
+      try {
+        const sr = await lanApi(lanStatusUrl(job));
+        if (sr.status === 404 || sr.status === 401) throw new Error("gone");
+        s = await sr.json();
+        if (s && s.ok === false) throw new Error("gone");   // PC restarted / job evicted
+        misses = 0;
+      } catch(e){
+        if (gen !== LAN.pollOwner) return;   // pre-empted: not our screen to report on
+        if (String(e.message) === "gone"){ msg.textContent = "The PC no longer has this batch — was Lock Hunter restarted? Results shown so far are kept."; msg.className = "msg err"; return; }
+        if (++misses >= 25){ LAN.ok = false; setLanConn("Lost contact with the PC — tap Connect (or run a search) to reconnect.", "err"); msg.textContent = "Lost contact with the PC — results shown so far are kept."; msg.className = "msg err"; return; }
+        continue;
+      }
+      if (gen !== LAN.pollOwner) return;
+      // only redraw when rows actually arrived (v1.8.3): the list used to be
+      // resent and the whole DOM rebuilt every single second
+      const took = lanTakeRows(s);
+      // -1 = our cursor pointed past this job's list and was reset; the next
+      // poll refetches it whole. Reading THIS reply would report an empty hunt.
+      // ONCE only: a PC that kept answering from a base we are not at would
+      // otherwise hide its own "done"/"error" until the loop ran out.
+      if (took < 0){ if (++resyncs <= 1) continue; } else resyncs = 0;
+      // took !== 0 covers the second resync too: the list really is empty
+      // now, so the screen must stop showing rows the count line denies
+      if (took !== 0 || i === 0) renderLanBatch(LAN.lastRows);
+      const p = (s.progress && s.progress.length) ? s.progress[s.progress.length - 1] : "";
+      if (s.state === "running"){
+        msg.textContent = `${s.done_locks || 0}/${total} locks · ${lanVisibleRows(LAN.lastRows).length} listing(s) so far · ` + p;
+        // and clear any leftover error class: it silently switched the count
+        // line off for the rest of the hunt (lanRerender skips on "err")
+        msg.className = "msg";
+      }
+      if (s.state === "done"){
+        // redraw on the way out: the last tick often brings no rows, and the
+        // empty screen has to change from "Nothing yet…" to "No listings
+        // found." when the hunt is over
+        LAN.jobDone = true; renderLanBatch(LAN.lastRows);
+        msg.textContent = `Batch done: ${lanCountLine(LAN.lastRows)} (${s.done_locks || 0}/${total} locks)`; msg.className = "msg ok"; return; }
+      if (s.state === "error"){ msg.textContent = "Batch failed on the PC. " + p; msg.className = "msg err"; return; }
+    }
+    msg.textContent = "Batch timed out."; msg.className = "msg err";
+  } catch(ex){
+    msg.textContent = "Couldn't reach the PC: " + ex.message; msg.className = "msg err"; LAN.startErr = true;
+    // …but only declare the LINK down when nothing else is getting through.
+    // A hunt that is polling successfully every second is proof this was one
+    // bad call, not a lost connection — flipping the banner (and reopening
+    // the pairing box) then outlived the hunt, which finished fine. (v1.8.3)
+    if (lanLinkLooksDown()){
+      LAN.ok = false; setLanConn("Lost contact with the PC — tap Connect (or run a search) to reconnect.", "err");
+    }
+  } finally {
+    // hand the controls back only if WE still own the screen — a stale loop
+    // must not take a newer hunt's Cancel button away (v1.8.3)
+    if (gen === LAN.pollOwner){
+      LAN.pollOwner = 0;
+      $("lanGo").disabled = false; $("lanCancel").style.display = "none"; LAN.batchJob = null;
+    }
+  }
+}
+// An empty result area means two different things and used to say only one
+// of them: a hunt that has not produced anything YET, versus one that has
+// finished and found nothing. Interrupted hunts ("the PC no longer has this
+// batch", lost contact) count as not-finished — their own message explains.
+function lanEmptyHTML(){
+  return LAN.jobDone
+    ? `<div class="muted" style="padding:8px 2px">No listings found.</div>`
+    : `<div class="muted" style="padding:8px 2px">Nothing yet…</div>`;
+}
+function renderLanBatch(rows){
+  const out = $("lanOut");
+  const shown = lanVisibleRows(rows);
+  if (!shown.length){
+    // v1.8.3 (C3): "Locks only" can now be toggled after a batch, so an
+    // empty screen has to say WHICH of the two reasons it is — "Nothing
+    // yet…" read as "still starting" on a hunt that had actually finished.
+    out.innerHTML = (rows && rows.length && lanLocksOnly() && lanFlagged(rows))
+      ? `<div class="muted" style="padding:8px 2px">No lock listings — untick “Locks only” to see the ` + rows.length + ` other result(s).</div>`
+      : lanEmptyHTML();
+    return;
+  }
+  const final = lanControlRows(rows);
+  if (!final.length){ out.innerHTML = `<div class="muted" style="padding:8px 2px">All ${shown.length} result(s) are filtered out by your price/pickup/age filters.</div>`; return; }
+  const byLock = new Map();
+  for (const r of final){ const k = String((r && r.lock) || "?"); if (!byLock.has(k)) byLock.set(k, []); byLock.get(k).push(r); }
+  let html = "";
+  for (const [lk, list] of byLock){
+    html += `<div class="grphead">${esc(lk)} (${list.length})</div>`;
+    for (const r of lanSortGroup(list)) html += lanRowHTML(r);
+  }
+  out.innerHTML = html;
+}
+async function lanSearch(lock, belt){
+  // startErr: a hunt that fails BEFORE the PC accepts it (empty box, 409, no
+  // Wi-Fi) leaves the PREVIOUS hunt's rows on screen — so jobDone stays true
+  // (the empty state still reads "No listings found.", not "Nothing yet…"),
+  // but its red message must survive the next filter tap, which lanRerender
+  // would otherwise replace with the old hunt's green count line.
+  LAN.startErr = false;
+  const q = String(lock || "").trim();
+  const msg = $("lanMsg"), out = $("lanOut");
+  if (!q){ if (msg){ msg.textContent = "Type a lock name first."; msg.className = "msg err"; LAN.startErr = true; } return; }
+  if (!LAN.token){ setLanConn("Enter the pairing code from your PC first.", "err"); return; }
+  // the result area is cleared only once the PC has ACCEPTED the search
+  // (v1.8.3) — a 409 used to blank a running hunt's list
+  msg.textContent = "Searching — your PC is checking eBay + marketplaces…"; msg.className = "msg";
+  $("lanGo").disabled = true;
+  let gen = 0;
+  try {
+    const r = await lanApi("/api/search", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({lock:q, belt:belt||""})});
+    if (r.status === 401){ setLanConn("Your PC rejected the pairing code.", "err"); msg.textContent = ""; return; }
+    if (r.status === 409){ msg.textContent = "A search is already running on the PC — wait for it to finish."; msg.className = "msg err"; LAN.startErr = true; return; }
+    if (!r.ok){ msg.textContent = "Couldn't start the search (HTTP " + r.status + ")."; msg.className = "msg err"; LAN.startErr = true; return; }
+    const {job} = await r.json();
+    if (!job){ msg.textContent = "The PC didn't start a search."; msg.className = "msg err"; LAN.startErr = true; return; }
+    out.innerHTML = "";
+    LAN.lastRows = []; LAN.rowsSeen = 0; LAN.batchView = false; LAN.jobDone = false;
+    gen = LAN.pollOwner = ++LAN.pollGen;
+    // we now own the screen: a batch we just pre-empted can no longer take
+    // its Cancel button away itself, so retire it here (a search has none)
+    $("lanCancel").style.display = "none"; LAN.batchJob = null;
+    let misses = 0, resyncs = 0;
+    for (let i = 0; i < 900; i++){
+      await new Promise(res => setTimeout(res, 1000));
+      if (gen !== LAN.pollOwner) return;    // a newer search/batch owns the screen
+      let s;
+      try {
+        const sr = await lanApi(lanStatusUrl(job));
+        if (sr.status === 404 || sr.status === 401) throw new Error("gone");
+        s = await sr.json();
+        if (s && s.ok === false) throw new Error("gone");   // PC restarted / job evicted
+        misses = 0;
+      } catch(e){
+        if (gen !== LAN.pollOwner) return;   // pre-empted: not our screen to report on
+        if (String(e.message) === "gone"){ msg.textContent = "The PC no longer has this search — was Lock Hunter restarted? Try again."; msg.className = "msg err"; return; }
+        if (++misses >= 25){ LAN.ok = false; setLanConn("Lost contact with the PC — tap Connect (or run a search) to reconnect.", "err"); msg.textContent = "Lost contact with the PC — try again once it's reachable."; msg.className = "msg err"; return; }
+        continue;
+      }
+      if (gen !== LAN.pollOwner) return;
+      if (s.progress && s.progress.length){
+        msg.textContent = s.progress[s.progress.length - 1];
+        msg.className = "msg";        // clear a stale error class (see below)
+      }
+      // cursor reset — refetch rather than report an empty search, but only
+      // once in a row, so a terminal state is never withheld (see lanBatch)
+      const took = lanTakeRows(s);
+      if (took < 0){ if (++resyncs <= 1) continue; } else resyncs = 0;
+      if (s.state === "done"){ LAN.jobDone = true; renderLanResults(LAN.lastRows); msg.textContent = lanCountLine(LAN.lastRows); msg.className = "msg ok"; return; }
+      if (s.state === "error"){ msg.textContent = "Search failed on the PC. " + ((s.progress || []).slice(-1)[0] || ""); msg.className = "msg err"; return; }
+    }
+    msg.textContent = "Search timed out."; msg.className = "msg err";
+  } catch(ex){
+    msg.textContent = "Couldn't reach the PC: " + ex.message; msg.className = "msg err"; LAN.startErr = true;
+    if (lanLinkLooksDown()){          // see the same guard in lanBatch
+      LAN.ok = false; setLanConn("Lost contact with the PC — tap Connect (or run a search) to reconnect.", "err");
+    }
+  } finally {
+    // only give Go back if we still own the screen (v1.8.3) — see LAN.pollGen
+    if (gen === LAN.pollOwner){ LAN.pollOwner = 0; $("lanGo").disabled = false; }
+  }
+}
+function lanRowHTML(r){
+  const price = [r.price, r.currency].filter(Boolean).map(x => String(x)).join(" ").trim();
+  // v1.8.2 (desktop v7.0.2, B6): the PC now sends the currency code the price
+  // resolves to (`cur`, site-aware — "AU $40" is AUD, "¥1200" on Taobao is
+  // CNY); show the USD line unless that code IS USD. Older PCs (no `cur`)
+  // fall back to the old any-"$"-means-dollars guess.
+  const isUsd = r.cur ? String(r.cur).toUpperCase() === "USD" : price.indexOf("$") >= 0;
+  const usd = (typeof r.usd === "number" && isFinite(r.usd) && !isUsd)
+    ? ` · <span class="p">$` + r.usd.toFixed(2) + `</span>` : "";
+  const rawUrl = String((r && r.url) || "");
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+  const title = esc(String((r && r.title) || "(untitled listing)"));
+  const img = String((r && r.image) || "");
+  const thumb = /^https?:\/\//i.test(img)
+    ? `<img src="${esc(img)}" loading="lazy" style="width:44px;height:44px;object-fit:cover;border-radius:6px;flex:none;margin-right:8px" alt="">` : "";
+  const badges =
+    (r.deal ? ` <span style="color:#3fb950;font-weight:600">✓ deal</span>` : "") +
+    (r.new_since ? ` <span style="color:#e0a231;font-weight:600">NEW</span>` : "") +
+    (r.rarity ? ` <span title="rarity">${esc(String(r.rarity))}</span>` : "") +
+    (String(r.shipping || "").toLowerCase() === "no" ? ` <span class="muted">pickup only</span>` : "") +
+    (String(r.notes || "").indexOf("description") >= 0 ? ` <span class="muted">desc match</span>` : "");
+  const meta = [esc(String(r.site || "")), r.loc ? esc(String(r.loc)) : ""]
+    .filter(Boolean).join(" · ");
+  return `<div class="bzrow" data-u="${esc(rawUrl)}" style="display:flex;align-items:center">` +
+    thumb + `<div style="min-width:0;flex:1">` +
+    (url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${title}</a>` : `<span>${title}</span>`) +
+    `<div class="muted" style="font-size:12px">` + meta +
+    (price ? ` · <span class="p">${esc(price)}</span>` : "") + usd + badges +
+    `</div></div>` +
+    `<button class="lanHide" title="Never show again (also hides on the PC)" style="background:none;border:none;color:#969ea6;cursor:pointer;font-size:14px;padding:2px 4px;flex:none">✕</button>` +
+    `</div>`;
+}
+// v1.8.3 (desktop v7.0.2, C2): ask only for rows we haven't seen yet. The PC
+// echoes `since` when it understood the parameter; an older PC ignores it and
+// sends the whole list, which we then use as the new state (unchanged
+// behaviour). LAN.rowsSeen counts rows RECEIVED, so a locally hidden row (✕)
+// can't shift the window — and stays hidden instead of coming back next poll.
+// One failed call is not a lost link: if anything has got through to the PC
+// in the last few seconds, this was one bad call. The window is shorter than
+// the poll loops' own 25-miss tolerance (so a tap still reports a dead PC
+// first) and long enough that a blip under a healthy hunt doesn't flip the
+// banner — and any successful poll puts the banner back (see below).
+function lanLinkLooksDown(){
+  // with no hunt polling, a failed call is the only evidence there is — an
+  // earlier success (the boot hello, say) says nothing about now.
+  if (!LAN.pollOwner) return true;
+  return !LAN.lastOkAt || (Date.now() - LAN.lastOkAt) > 15000;
+}
+// …and the repair: nothing used to clear a "Lost contact" banner, so one
+// blip left it (and the re-opened pairing box) on screen for the rest of the
+// session even while the PC answered every poll.
+function lanLinkBackUp(){
+  if (LAN.ok) return;
+  LAN.ok = true;
+  setLanConn(LAN.connLine || "Connected to Lock Hunter on your PC.", "ok");
+}
+function lanStatusUrl(job){
+  return "/api/status?job=" + encodeURIComponent(job)
+       + "&since=" + (LAN.rowsSeen || 0);
+}
+function lanTakeRows(s){
+  const rows = (s && Array.isArray(s.results)) ? s.results : [];
+  if (s && typeof s.since === "number"){          // delta reply
+    // The PC clamps our cursor to the job's real length and echoes back the
+    // base it actually used. If that isn't the cursor we sent, ours points
+    // past the end of this job's list (a job id reused after the PC
+    // restarted, a delta applied twice) — every later poll would come back
+    // empty for ever. Start the list over; the next poll refills it.
+    // Compare against rowsSeen, NOT lastRows.length: hiding a row with ✕
+    // shortens the list on purpose and must not look like a desync.
+    if (s.since !== (LAN.rowsSeen || 0)){
+      LAN.lastRows = []; LAN.rowsSeen = 0;
+      return -1;                 // caller: poll again, do not read this reply
+    }
+    if (!rows.length) return 0;
+    LAN.lastRows = (LAN.lastRows || []).concat(rows);
+    LAN.rowsSeen = s.since + rows.length;
+    return rows.length;
+  }
+  const before = (LAN.lastRows || []).length;     // older PC: full list
+  LAN.lastRows = rows;
+  LAN.rowsSeen = rows.length;
+  return rows.length === before ? 0 : rows.length;
+}
+function lanControlRows(rows){
+  let out = lanVisibleRows(rows);
+  const hp = $("lanHidePickup"), ho = $("lanHideOld");
+  if (hp && hp.checked)
+    out = out.filter(r => String((r && r.shipping) || "").toLowerCase() !== "no");
+  if (ho && ho.checked){
+    const cut = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+    out = out.filter(r => { const p = String((r && r.posted_at) || "").slice(0, 10);
+                            return !p || p >= cut; });   // never hide on doubt
+  }
+  const lo = ($("lanMin") && $("lanMin").value.trim()) ? parseFloat($("lanMin").value) : null;
+  const hi = ($("lanMax") && $("lanMax").value.trim()) ? parseFloat($("lanMax").value) : null;
+  if (lo !== null || hi !== null)
+    out = out.filter(r => { const u = (typeof r.usd === "number") ? r.usd : null;
+      if (u === null) return true;                        // keep unparseable
+      if (lo !== null && u < lo) return false;
+      if (hi !== null && u > hi) return false; return true; });
+  const srt = $("lanSort") ? $("lanSort").value : "";
+  if (srt === "plo" || srt === "phi"){
+    const val = r => (typeof r.usd === "number") ? r.usd : null;
+    const has = out.filter(r => val(r) !== null), no = out.filter(r => val(r) === null);
+    has.sort((a, b) => srt === "plo" ? val(a) - val(b) : val(b) - val(a));
+    out = has.concat(no);                                 // blanks sink, like the PC
+  }
+  // "Newest first" is the PC's own order (Lock Bazaar first, then newest
+  // FOUND first) — deliberately NOT re-sorted here. Only a handful of the 48
+  // marketplaces publish a listing date, so a global date sort would lift
+  // those few sites (and a months-old ad among them) above everything found
+  // today. The date is applied INSIDE each group instead — lanSortGroup.
+  return out;
+}
+// v1.8.3 (C3): "Newest first" now really uses the listing date, but only
+// where it means something: within one site's group (a search) or one lock's
+// group (a batch). Rows with a date sort newest first; rows without one keep
+// the PC's order behind them, and the groups themselves never move.
+function lanSortGroup(list){
+  const srt = $("lanSort") ? $("lanSort").value : "";
+  if (srt !== "") return list;                    // price sorts already applied
+  const day = r => String((r && r.posted_at) || "").slice(0, 10);
+  const dated = list.filter(r => day(r));
+  if (!dated.length || dated.length === 1) return list;
+  const undated = list.filter(r => !day(r));
+  dated.sort((a, b) => day(b) < day(a) ? -1 : day(b) > day(a) ? 1 : 0);
+  return dated.concat(undated);
+}
+function lanFlagged(rows){ return (rows || []).some(r => r && typeof r.lockish === "boolean"); }
+function lanLocksOnly(){ const el = $("lanLockOnly"); return !el || el.checked; }
+function lanVisibleRows(rows){
+  if (!rows) return [];
+  if (lanLocksOnly() && lanFlagged(rows)) return rows.filter(r => r && r.lockish !== false);
+  return rows;
+}
+function lanCountLine(rows){
+  const all = (rows || []).length, vis = lanVisibleRows(rows).length;
+  if (!lanFlagged(rows)) return all + " result(s).";
+  if (lanLocksOnly() && vis !== all) return vis + " lock result(s) · " + (all - vis) + " non-lock(s) hidden.";
+  return all + " result(s) (" + (rows.filter(r => r && r.lockish !== false).length) + " locks).";
+}
+function renderLanResults(rows){
+  const out = $("lanOut");
+  const flagged = lanFlagged(rows);
+  const shown = lanVisibleRows(rows);
+  const note = (!flagged && rows && rows.length && lanLocksOnly())
+    ? `<div class="muted" style="padding:4px 2px;font-size:12px">Locks-only needs Lock Hunter v6.2.1+ on your PC — showing everything.</div>` : "";
+  // a live search starts with an empty list: a filter tapped while it runs
+  // must not claim the search found nothing (v1.8.3)
+  if (!rows || !rows.length){ out.innerHTML = lanEmptyHTML(); return; }
+  if (!shown.length){ out.innerHTML = note + `<div class="muted" style="padding:8px 2px">No lock listings — untick “Locks only” to see the ` + rows.length + ` other result(s).</div>`; return; }
+  const final = lanControlRows(rows);
+  if (!final.length){ out.innerHTML = note + `<div class="muted" style="padding:8px 2px">All ${shown.length} result(s) are filtered out by your price/pickup/age filters.</div>`; return; }
+  const bySite = new Map();
+  for (const r of final){ const s = String((r && r.site) || "Other"); if (!bySite.has(s)) bySite.set(s, []); bySite.get(s).push(r); }
+  let html = "";
+  for (const [site, list] of bySite){
+    html += `<div class="grphead">${esc(site)} (${list.length})</div>`;
+    for (const r of lanSortGroup(list)) html += lanRowHTML(r);
+  }
+  out.innerHTML = note + html;
+}
+function lanInit(){
+  const m = /[#&]t=([A-Za-z0-9]+)/.exec(location.hash || "");
+  // v1.8.3 (C3): the #t= fragment is KEPT in the address bar. Stripping it
+  // meant an "Add to Home Screen" icon (iOS gives the web app its own
+  // storage) started unpaired and the code had to be typed in by hand. A
+  // fragment never leaves the phone — it is not sent to the PC — and the
+  // code only works on your own Wi-Fi.
+  const saved = store.get("phone_token", "") || "";
+  // …but a code the PC has already refused must not keep overwriting a good
+  // one typed in by hand, or the icon would ask for the code at every launch.
+  const dead = (m && m[1] && m[1] === store.get("phone_token_bad", "")
+                && saved && saved !== m[1]);
+  LAN.urlToken = m ? m[1] : "";
+  if (m && !dead){ LAN.token = m[1]; store.set("phone_token", m[1]); }
+  else LAN.token = saved;
+  const sec = document.createElement("section");
+  sec.className = "view"; sec.id = "view-search";
+  sec.innerHTML =
+    `<div class="card"><h2>Live search</h2>` +
+    `<div class="muted" style="margin-bottom:10px">Searches eBay + top marketplaces through your PC. Your PC must be on, running Lock Hunter, on the same Wi-Fi.</div>` +
+    `<div id="lanConn" class="msg" style="margin-bottom:8px"></div>` +
+    `<div id="lanPairRow" class="row" style="display:none;margin-bottom:8px">` +
+      `<input id="lanTok" class="grow" placeholder="Pairing code from your PC" autocapitalize="off" autocomplete="off" spellcheck="false">` +
+      `<button id="lanTokGo">Connect</button></div>` +
+    `<input id="lanQ" type="search" placeholder="Lock name…" autocapitalize="off" autocomplete="off">` +
+    `<div class="row" style="margin-top:10px"><button class="primary grow" id="lanGo">Search</button></div>` +
+    `<label class="row" style="margin-top:8px;gap:8px;align-items:center;font-size:14px;cursor:pointer"><input type="checkbox" id="lanLockOnly"> Locks only <span class="muted" style="font-size:12px">(same filter as the PC app)</span></label>` +
+    `<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px">` +
+      `<select id="lanSort" style="padding:4px"><option value="">Newest first</option><option value="plo">Price ↑</option><option value="phi">Price ↓</option></select>` +
+      `<input id="lanMin" type="number" inputmode="decimal" placeholder="min $" style="width:70px;padding:4px">` +
+      `<input id="lanMax" type="number" inputmode="decimal" placeholder="max $" style="width:70px;padding:4px">` +
+      `<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="lanHidePickup"> no pickup-only</label>` +
+      `<label style="display:flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="lanHideOld"> hide &gt;6 mo</label>` +
+    `</div>` +
+    `<div class="msg" id="lanMsg" style="margin-top:8px"></div>` +
+    `<div id="lanPrio" style="margin-top:6px"></div>` +
+    `<div id="lanWish" style="margin-top:6px"></div>` +
+    `<div class="row" style="margin-top:6px"><button id="lanCancel" style="display:none">Cancel batch</button></div>` +
+    `<div id="lanOut" style="margin-top:6px"></div></div>`;
+  document.querySelector("main").appendChild(sec);
+  const lo = $("lanLockOnly");
+  lo.checked = store.get("lan_lockonly", "1") !== "0";
+  lo.onchange = () => {
+    store.set("lan_lockonly", lo.checked ? "1" : "0");
+    // v1.8.3 (C3): go through lanRerender like every other control — this
+    // called renderLanResults directly, so toggling it after a batch hunt
+    // regrouped the results by SITE instead of by lock.
+    lanRerender();
+  };
+  $("lanCancel").onclick = async () => {
+    if (!LAN.batchJob) return;
+    try { await lanApi("/api/cancel", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({job: LAN.batchJob})}); } catch(e){}
+    $("lanMsg").textContent = "Cancelling after the current lock…";
+  };
+  $("lanWish").addEventListener("click", e => {
+    const h = e.target.closest("#lanWishHunt");
+    if (h){ e.preventDefault();
+      const m = /PC wishlist: (\d+)/.exec($("lanWish").textContent || "");
+      lanBatch("wishlist", m ? parseInt(m[1], 10) : 0); }
+  });
+  $("lanPrio").addEventListener("click", e => {
+    const hb = e.target.closest("#lanPrioHunt");
+    if (hb){ e.preventDefault();
+      const m = /priority list \((\d+)\)/.exec($("lanPrio").textContent || "");
+      lanBatch("priority", m ? parseInt(m[1], 10) : 0); return; }
+    const r = e.target.closest("#lanPrioR");
+    if (r){ e.preventDefault(); lanLoadPriority(); return; }
+    const a = e.target.closest(".prioGo");
+    if (!a) return;
+    e.preventDefault();
+    $("lanQ").value = a.dataset.lock || "";
+    lanSearch(a.dataset.lock, a.dataset.belt || "");
+  });
+  const lanRerender = () => {
+    if (!LAN.lastRows) return;
+    // which view this is belongs to the JOB, not to the rows: inferring it
+    // from `r.lock` made an emptied batch (last row hidden with ✕, or a
+    // filter tap before the first hit) redraw as a search — "No listings
+    // found." on a hunt that is still running (v1.8.3).
+    (LAN.batchView ? renderLanBatch : renderLanResults)(LAN.lastRows);
+    const m = $("lanMsg");
+    // a finished hunt's count line is always safe to restate — and has to be,
+    // or one stray error left it stuck for the rest of the session
+    if (m && LAN.jobDone && !LAN.startErr){ m.textContent = lanCountLine(LAN.lastRows); m.className = "msg ok"; }
+    else if (m && m.className.indexOf("err") < 0) m.textContent = lanCountLine(LAN.lastRows);
+  };
+  for (const id of ["lanSort", "lanMin", "lanMax", "lanHidePickup", "lanHideOld"]){
+    const el = $(id); if (!el) continue;
+    el.addEventListener("change", lanRerender);
+    if (id === "lanMin" || id === "lanMax") el.addEventListener("input", lanRerender);
+  }
+  $("lanOut").addEventListener("click", async e => {
+    const b = e.target.closest(".lanHide"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const row = b.closest(".bzrow"); const u = row && row.dataset.u;
+    if (!u) return;
+    try { await lanApi("/api/hide", {method:"POST",
+      headers:{"Content-Type":"application/json"}, body: JSON.stringify({url: u})}); } catch(err){}
+    if (LAN.lastRows) LAN.lastRows = LAN.lastRows.filter(r => String((r && r.url) || "") !== u);
+    lanRerender();
+  });
+  $("lanGo").onclick = () => lanSearch($("lanQ").value, "");
+  $("lanQ").addEventListener("keydown", e => { if (e.key === "Enter") lanSearch($("lanQ").value, ""); });
+  $("lanTokGo").onclick = () => {
+    const t = ($("lanTok").value || "").trim();
+    if (t){ LAN.token = t; store.set("phone_token", t); lanHello(); }
+  };
+  $("sheetBody").addEventListener("click", e => {
+    const b = e.target.closest("#sheetSearch"); if (!b) return;
+    closeSheet(); switchView("search");
+    $("lanQ").value = b.dataset.lock || "";
+    lanSearch(b.dataset.lock, b.dataset.belt || "");
+  });
+  try { window.__lh_lan = { render: renderLanResults, state: LAN,
+                            countLine: lanCountLine, batch: renderLanBatch,
+                            take: lanTakeRows, sortGroup: lanSortGroup,
+                            control: lanControlRows, search: lanSearch,
+                            runBatch: lanBatch }; } catch(e){}
+  lanHello();
+}
+/* ========================== end LAN live-search mode ==================== */
+async function boot(){
+  try { window.__lh_redraw = renderAll; } catch(e){}   // test hook (both copies)
+  buildNav();
+  $("hdrVer").textContent = "v" + LHC.VERSION;
+  { const ov = $("obVer"); if (ov) ov.textContent = "phone companion · v" + LHC.VERSION; }
+  if (LAN_MODE) lanInit();
+  setFeed("catalog","…"); setFeed("stats","…"); setFeed("bazaar","…");
+  // v1.8.0: the Owners feature is retired — drop its cached copy of other
+  // collectors' owned-lock lists (data from LPU's database) that pre-1.7.0
+  // pages left behind (C14).
+  store.del("owners");
+  // v1.8.3 (C3): the dead Bazaar "seen" snapshot (see loadBazaar)
+  store.del("bzsnap"); store.del("bzseeded");
+  $("lockFind").oninput = renderLocks;
+  $("lockShow").onchange = renderLocks;
+  $("cmpBtn").onclick = runCompare;
+  if (!LAN_MODE) {   // web copy: Compare runs through the PC — say so up front, disable the button (C20)
+    const wn = $("cmpWebNote");
+    if (wn){ wn.style.display = ""; wn.textContent = "Compare runs through Lock Hunter on your PC. Open the copy served by your PC (Settings… → Phone link → Set up…) to use it."; }
+    $("cmpBtn").disabled = true;
+  }
+  // Compare rows -> open that lock's detail sheet
+  $("cmpOut").onclick = (e) => { const r = e.target.closest(".orow[data-lock]"); if (r){ const l = S.byId.get(r.dataset.lock); if (l) openLock(l); } };
+  $("sheetBack").onclick = closeSheet;
+  setupSheetSwipe();
+  // (feed-status pills + "Re-test data feeds" button removed per request)
+  $("wipeBtn").onclick = () => {
+    if (!confirm("Clear everything saved on this phone (profile and caches)?")) return;
+    for (const k of ["own","wish","profile","catalog","owners","bzsnap","bzseeded","obskip"]) store.del(k);
+    location.reload();
+  };
+  // onboarding
+  if (!S.profile && !store.get("obskip", false)) {
+    $("onboard").classList.add("open");
+    if (!LAN_MODE) {
+      // v1.8.4: the hosted copy can sync now — it reads the profile itself.
+      // Live search, Compare and "Never show again" still need the PC.
+      $("obMsg").textContent = "This is the hosted copy: it asks LPU directly, which only works if your browser is allowed to read LPU's service. Live search and Compare need Lock Hunter on your PC — the copy it serves reads your profile through the PC too."; $("obMsg").className = "msg";
+    } else if (!LAN.token) {
+      // PC-served copy but not paired yet: pairing lives on the Search tab, which
+      // this overlay covers — so offer the pairing box right here (B6)
+      const pr = $("obPairRow"); if (pr) pr.style.display = "flex";
+      $("obMsg").textContent = "Your collection loads from the profile link above — no pairing needed for that. The pairing code below is only for live search from this phone (Lock Hunter → Settings… → Phone link → Set up…)."; $("obMsg").className = "msg";
+      $("obPairGo").onclick = async () => {
+        const t = ($("obTok").value || "").trim();
+        if (!t) return;
+        LAN.token = t; store.set("phone_token", t);
+        $("obMsg").textContent = "Connecting to your PC…"; $("obMsg").className = "msg";
+        LAN.rejected = false;
+        await lanHello(false);
+        if (LAN.ok){
+          // sync with THIS message element, so a failure's reason is visible here
+          if (await syncProfile($("obUrl").value.trim(), $("obMsg")))
+            setTimeout(() => $("onboard").classList.remove("open"), 700);
+        }
+        else if (LAN.rejected){ $("obMsg").textContent = "Your PC rejected that pairing code — check it (Lock Hunter → Settings… → Phone link → Set up…) and try again."; $("obMsg").className = "msg err"; }
+        else { $("obMsg").textContent = "Your PC didn't answer — check that Lock Hunter is open on the same Wi-Fi, then try again."; $("obMsg").className = "msg err"; }
+      };
+    }
+    $("obGo").onclick = async () => {
+      if (await syncProfile($("obUrl").value.trim(), $("obMsg")))
+        setTimeout(() => $("onboard").classList.remove("open"), 700);
+    };
+    $("obSkip").onclick = () => { store.set("obskip", true); $("onboard").classList.remove("open"); };
+  }
+  await loadCatalog(false);
+  renderAll();
+  loadBazaar().then(() => { renderAll(); });
+  // v1.7.0/1.8.1: the Owners view and everything that fed it (the leaderboard
+  // feed, the direct database readers) are gone from this page.
+}
+document.addEventListener("DOMContentLoaded", boot);
+})();
+</script>
+</body>
+</html>

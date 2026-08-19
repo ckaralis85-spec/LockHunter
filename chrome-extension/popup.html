@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: "Segoe UI", system-ui, sans-serif; width: 300px;
+           padding: 12px; background: #1e2429; color: #eceef0; margin: 0; }
+    h1 { font-size: 14px; color: #e0a53f; margin: 0 0 4px; }
+    p.sub { font-size: 11px; color: #8b939b; margin: 0 0 10px; }
+    label { font-size: 12px; color: #8b939b; }
+    input { width: 100%; box-sizing: border-box; margin: 4px 0 8px; padding: 6px;
+            background: #0f1317; border: 1px solid #3a444d; color: #eceef0;
+            border-radius: 4px; font-family: Consolas, monospace; font-size: 12px; }
+    button { background: #e0a53f; border: 0; color: #20140a; padding: 6px 12px;
+             border-radius: 4px; cursor: pointer; font-weight: 600; }
+    .status { font-size: 12px; margin-top: 10px; }
+    .ok { color: #3fb950; }
+    .no { color: #8b939b; }
+    small { color: #8b939b; font-size: 11px; display: block; margin-top: 10px;
+            line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <h1>Lock Hunter Companion</h1>
+  <p class="sub">Searches walled marketplaces in your browser and sends the
+    results to Lock Hunter on this machine.</p>
+  <label>Pairing code (Lock Hunter → tick the box → “Set up…”)</label>
+  <input id="token" type="text" placeholder="paste the pairing code here"
+         autocomplete="off" spellcheck="false">
+  <button id="save">Save &amp; connect</button>
+  <div class="status no" id="status">Not connected</div>
+  <small>Local only: the extension talks to 127.0.0.1 (your own machine) and to
+    the marketplaces you would visit anyway. Nothing else is accessed, and no
+    Facebook/account login is used.</small>
+  <script src="popup.js"></script>
+</body>
+</html>
