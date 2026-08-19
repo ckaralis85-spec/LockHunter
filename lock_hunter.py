@@ -36,7 +36,39 @@ if _here not in _sys.path:
     # grow sys.path on every load.
     _sys.path.insert(0, _here)
 
-from lockhunter.version import VERSION
+try:
+    from lockhunter.version import VERSION
+except ImportError as _e:                       # pragma: no cover - see below
+    # v7.0.3: lock_hunter.py is no longer self-contained. If the lockhunter\
+    # folder is not beside it, say so in words. The bare ModuleNotFoundError
+    # this replaces reached a real user as a PyInstaller crash dialog reading
+    # "No module named 'lockhunter'" over a traceback, from an .exe that had
+    # been built and reported as a success. Both build scripts now refuse to
+    # start without the folder; this is the last line of defence, and it also
+    # covers a frozen exe that was built without it.
+    _msg = (
+        "Lock Hunter is missing part of itself.\n\n"
+        "The 'lockhunter' folder must sit next to lock_hunter.py:\n\n"
+        "    lock_hunter.py\n"
+        "    lockhunter\\version.py\n"
+        "    lockhunter\\assets.py\n\n"
+        "If you unzipped the download, extract ALL of it, not just the .py\n"
+        "file. If you are building the .exe, run the build from the folder\n"
+        "that contains both - a build without it produces an .exe that\n"
+        "cannot start and carries no version information.\n\n"
+        "(python: %s)" % _e
+    )
+    try:
+        import tkinter as _tk_err
+        from tkinter import messagebox as _mb_err
+        _r = _tk_err.Tk()
+        _r.withdraw()
+        _mb_err.showerror("Lock Hunter - incomplete installation", _msg)
+        _r.destroy()
+    except Exception:
+        pass
+    _sys.stderr.write(_msg + "\n")
+    raise SystemExit(2)
 
 
 

@@ -54,6 +54,13 @@ if not exist "lockhunter\version.py" (
   pause
   exit /b 1
 )
+if not exist "lockhunter\assets.py" (
+  echo   ERROR: lockhunter\assets.py is missing - the embedded icon data.
+  echo   Extract the whole zip / clone, not just the .py file.
+  echo   RESULT: lockhunter package missing >> "%LOG%"
+  pause
+  exit /b 1
+)
 
 REM --- Find Python: py launcher first, then python / python3 on PATH, then a
 REM     scan of the usual python.org install folders. ---
@@ -129,7 +136,12 @@ if defined CURLCFFI_OK set CURL_OPT=--collect-all curl_cffi
 REM Windows version metadata (CompanyName/ProductName/FileVersion) baked into
 REM the exe - bare PyInstaller exes WITHOUT a version resource are a classic
 REM antivirus / Safe-Browsing false-positive trigger.
-python lock_hunter.py --write-version-file "version_info.txt" >nul 2>&1
+python lock_hunter.py --write-version-file "version_info.txt" >>"%LOG%" 2>&1
+if not exist "version_info.txt" (
+  echo   WARNING: could not write the version resource - the .exe will
+  echo   carry no version information, which trips antivirus heuristics.
+  echo   See "%LOG%".
+)
 set "VER_OPT="
 if exist "version_info.txt" set VER_OPT=--version-file "version_info.txt"
 REM  ONEFILE (default) vs ONEDIR.
@@ -147,11 +159,19 @@ REM      "DEVELOPER ONLY - Build EXE.bat" onedir
 set "PKG_OPT=--onefile"
 if /I "%~1"=="onedir" set "PKG_OPT=--onedir"
 if /I "%~1"=="onedir" echo Building a ONEDIR (folder) build - no temp unpacking.
+REM v7.0.3: the lockhunter package is named EXPLICITLY below rather
+REM than left to PyInstaller to discover beside the script. A real
+REM build reported "missing module named lockhunter" and still exited
+REM 0, producing an .exe that could not start.
 pyinstaller %PKG_OPT% --windowed --name LockHunter ^
   --clean --noupx ^
   %VER_OPT% ^
   %ICON_OPT% ^
   %DATA_OPT% ^
+  --paths "%~dp0" ^
+  --hidden-import lockhunter ^
+  --hidden-import lockhunter.version ^
+  --hidden-import lockhunter.assets ^
   --hidden-import openpyxl ^
   --hidden-import openpyxl.cell._writer ^
   --hidden-import pystray._win32 ^
@@ -159,8 +179,25 @@ pyinstaller %PKG_OPT% --windowed --name LockHunter ^
   lock_hunter.py >>"%LOG%" 2>&1
 set "PYI_RC=%ERRORLEVEL%"
 
-if exist "_built_icon.ico" del /f /q "_built_icon.ico"
-if exist "version_info.txt" del /f /q "version_info.txt"
+REM --- v7.0.3: PyInstaller exits 0 when a module is MISSING. It only
+REM     writes a warning into build\LockHunter\warn-LockHunter.txt, which
+REM     nothing reads - so a build with no lockhunter package "succeeded"
+REM     and produced an .exe that died on launch with no icon and no
+REM     version data. Read that file and refuse to ship.
+REM     Written with gotos, not "if ( ... )" blocks - see the note below
+REM     about cmd.exe ending a block at the first unescaped ")".
+if not "%PYI_RC%"=="0" goto :skip_bundle_check
+if not exist "build\LockHunter\warn-LockHunter.txt" goto :skip_bundle_check
+findstr /i /c:"missing module named lockhunter" "build\LockHunter\warn-LockHunter.txt" >nul 2>&1
+if errorlevel 1 goto :skip_bundle_check
+echo.
+echo   ERROR: the build did not include the lockhunter package, so the .exe
+echo   would not start. This usually means the lockhunter folder was not
+echo   next to lock_hunter.py when the build ran.
+echo   Details: build\LockHunter\warn-LockHunter.txt
+>>"%LOG%" echo RESULT: lockhunter package was not bundled
+set "PYI_RC=97"
+:skip_bundle_check
 
 if not "%PYI_RC%"=="0" goto :build_failed
 REM  NOTE: this MUST be a goto, not an "if ( ... )" block. Inside a

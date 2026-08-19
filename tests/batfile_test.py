@@ -131,11 +131,52 @@ if build:
 # exits 0 (a missing module is only a warning in build\...\warn-*.txt, which
 # no script reads), the installer prints SUCCESS, and the .exe dies on launch
 # with no icon and no version resource. Both build scripts must check for it.
-for _name, _src in _by_name.items():
-    if _name.lower() in ("install lockhunter.bat", "developer only - build exe.bat"):
-        chk("%s refuses to build without the lockhunter package" % _name,
-            "lockhunter\\version.py" in _src,
-            "no check for lockhunter\\version.py")
+# A `REM` inside a caret-continued command is NOT a comment: cmd.exe joins
+# the lines first, so "REM ..." becomes arguments to whatever is being run.
+# Caught after it was written into the pyinstaller invocation by hand.
+for _bp in bats:
+    _bs = open(_bp, encoding="utf-8", errors="replace").read()
+    _lines = _bs.splitlines()
+    _bad = []
+    for _i in range(1, len(_lines)):
+        _prev = _lines[_i - 1].rstrip()
+        if _prev.endswith("^") and _lines[_i].strip().lower().startswith("rem "):
+            _bad.append("%s:%d" % (os.path.basename(_bp), _i + 1))
+    chk("%s: no REM inside a ^-continued command" % os.path.basename(_bp),
+        not _bad, str(_bad))
+
+_BUILDERS = ("install lockhunter.bat", "developer only - build exe.bat")
+for _want in _BUILDERS:
+    _src = {k.lower(): v for k, v in _by_name.items()}.get(_want)
+    # A rename must not make the requirement vanish silently — assert the
+    # script EXISTS before asserting what it contains.
+    chk("%s is present" % _want, _src is not None, str(sorted(_by_name)))
+    if not _src:
+        continue
+    for _need in ("lockhunter\\version.py", "lockhunter\\assets.py"):
+        # Look for a real `if not exist ... <path>` guard, not merely the
+        # path appearing somewhere: a comment mentioning it used to pass.
+        _guard = re.search(
+            r'(?im)^\s*if\s+not\s+exist\s+"[^"]*' + re.escape(_need) + r'"',
+            _src)
+        chk("%s refuses to build without %s" % (_want, _need),
+            _guard is not None, "no `if not exist` guard for it")
+    # and the guard has to come before the build actually starts
+    _first_guard = min([m.start() for m in re.finditer(
+        r'(?im)^\s*if\s+not\s+exist\s+"[^"]*lockhunter\\', _src)] or [10 ** 9])
+    # the real invocation, not the word in a header comment
+    _cmd = re.search(r'(?im)^\s*(?!REM\b)(?:%\w+%\s+-m\s+)?pyinstaller\s', _src)
+    _build_at = _cmd.start() if _cmd else -1
+    # …and verifies AFTER the build that it was actually bundled. PyInstaller
+    # exits 0 for a missing module; without this a broken .exe ships as a
+    # success. This is the check that would have caught the real one.
+    chk("%s fails the build if lockhunter was not bundled" % _want,
+        "missing module named lockhunter" in _src
+        and "warn-LockHunter.txt" in _src,
+        "no post-build check of PyInstaller's missing-module report")
+    chk("%s checks for the package BEFORE building" % _want,
+        _build_at < 0 or _first_guard < _build_at,
+        "guard at %d, pyinstaller at %d" % (_first_guard, _build_at))
 
 
 print()

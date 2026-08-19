@@ -95,7 +95,15 @@ if srv.port:
         code in (401, 403), str(code))
 srv.stop()
 
-print("== _WalledBridge /results ==")
+# The bridge half is DEFENSIVE, not a regression test. _WalledBridge.do_POST
+# never calls payload.get() itself — it hands the body to _on_results /
+# _on_captcha, both already inside try/except — so a non-dict body returned
+# 200 before the isinstance guard as well as after it. A reviewer proved that
+# by reverting the guard and watching these same checks stay green. They are
+# kept because the guard makes the two servers consistent and because the
+# first .get() somebody adds to that handler would otherwise reopen the bug,
+# but they are not evidence that anything was broken here.
+print("== _WalledBridge /results (defensive: this half was never broken) ==")
 _got = []
 br = lh._WalledBridge(TOKEN, on_results=lambda gen, rows: _got.append((gen, rows)),
                       on_captcha=lambda p: None, version=lh.VERSION)
@@ -104,7 +112,7 @@ chk("the walled bridge started", bool(started) and br.port is not None, str(br.p
 if br.port:
     for body in BAD_BODIES:
         code, err = post(br.port, "/results", body)
-        chk("body %-16r gets an HTTP answer, not a dropped connection"
+        chk("bridge: body %-16r still answers over HTTP"
             % body.decode("utf-8", "replace")[:16], code is not None, str(err))
     code, _ = post(br.port, "/results", json.dumps(
         {"gen": 1, "rows": []}).encode())

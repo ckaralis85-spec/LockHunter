@@ -108,7 +108,23 @@ print("== rule 2b: nothing at the repo root may shadow a stdlib module ==")
 # for the app AND for anything that imports it. There is no collision today;
 # this is what keeps it that way.
 import sysconfig                                    # noqa: E402
-_stdlib = set(sys.stdlib_module_names) if hasattr(sys, "stdlib_module_names") else set()
+# sys.stdlib_module_names is 3.10+. Lock Hunter documents 3.9 as its minimum,
+# and on 3.9 the attribute is absent — which silently reduced this rule to a
+# six-name list and let a socket.py at the repo root pass. Fall back to
+# reading the stdlib directory.
+if hasattr(sys, "stdlib_module_names"):
+    _stdlib = set(sys.stdlib_module_names)
+else:
+    _stdlib = set(sys.builtin_module_names)
+    _libdir = sysconfig.get_paths().get("stdlib") or ""
+    if os.path.isdir(_libdir):
+        for _e in os.listdir(_libdir):
+            if _e.endswith(".py"):
+                _stdlib.add(_e[:-3])
+            elif os.path.isfile(os.path.join(_libdir, _e, "__init__.py")):
+                _stdlib.add(_e)
+chk("the stdlib name list is populated (not silently empty)",
+    len(_stdlib) > 100, "%d names" % len(_stdlib))
 _third = {"requests", "curl_cffi", "PIL", "openpyxl", "pystray", "playwright"}
 _root_mods = {f[:-3] for f in os.listdir(_paths.REPO_ROOT)
               if f.endswith(".py")}

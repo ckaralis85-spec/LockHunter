@@ -104,12 +104,20 @@ echo Installing Lock Hunter (this can take a minute or two)...
 %PYEXE% lock_hunter.py --write-version-file "version_info.txt" >>"%LOG%" 2>&1
 set "VER_OPT="
 if exist "version_info.txt" set VER_OPT=--version-file "version_info.txt"
+REM v7.0.3: the lockhunter package is named EXPLICITLY below rather
+REM than left to PyInstaller to discover beside the script. A real
+REM build reported "missing module named lockhunter" and still exited
+REM 0, producing an .exe that could not start.
 pyinstaller --onefile --windowed --name LockHunter ^
   --clean --noupx ^
   %VER_OPT% ^
   %ICON_OPT% ^
   %DATA_OPT% ^
   %CURL_OPT% ^
+  --paths "%~dp0" ^
+  --hidden-import lockhunter ^
+  --hidden-import lockhunter.version ^
+  --hidden-import lockhunter.assets ^
   --hidden-import openpyxl ^
   --hidden-import openpyxl.cell._writer ^
   --hidden-import pystray._win32 ^
@@ -123,6 +131,23 @@ REM NOTE: user data (database, log, saved API key/profile) lives in
 REM   %USERPROFILE%\.lockhunter\   and is NOT touched by builds or installs,
 REM   so it automatically carries over from one version to the next.
 
+REM --- v7.0.3: an .exe existing is not the same as an .exe that works.
+REM     PyInstaller exits 0 when a module is MISSING, recording it only
+REM     in build\LockHunter\warn-LockHunter.txt. A build with no
+REM     lockhunter package therefore reached a user as "SUCCESS" and an
+REM     .exe that died on launch. Check before claiming success.
+REM     Gotos, not "if ( ... )" blocks - cmd.exe ends a block at the
+REM     first unescaped ")", even inside an echo.
+if not exist "build\LockHunter\warn-LockHunter.txt" goto :bundle_ok
+findstr /i /c:"missing module named lockhunter" "build\LockHunter\warn-LockHunter.txt" >nul 2>&1
+if errorlevel 1 goto :bundle_ok
+echo.
+echo   The build finished but did NOT include part of the program, so
+echo   Lock Hunter would not start. The lockhunter folder was probably
+echo   not next to lock_hunter.py when this ran.
+>>"%LOG%" echo RESULT: lockhunter package was not bundled
+goto :build_failed
+:bundle_ok
 if not exist "dist\LockHunter.exe" goto :build_failed
 
 echo.
