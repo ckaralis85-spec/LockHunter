@@ -10587,6 +10587,14 @@ def _parse_huuto_api(text):
         data = json.loads(text or "{}")
     except Exception:
         return out
+    # v7.0.3: valid JSON is not necessarily an OBJECT. json.loads("null")
+    # returns None and json.loads("[]") returns a list; both then blew up on
+    # .get() with an AttributeError that the try above does not cover, because
+    # it only wraps the parse. Every other parser here answers [] for input it
+    # cannot use, and the harness asserts exactly that ("parser robustness
+    # sweep ... no crashes") - this one was the sole exception.
+    if not isinstance(data, dict):
+        return out
     for it in (data.get("items") or []):
         try:
             title = str(it.get("title") or "").strip()
