@@ -102,6 +102,25 @@ if os.path.isfile(ico):
     chk("is a real Windows .ico (magic 00 00 01 00)", data[:4] == b"\x00\x00\x01\x00")
     chk("holds more than one resolution", len(data) > 20000, str(len(data)))
 
+print("== --extract-icon no longer reads its own source ==")
+# Ask the parser, not the text — the explanatory comment mentions the old
+# pattern by name, and a substring check trips over its own documentation.
+import ast as _ast
+_assigned = set()
+for _n in _ast.parse(SRC).body:
+    if isinstance(_n, _ast.Assign):
+        for _t in _n.targets:
+            if isinstance(_t, _ast.Name):
+                _assigned.add(_t.id)
+chk("lock_hunter.py no longer defines the icon blobs itself",
+    not ({"_ICO_B64", "_PNG256_B64"} & _assigned), str(sorted(_assigned & {"_ICO_B64", "_PNG256_B64"})))
+chk("…and the source-scraping regex is gone from the handler",
+    'search(r"_ICO_B64' not in SRC and "re.search(r\"_ICO_B64" not in SRC)
+chk("…and it asks the module that owns the data instead",
+    "from lockhunter.assets import asset_bytes" in SRC)
+chk("the icon data is not in lock_hunter.py at all",
+    len(SRC) < 1_000_000, "%d bytes" % len(SRC))
+
 print("== both helpers run with NO GUI toolkit available ==")
 # Shadow tkinter with a module that raises, then check the helpers still work.
 # This is the property that matters: they must not import the GUI to answer.
