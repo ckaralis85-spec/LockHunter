@@ -6,7 +6,7 @@
  Phone page   : v1.9.0                     (lockhunter_phone.html)
  Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
  This README  : 2026-08-19
- Source + releases: https://github.com/ckaralis85-spec/lock-hunter
+ Source + releases: https://github.com/ckaralis85-spec/LockHunter
 
  Other documents in this zip (both the source zip and the
  release zip made by package_release.bat carry them):
@@ -85,7 +85,7 @@ There are three ways. Pick one.
 
 A) THE .EXE (no Python needed) - the normal way.
    Download LockHunter.exe from the Releases page:
-       https://github.com/ckaralis85-spec/lock-hunter/releases/latest
+       https://github.com/ckaralis85-spec/LockHunter/releases/latest
    and double-click it. That one file is the whole program;
    nothing gets installed. HOW-TO-INSTALL.md walks through it
    click by click, including the browser "keep this file?"

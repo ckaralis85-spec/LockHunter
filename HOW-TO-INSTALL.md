@@ -14,7 +14,7 @@ iPhone on your home Wi-Fi; see PHONE-LIVE-SEARCH.md).
 
 Click this link (or paste it into your web browser):
 
-**https://github.com/ckaralis85-spec/lock-hunter/releases/latest**
+**https://github.com/ckaralis85-spec/LockHunter/releases/latest**
 
 This opens a page on GitHub — the website where the program is stored. You
 don't need an account and you don't need to sign in.
@@ -123,7 +123,7 @@ When a new version comes out, Lock Hunter quietly tells you inside the app. To
 update, return to the same link and download the newest **LockHunter.exe** the
 same way:
 
-**https://github.com/ckaralis85-spec/lock-hunter/releases/latest**
+**https://github.com/ckaralis85-spec/LockHunter/releases/latest**
 
 Replace the old file with the new one (or just keep the newest). Your settings
 and saved collection stay intact.

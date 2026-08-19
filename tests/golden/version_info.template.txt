@@ -14,5 +14,5 @@ VSVersionInfo(
       StringStruct('ProductName', 'Lock Hunter'),
       StringStruct('ProductVersion', '{VERSION}'),
       StringStruct('LegalCopyright',
-                   'MIT License - github.com/ckaralis85-spec/lock-hunter')])]),
+                   'MIT License - github.com/ckaralis85-spec/LockHunter')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])])

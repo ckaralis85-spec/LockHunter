@@ -31,7 +31,7 @@ VERSION = "7.0.3"
 # (e.g. "v4.7.1") is newer than this build, it offers to open the releases
 # page so the user can download the new LockHunter.exe. Until GITHUB_REPO is
 # filled in, the update check is silently inert (no errors, no false alerts).
-GITHUB_REPO = "ckaralis85-spec/lock-hunter"
+GITHUB_REPO = "ckaralis85-spec/LockHunter"
 GITHUB_RELEASES_PAGE = "https://github.com/%s/releases/latest" % GITHUB_REPO
 GITHUB_LATEST_API = "https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO
 GITHUB_ISSUES_URL = "https://github.com/%s/issues" % GITHUB_REPO
@@ -100,7 +100,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 \
         "      StringStruct('ProductVersion', '" + VERSION + "'),\n"
         "      StringStruct('LegalCopyright',\n"
         "                   'MIT License - "
-        "github.com/ckaralis85-spec/lock-hunter')])]),\n"
+        "github.com/ckaralis85-spec/LockHunter')])]),\n"
         "    VarFileInfo([VarStruct('Translation', [1033, 1200])])])\n")
     with open(_out, "w", encoding="ascii") as _f:
         _f.write(_vi)

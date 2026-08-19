@@ -115,6 +115,25 @@ r3 = subprocess.run([sys.executable, "-c", "import tkinter"],
                     capture_output=True, env=dict(os.environ, PYTHONPATH=shadow))
 chk("(control) the shadow does block a real tkinter import", r3.returncode != 0)
 
+print("== the project's GitHub identity is stated once and consistently ==")
+# GITHUB_REPO drives the daily update check, the Help links and the issues
+# link. The same slug is ALSO hard-coded a second time, inside the
+# --write-version-file writer's LegalCopyright string, and repeated in three
+# documents. Nothing tied them together, so repointing the repo silently left
+# the .exe's embedded copyright pointing at the old one.
+repo = re.search(r'^GITHUB_REPO = "([^"]+)"', SRC, re.M).group(1)
+chk("GITHUB_REPO is set", bool(repo) and "/" in repo, repo)
+chk("the version resource's LegalCopyright names the same repo",
+    ("github.com/%s" % repo) in got, repo)
+for doc in ("README.txt", "README.md", "HOW-TO-INSTALL.md"):
+    text = io.open(os.path.join(_paths.REPO_ROOT, doc), encoding="utf-8").read()
+    stale = re.findall(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", text)
+    def _norm(m):
+        m = m.rstrip(".")
+        return m[:-4] if m.endswith(".git") else m       # clone URLs carry .git
+    wrong = sorted({_norm(m) for m in stale if _norm(m).lower() != repo.lower()})
+    chk("%s points only at %s" % (doc, repo), not wrong, str(wrong))
+
 print("== they run from another working directory ==")
 elsewhere = tempfile.mkdtemp(prefix="lh-cwd-")
 r = run_entry(["--extract-icon", os.path.join(elsewhere, "x.ico")], cwd=elsewhere)
