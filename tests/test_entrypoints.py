@@ -45,7 +45,8 @@ def chk(name, cond, detail=""):
 
 GOLDEN = os.path.join(_paths.TESTS_DIR, "golden")
 SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
-VERSION = re.search(r'^VERSION = "([^"]+)"', SRC, re.M).group(1)
+VSRC = io.open(_paths.VERSION_FILE, encoding="utf-8").read()
+VERSION = re.search(r'^VERSION = "([^"]+)"', VSRC, re.M).group(1)
 
 
 def run_entry(args, env=None, cwd=None):
@@ -59,8 +60,15 @@ def run_entry(args, env=None, cwd=None):
 
 
 print("== the version literal package_release.bat scrapes ==")
-starts = [l for l in SRC.splitlines() if l.startswith("VERSION = ")]
-chk("exactly one line begins 'VERSION = '", len(starts) == 1, str(starts))
+starts = [l for l in VSRC.splitlines() if l.startswith("VERSION = ")]
+chk("exactly one line of lockhunter/version.py begins 'VERSION = '",
+    len(starts) == 1, str(starts))
+chk("lock_hunter.py no longer states a version of its own",
+    not [l for l in SRC.splitlines() if l.startswith("VERSION = ")])
+bat = io.open(os.path.join(_paths.REPO_ROOT, "package_release.bat"),
+              encoding="utf-8", errors="replace").read()
+chk("package_release.bat scrapes the file the version actually lives in",
+    "findstr /b /c:\"VERSION = \" lockhunter\\version.py" in bat)
 chk("…and it parses as x.y.z", bool(re.fullmatch(r"\d+\.\d+\.\d+", VERSION)), VERSION)
 
 print("== --write-version-file ==")

@@ -21,6 +21,9 @@ REPO_ROOT = os.path.dirname(TESTS_DIR)
 
 # --- the code under test --------------------------------------------------
 LOCK_HUNTER = os.path.join(REPO_ROOT, "lock_hunter.py")
+# The version number lives here and nowhere else; package_release.bat
+# scrapes this file with `findstr /b /c:"VERSION = "`.
+VERSION_FILE = os.path.join(REPO_ROOT, "lockhunter", "version.py")
 
 # The phone page exists twice on purpose and the suites check they match:
 #   PHONE_SRC    - the source of truth, also published to GitHub Pages

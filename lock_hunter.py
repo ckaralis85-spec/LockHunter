@@ -18,7 +18,19 @@ Dev run: python lock_hunter.py
 # service with Lock Hunter's own token — no more per-member key.
 #  v7.0.2, 2026-08-18: bug update from the v7 deep-dive review — A1 A2 A3 A4
 #  A6 A7 B6 B11 B19 B22 B26; phone page 1.8.2.)
-VERSION = "7.0.3"
+#
+# v7.0.3: the number itself now lives in lockhunter/version.py so there is
+# exactly one of it. package_release.bat reads it from there.
+import os as _os
+import sys as _sys
+
+# Make the package importable however this file is reached: run as a script,
+# loaded by path with importlib, or unpacked by PyInstaller. Absolute imports
+# only — a module loaded by spec_from_file_location has no package context, so
+# a relative import here would raise before anything else could run.
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+
+from lockhunter.version import VERSION
 
 
 

@@ -22,13 +22,13 @@ def chk(name, cond, detail=""):
 # catch version drift was itself the drift. Assert the invariants that
 # actually matter and cannot go stale.
 import re as _vre
-_vsrc = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
+_vsrc = open(os.path.join(_bootstrap.REPO_ROOT, "lockhunter", "version.py"),
              encoding="utf-8").read()
 chk("VERSION is a plain x.y.z string", bool(_vre.fullmatch(r"\d+\.\d+\.\d+", lh.VERSION)),
     repr(lh.VERSION))
 # package_release.bat reads the version with: findstr /b /c:"VERSION = "
 _vlines = [l for l in _vsrc.splitlines() if l.startswith("VERSION = ")]
-chk("exactly one line starts with 'VERSION = ' (package_release.bat scrapes it)",
+chk("exactly one line of lockhunter/version.py starts with 'VERSION = '",
     len(_vlines) == 1, str(_vlines))
 chk("…and it is the version the module reports",
     _vlines and _vlines[0].split("=", 1)[1].strip().strip('"') == lh.VERSION,

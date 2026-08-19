@@ -27,12 +27,14 @@ REM ============================================================
 setlocal
 cd /d "%~dp0"
 
-REM --- read the version out of lock_hunter.py (VERSION = "x.y.z") ---
+REM --- read the version (VERSION = "x.y.z") ---
+REM  v7.0.3: the number moved into lockhunter\version.py so there is
+REM  exactly one of it. lock_hunter.py imports it from there.
 set "VER="
-for /f "tokens=2 delims== " %%A in ('findstr /b /c:"VERSION = " lock_hunter.py') do set "VER=%%~A"
+for /f "tokens=2 delims== " %%A in ('findstr /b /c:"VERSION = " lockhunter\version.py') do set "VER=%%~A"
 set VER=%VER:"=%
 if "%VER%"=="" (
-  echo Could not read VERSION from lock_hunter.py
+  echo Could not read VERSION from lockhunter\version.py
   pause & exit /b 1
 )
 
