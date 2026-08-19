@@ -1,0 +1,33 @@
+LockHunter-source.zip  -  how to unpack it
+==========================================
+
+The zip already contains a folder called  LockHunter.  Extract it to
+
+    C:\Users\ckara\Downloads
+
+NOT to C:\Users\ckara\Downloads\LockHunter - that gives you
+C:\Users\ckara\Downloads\LockHunter\LockHunter\... and the build then
+cannot find part of the program. (That is what went wrong the first time,
+and it was my packaging, not you.)
+
+You should end up with:
+
+    C:\Users\ckara\Downloads\LockHunter\
+        lock_hunter.py
+        lockhunter\          <- this folder MUST be next to lock_hunter.py
+            version.py
+            assets.py
+        tests\
+        run_tests.py
+        Install LockHunter.bat
+        ...
+
+Quick check, in a Command Prompt:
+
+    cd C:\Users\ckara\Downloads\LockHunter
+    dir lockhunter
+    python run_tests.py
+
+If  dir lockhunter  shows version.py and assets.py, the build will work.
+The build scripts now refuse to run without them rather than producing an
+.exe that cannot start.
