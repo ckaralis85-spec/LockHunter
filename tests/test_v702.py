@@ -174,9 +174,9 @@ chk("A1: _bridge_results touches found_at on a re-sighting", "UPDATE listings SE
 print("== A2 bundle sweep")
 tmpd = tempfile.mkdtemp()
 mine = os.path.join(tmpd, "_MEImine"); os.makedirs(mine)
-old = os.path.join(tmpd, "_MEIold"); os.makedirs(old); open(os.path.join(old, "cacert.pem"), "w").write("x")
+old = os.path.join(tmpd, "_MEIold"); os.makedirs(old); open(os.path.join(old, "cacert.pem"), "w", encoding="utf-8").write("x")
 os.utime(old, (time.time() - 3 * 86400, time.time() - 3 * 86400))
-fresh = os.path.join(tmpd, "_MEIfresh"); os.makedirs(fresh); open(os.path.join(fresh, "f"), "w").write("x")
+fresh = os.path.join(tmpd, "_MEIfresh"); os.makedirs(fresh); open(os.path.join(fresh, "f"), "w", encoding="utf-8").write("x")
 lh.sys._MEIPASS = mine
 try:
     n = lh._sweep_stale_bundle_dirs()

@@ -1,7 +1,7 @@
 // v1.8.4: "enter profile" on both copies of the phone page, and the profile
 // box that used to disappear. Drives the REAL page in Chromium.
 //   LH_PAGE=<path>  run against another build (negative controls)
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { chromium } = require('./_playwright.cjs').need();
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

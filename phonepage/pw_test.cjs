@@ -1,7 +1,7 @@
 // Full UI test: the real page in headless Chromium at iPhone size, with every
 // network dependency mocked at the route layer (catalog+stats = the LIVE
 // files; bazaar/leaderboard/Firestore = synthetic but shape-faithful).
-const { chromium } = require("playwright");
+const { chromium } = require("../tests/_playwright.cjs").need();
 const fs = require("fs");
 const path = require('path');
 // Resolve everything from the repo, not from one machine. __dirname is

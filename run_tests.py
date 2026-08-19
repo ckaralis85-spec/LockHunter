@@ -75,11 +75,11 @@ SUITES = [
     ("bridge_test",         "tests/bridge_test.py",        True,  "gui"),
     ("ui_test",             "tests/ui_test.py",            True,  "gui,slow"),
     # --- phone: LAN end-to-end and the page itself ------------------------
-    ("e2e_server2",         "tests/e2e_server2.py",        True,  "phone,node,slow"),
-    ("test_r2a",            "tests/test_r2a.cjs",          True,  "phone,node,slow"),
-    ("test_profile_ui",     "tests/test_profile_ui.cjs",   True,  "phone,node,slow"),
+    ("e2e_server2",         "tests/e2e_server2.py",        True,  "phone,node,slow,playwright"),
+    ("test_r2a",            "tests/test_r2a.cjs",          True,  "phone,node,slow,playwright"),
+    ("test_profile_ui",     "tests/test_profile_ui.cjs",   True,  "phone,node,slow,playwright"),
     ("test_page",           "phonepage/test_page.mjs",     False, "phone,node"),
-    ("pw_test",             "phonepage/pw_test.cjs",       True,  "phone,node,slow"),
+    ("pw_test",             "phonepage/pw_test.cjs",       True,  "phone,node,slow,playwright"),
 ]
 
 # Deliberately NOT run by default:
@@ -192,11 +192,24 @@ def main():
     has_tk = subprocess.run([py, "-c", "import tkinter"],
                             capture_output=True).returncode == 0
     node = shutil.which("node")
+    # playwright is a separate install from node, and four suites drive a real
+    # Chromium. Probe once here rather than letting each suite die with
+    # "Cannot find module", which the runner would report as a FAILURE when it
+    # is really a missing prerequisite.
+    have_pw = False
+    if node:
+        probe = os.path.join(TESTS, "_playwright.cjs")
+        have_pw = subprocess.run(
+            [node, "-e", "process.exit(require('%s').tryLoad() ? 0 : 1)"
+             % probe.replace("\\", "/")],
+            capture_output=True).returncode == 0
     disp, disp_note = ensure_display()
 
     print("Lock Hunter test estate")
     print("  interpreter : %s%s" % (py, "" if has_tk else "   (no tkinter — GUI suites will SKIP)"))
     print("  node        : %s" % (node or "not found — node suites will SKIP"))
+    print("  playwright  : %s" % ("installed" if have_pw else
+                                  "not installed — browser suites will SKIP"))
     print("  display     : %s (%s)" % (
         "the desktop" if disp == NATIVE_DISPLAY else (disp or "none"), disp_note))
     print()
@@ -205,6 +218,13 @@ def main():
     if disp and disp != NATIVE_DISPLAY:
         env["DISPLAY"] = disp       # X11 only; meaningless on Windows/macOS
     env["PYTHONPATH"] = os.pathsep.join([TESTS, REPO, env.get("PYTHONPATH", "")]).strip(os.pathsep)
+    # Force UTF-8 in and out of every child process. The suites print ✓ ★ ▶ ●
+    # and — in their output; on Windows a child Python writes a pipe using the
+    # ANSI code page (cp1252), which has none of those characters, so the
+    # child dies with UnicodeEncodeError and the suite "fails" for reasons
+    # that have nothing to do with the code under test.
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
 
     tot_p = tot_f = ran = 0
     failed, skipped = [], []
@@ -223,6 +243,8 @@ def main():
             skipped.append((name, "needs node")); continue
         if "node" in tags and not node:
             skipped.append((name, "needs node")); continue
+        if "playwright" in tags and not have_pw:
+            skipped.append((name, "needs playwright")); continue
         if needs_disp and not disp:
             skipped.append((name, "needs a display")); continue
         if not is_node and not has_tk:
@@ -233,8 +255,11 @@ def main():
         print("  %-20s " % name, end="", flush=True)
         t1 = time.time()
         try:
+            # decode explicitly too: text=True would otherwise decode the
+            # child's UTF-8 output with the parent's locale encoding
             r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True,
-                               text=True, timeout=args.timeout)
+                               text=True, encoding="utf-8", errors="replace",
+                               timeout=args.timeout)
             out = (r.stdout or "") + (r.stderr or "")
             p, f, summary = parse_result(out, r.returncode)
         except subprocess.TimeoutExpired:

@@ -36,6 +36,17 @@ lh._ensure_rates_async = lambda *a, **k: None
 # Under a slow/headless run it can fire inside an app.update() below and
 # block forever with nobody to click it. Neutralize the whole first-run
 # walkthrough — the test drives the app directly, it never needs it.
+# Nothing in a UI test may touch the network. The app schedules a catalog
+# sync 300ms after construction (self.after(300, self._start_sync)), and every
+# app.update() below pumps the Tk event loop — so on a machine WITH internet
+# the real ~900-lock LPU catalog downloads into the middle of the test and the
+# synthetic fixtures stop being what the assertions describe. It passed only
+# on machines that could not reach LPU. Reported from a real Windows run:
+# "Hunt all 841" and lock names like 'Abloy AVA' in place of the test's own.
+lh.sync_lpu_catalog = lambda cb=None, *a, **k: (0, "")
+lh.LockHunter._start_sync = lambda self, *a, **k: None
+lh.LockHunter._auto_profile_refresh = lambda self, *a, **k: None
+lh.LockHunter._auto_update_check = lambda self, *a, **k: None
 lh.LockHunter._first_run_setup = lambda self, *a, **k: None
 lh.LockHunter._prompt_profile = lambda self, *a, **k: None
 
@@ -45,6 +56,16 @@ def chk(n,c,d=""):
     if not c: FAILS.append(n)
 
 app = lh.LockHunter()
+app.update()
+# Prove the isolation rather than trusting it: a fresh temp database has no
+# locks in it. If a real catalog has appeared by now, something reached the
+# network and every fixture-based assertion below is meaningless.
+_c0 = lh.db()
+_seed_rows = _c0.execute("SELECT COUNT(*) FROM locks").fetchone()[0]
+_c0.close()
+chk("the test database starts empty - no real catalog leaked in",
+    _seed_rows == 0,
+    "%d lock rows already present; something reached the network" % _seed_rows)
 app.withdraw()
 # stop the app doing any of its startup network chores
 try: app.after_cancel(app._win_save_after)

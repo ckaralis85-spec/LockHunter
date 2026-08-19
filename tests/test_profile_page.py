@@ -104,7 +104,7 @@ const out = cases.map(c => {
 console.log(JSON.stringify(out));
 """
 drv = _paths.scratch("_profjs.cjs")
-open(drv, "w").write(JS_DRIVER)
+open(drv, "w", encoding="utf-8").write(JS_DRIVER)
 
 def js(cases):
     f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)

@@ -25,7 +25,7 @@ lh.APP_DIR = HOME; lh.CFG_PATH = os.path.join(HOME, "config.json"); lh.DB_PATH =
 json.dump({"profile_url": "https://lpubelts.com/#/profile/S131zvhcryUvHckhdkVboIDRQnF3?collection=Any",
            "profile_uid": "S131zvhcryUvHckhdkVboIDRQnF3", "tier_sync_offered": True,
            "tray_hint_shown": True, "update_check_at": "2099-01-01", "lpu_connect_prompted": lh.VERSION},
-          open(lh.CFG_PATH, "w"))
+          open(lh.CFG_PATH, "w", encoding="utf-8"))
 P=F=0
 def chk(n,c,x=""):
     global P,F

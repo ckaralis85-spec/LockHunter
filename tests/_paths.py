@@ -71,7 +71,13 @@ def scratch(*parts):
         with _SCRATCH_LOCK:
             if _SCRATCH is None:                    # re-check inside the lock
                 _SCRATCH = tempfile.mkdtemp(prefix="lockhunter-tests-")
-    path = os.path.join(_SCRATCH, *parts) if parts else _SCRATCH
+    # Split on both separators so scratch("a/b") is a real nested path on
+    # Windows too. Left as-is it produced "C:\\...\\a/b" — mixed separators
+    # that some libraries (sqlite3 among them) refuse to open.
+    bits = []
+    for part in parts:
+        bits.extend(p2 for p2 in str(part).replace("\\", "/").split("/") if p2)
+    path = os.path.join(_SCRATCH, *bits) if bits else _SCRATCH
     parent = os.path.dirname(path)
     if parent and not os.path.isdir(parent):
         os.makedirs(parent, exist_ok=True)

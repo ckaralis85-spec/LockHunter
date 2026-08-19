@@ -134,6 +134,39 @@ _clash = sorted((_root_mods | _root_pkgs) & (_stdlib | _third))
 chk("no module or package at the repo root shadows an import the app uses",
     not _clash, str(_clash))
 
+print("== rule 2c: every text file operation names its encoding ==")
+# Windows opens text files in the ANSI code page, not UTF-8. This codebase is
+# full of em-dashes, curly quotes and ✓ ★ ▶ ●, so an open() without an
+# explicit encoding reads or writes the wrong bytes there - or raises. Cheap
+# to require, invisible until someone runs on Windows.
+_unencoded = []
+for _root, _dirs, _files in os.walk(_paths.REPO_ROOT):
+    _dirs[:] = [d for d in _dirs if d not in (".git", "__pycache__", "docs",
+                                              "build", "dist", "stubs")]
+    for _f in sorted(_files):
+        if not _f.endswith(".py"):
+            continue
+        _p = os.path.join(_root, _f)
+        try:
+            _t = ast.parse(io.open(_p, encoding="utf-8").read())
+        except Exception:
+            continue
+        for _n in ast.walk(_t):
+            _kw = {k.arg for k in getattr(_n, "keywords", [])}
+            if (isinstance(_n, ast.Call) and isinstance(_n.func, ast.Name)
+                    and _n.func.id == "open"):
+                _mode = ""
+                if len(_n.args) > 1 and isinstance(_n.args[1], ast.Constant):
+                    _mode = str(_n.args[1].value)
+                if "b" not in _mode and "encoding" not in _kw:
+                    _unencoded.append("%s:%d" % (os.path.relpath(_p, _paths.REPO_ROOT), _n.lineno))
+            if (isinstance(_n, ast.Call) and isinstance(_n.func, ast.Attribute)
+                    and _n.func.attr in ("read_text", "write_text")
+                    and "encoding" not in _kw):
+                _unencoded.append("%s:%d" % (os.path.relpath(_p, _paths.REPO_ROOT), _n.lineno))
+chk("no text open() without an explicit encoding", not _unencoded,
+    "%d: %s" % (len(_unencoded), _unencoded[:6]))
+
 print("== rule 3: the package layering (checked as it appears) ==")
 PKG = os.path.join(_paths.REPO_ROOT, "lockhunter")
 if not os.path.isdir(PKG):

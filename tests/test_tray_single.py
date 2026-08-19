@@ -39,7 +39,7 @@ os.makedirs(HOME, exist_ok=True)
 _json.dump({"profile_url": "https://lpubelts.com/#/profile/S131zvhcryUvHckhdkVboIDRQnF3?collection=Any",
             "profile_uid": "S131zvhcryUvHckhdkVboIDRQnF3", "tier_sync_offered": True,
             "lpu_token": "test-key",   # v6.2.9: a saved key keeps the connect dialog quiet at startup
-            "tray_hint_shown": True, "update_check_at": "2099-01-01"}, open(lh.CFG_PATH, "w"))
+            "tray_hint_shown": True, "update_check_at": "2099-01-01"}, open(lh.CFG_PATH, "w", encoding="utf-8"))
 
 P=F=0
 def chk(n,c,x=""):

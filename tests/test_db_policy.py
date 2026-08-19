@@ -88,7 +88,7 @@ for link in (f"https://lpubelts.com/#/profile/{MINE}?name=Ferf",
     chk(f"own profile from link …{link[len('https://lpubelts.com/#/profile/')+28:] or '(bare)'}: ONE request, service URL, token cdfac03d, id from the link",
         len(calls) == 1 and calls[0][1] == "https://explore.lpubelts.com/API/profile/"
         and calls[0][2] == {"token": "cdfac03d", "id": MINE} and uid == MINE and own == {"a1"} and wish == {"w1"}, calls)
-json.dump({"lpu_token": "some-old-personal-key"}, open(lh.CFG_PATH, "w")); calls.clear()
+json.dump({"lpu_token": "some-old-personal-key"}, open(lh.CFG_PATH, "w", encoding="utf-8")); calls.clear()
 lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None)
 chk("a leftover per-member key on disk is ignored — the app token is always used", calls[0][2]["token"] == "cdfac03d")
 chk("own profile never touches firestore / identitytoolkit", not any(("firestore" in c[1] or "identitytoolkit" in c[1]) for c in calls))
@@ -147,7 +147,7 @@ except lh.ProfileApiError as ex: chk("other member, service HTTP 500 -> plain er
 calls.clear()
 try: lh.fetch_other_profile("../x"); chk("bad uid -> error", False)
 except lh.ProfileApiError as ex: chk("bad uid rejected before any request", not calls and "profile id" in str(ex))
-chk("no per-member key needed for anything: config.json untouched by the reads", json.load(open(lh.CFG_PATH)) == {"lpu_token": "some-old-personal-key"})
+chk("no per-member key needed for anything: config.json untouched by the reads", json.load(open(lh.CFG_PATH, encoding="utf-8")) == {"lpu_token": "some-old-personal-key"})
 
 # ---- (d) phone compare proxy
 lh._OTHER_PROFILE_CACHE.clear(); calls.clear(); SCRIPT["mode"] = "ok"

@@ -207,7 +207,7 @@ def _watch_empty():
         the acknowledgement, so the handshake is deterministic.
         """
         try:
-            pathlib.Path(str(path) + ".applied").write_text("1" if state else "0")
+            pathlib.Path(str(path) + ".applied").write_text("1" if state else "0", encoding="utf-8")
         except Exception:
             pass
 

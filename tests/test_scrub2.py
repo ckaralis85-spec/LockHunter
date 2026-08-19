@@ -75,7 +75,7 @@ ns = {"re": re, "os": os, "json": json, "time": time, "threading": threading,
       "requests": None, "_MP_UA": {"User-Agent": "test"},
       "_lbc_fetch": lambda u, cb: (404, ""),
       "_scrape_get": lambda u, cb, label="", headers=None: (404, ""),
-      "APP_DIR": _paths.scratch("scrubtest2_app"), "DB_PATH": _paths.scratch("scrubtest2_app/db.sqlite")}
+      "APP_DIR": _paths.scratch("scrubtest2_app"), "DB_PATH": _paths.scratch("scrubtest2_app", "db.sqlite")}
 os.makedirs(_paths.scratch("scrubtest2_app"), exist_ok=True)
 code = "\n\n".join(grab_block(n) for n in NAMES)
 exec(compile(code, "extracted", "exec"), ns)
@@ -989,8 +989,8 @@ chk("no thumbnail fetched for filtered rows",
 print("== prune retro-cleans junk AND no-lock-word rows (with thumbs) ==")
 jc = ns["_scrub_conn"](jdb)
 os.makedirs(_paths.scratch("junk_thumbs_test"), exist_ok=True)
-open(_paths.scratch("junk_thumbs_test/oldjunk.jpg"), "wb").write(JPEG)
-open(_paths.scratch("junk_thumbs_test/oldother.jpg"), "wb").write(JPEG)
+open(_paths.scratch("junk_thumbs_test", "oldjunk.jpg"), "wb").write(JPEG)
+open(_paths.scratch("junk_thumbs_test", "oldother.jpg"), "wb").write(JPEG)
 jc.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://f/old-junk", "https://f/old-junk", "Finn.no",
             "Sykkellås gammel kjetting", "50 kr", 5.0, "",
@@ -1008,8 +1008,8 @@ jc.close()
 chk("retro: junk + no-word rows deleted, lock row kept",
     left == ["Hengelås Trioving antikk"], left)
 chk("retro thumbs removed",
-    not os.path.exists(_paths.scratch("junk_thumbs_test/oldjunk.jpg"))
-    and not os.path.exists(_paths.scratch("junk_thumbs_test/oldother.jpg")))
+    not os.path.exists(_paths.scratch("junk_thumbs_test", "oldjunk.jpg"))
+    and not os.path.exists(_paths.scratch("junk_thumbs_test", "oldother.jpg")))
 
 print("== gallery: strict two-button filter, no Everything ==")
 gt = ns["write_scrub_gallery"](db_path=jdb,

@@ -244,7 +244,7 @@ try:
     sys._MEIPASS = mei
     old_mei = os.path.join(fake_temp, "_MEI111111")
     os.makedirs(old_mei, exist_ok=True)
-    open(os.path.join(old_mei, "python3.dll"), "w").write("x")
+    open(os.path.join(old_mei, "python3.dll"), "w", encoding="utf-8").write("x")
     os.utime(old_mei, (0, 0))
     fresh = os.path.join(fake_temp, "_MEI999999")
     os.makedirs(fresh, exist_ok=True)

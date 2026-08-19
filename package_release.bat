@@ -31,12 +31,23 @@ REM --- read the version (VERSION = "x.y.z") ---
 REM  v7.0.3: the number moved into lockhunter\version.py so there is
 REM  exactly one of it. lock_hunter.py imports it from there.
 set "VER="
-for /f "tokens=2 delims== " %%A in ('findstr /b /c:"VERSION = " lockhunter\version.py') do set "VER=%%~A"
-set VER=%VER:"=%
-if "%VER%"=="" (
-  echo Could not read VERSION from lockhunter\version.py
+for /f "tokens=2 delims== " %%A in ('findstr /b /c:"VERSION = " lockhunter\version.py 2^>nul') do set "VER=%%~A"
+REM  Check BEFORE stripping quotes. "set VER=%VER:"=%" on an UNDEFINED
+REM  variable is not an empty expansion - cmd leaves the text as-is, so
+REM  the next line became  if "%VER:"=%"==""  and died with
+REM  '="=="" ( was unexpected at this time' instead of printing the
+REM  message below. Latent since before the refactor: findstr had never
+REM  failed until the version moved to its own file.
+if not defined VER (
+  echo.
+  echo   Could not read VERSION from lockhunter\version.py
+  echo   Run this from the folder that holds lock_hunter.py and the
+  echo   lockhunter folder. You are in:
+  echo      %CD%
+  echo.
   pause & exit /b 1
 )
+set "VER=%VER:"=%"
 
 if not exist "dist\LockHunter.exe" (
   echo.

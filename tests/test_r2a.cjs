@@ -1,7 +1,7 @@
 // v7.0.2 round-2a: the seven defects the adversarial reviewers found in the
 // C2/C3 phone changes. Drives the REAL /home/claude/phonepage/index.html in
 // Chromium against a scripted PC.
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { chromium } = require('./_playwright.cjs').need();
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

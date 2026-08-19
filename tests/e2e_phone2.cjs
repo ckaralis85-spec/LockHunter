@@ -1,4 +1,4 @@
-const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { chromium } = require('./_playwright.cjs').need();
 const PORT = process.env.LH_PORT, TOK = process.env.LH_TOKEN;
 // The flag files are how this driver tells the Python side to change the
 // PC's answers mid-run. Both ends have to agree on where they live; the

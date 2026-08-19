@@ -48,6 +48,16 @@ lh.LOG_PATH = os.path.join(TMP, "lh.log")
 lh.CFG_PATH = os.path.join(TMP, "cfg.json")
 lh.IMG_DIR = os.path.join(TMP, "img")
 lh.init_db()
+# Same reason as ui_test: constructing the app arms a catalog sync, and the
+# update() calls below would pump it. A smoke test must not reach the network.
+lh.sync_lpu_catalog = lambda cb=None, *a, **k: (0, "")
+lh._scrape_get = lambda *a, **k: (0, "")
+lh.find_latest_version = lambda cb: (None, (0, 0, 0), "error")
+lh.LockHunter._start_sync = lambda self, *a, **k: None
+lh.LockHunter._auto_profile_refresh = lambda self, *a, **k: None
+lh.LockHunter._auto_update_check = lambda self, *a, **k: None
+lh.LockHunter._first_run_setup = lambda self, *a, **k: None
+lh.LockHunter._prompt_profile = lambda self, *a, **k: None
 
 try:
     app = lh.LockHunter()

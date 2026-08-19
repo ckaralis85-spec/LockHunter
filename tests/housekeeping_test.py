@@ -17,14 +17,14 @@ lh.LOG_PATH = os.path.join(tmp, "test.log")
 # 1. missing file: no crash, returns False
 chk("missing log: returns False, no crash", lh._rotate_log() is False)
 # 2. small file: untouched
-with open(lh.LOG_PATH, "w") as f:
+with open(lh.LOG_PATH, "w", encoding="utf-8") as f:
     f.write("line one\nline two\n")
-before = open(lh.LOG_PATH).read()
+before = open(lh.LOG_PATH, encoding="utf-8").read()
 chk("small log: not rotated", lh._rotate_log() is False
-    and open(lh.LOG_PATH).read() == before)
+    and open(lh.LOG_PATH, encoding="utf-8").read() == before)
 # 3. big file: rotated, newest lines kept, starts at a whole line
 lines = [f"[stamp] entry number {i:07d}" for i in range(90000)]
-with open(lh.LOG_PATH, "w") as f:
+with open(lh.LOG_PATH, "w", encoding="utf-8") as f:
     f.write("\n".join(lines) + "\n")
 size_before = os.path.getsize(lh.LOG_PATH)
 chk("setup: log is over the 2MB cap", size_before > 2_000_000)
@@ -219,7 +219,7 @@ import lock_hunter as lh2
 lh2.APP_DIR = tmp; lh2.CFG_PATH = os.path.join(tmp, "cfg.json")
 lh2.save_cfg({"a": 1, "results_sort_col": None})
 chk("cfg written and valid JSON",
-    _json.load(open(lh2.CFG_PATH)) == {"a": 1, "results_sort_col": None})
+    _json.load(open(lh2.CFG_PATH, encoding="utf-8")) == {"a": 1, "results_sort_col": None})
 chk("no temp file left behind", not os.path.exists(lh2.CFG_PATH + ".tmp"))
 
 print()

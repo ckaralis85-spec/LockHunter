@@ -96,7 +96,7 @@ chk("_lpu_connect saves the normalized link and starts the import — nothing el
     root._lpu_connect() is True and root.cfg.get("profile_url", "").endswith("&collection=Any")
     and root.cfg["profile_url"].count("collection=") == 1 and set(root.cfg) == {"profile_url"}
     and imports == [1] and root.profile_var.get() == root.cfg["profile_url"], (root.cfg, imports))
-saved = json.load(open(lh.CFG_PATH))
+saved = json.load(open(lh.CFG_PATH, encoding="utf-8"))
 chk("persisted to config.json (no lpu_token key)", saved.get("profile_url") == root.cfg["profile_url"] and "lpu_token" not in saved, saved)
 imports.clear()
 chk("run_import=False does not import", root._lpu_connect(run_import=False) is True and imports == [])
