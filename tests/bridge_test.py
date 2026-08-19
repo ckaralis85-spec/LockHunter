@@ -1,5 +1,6 @@
 import os, sys, tempfile, types, queue, time, json, urllib.request, urllib.error, threading
-sys.path.insert(0, "/home/claude/lockhunter")
+import _bootstrap                      # noqa: F401  (sets sys.path)
+_bootstrap.use_real_tk()               # this suite drives a REAL Tk window
 import lock_hunter as lh
 tmp=tempfile.mkdtemp()
 lh.APP_DIR=tmp; lh.DB_PATH=tmp+"/t.db"; lh.LOG_PATH=tmp+"/t.log"; lh.CFG_PATH=tmp+"/c.json"; lh.IMG_DIR=tmp+"/img"

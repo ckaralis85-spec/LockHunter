@@ -7,7 +7,7 @@ Usage:  python3 gen_expected.py  <catalog_live.json> <stats_live.json> <out.json
 """
 import sys, os, json, re
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh   # real desktop engine (tkinter stubbed)
 
 cat_path, stats_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]

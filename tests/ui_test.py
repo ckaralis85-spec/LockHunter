@@ -9,7 +9,8 @@ Needs a display. On Windows just run it; on a headless box use:
 It SKIPS (exit 0) when no display or no tkinter is available, so it is safe
 to run anywhere."""
 import os, sys, tempfile, types
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _bootstrap                      # noqa: F401  (sets sys.path)
+_bootstrap.use_real_tk()               # this suite drives a REAL Tk window
 try:
     import tkinter  # noqa: F401
 except Exception as _e:

@@ -10,7 +10,7 @@ import sys
 import tempfile
 import types
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []

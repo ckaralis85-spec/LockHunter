@@ -24,7 +24,10 @@ def chk(name, cond, detail=""):
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOTS = [HERE, os.path.join(os.path.dirname(HERE), "zipwork", "extracted")]
+# The .bat files ship at the repo root; `tests/` is checked too so a stray
+# helper script beside the suites is still linted.
+REPO_ROOT = os.path.dirname(HERE)
+ROOTS = [REPO_ROOT, HERE]
 bats = []
 for root in ROOTS:
     bats += sorted(glob.glob(os.path.join(root, "*.bat")))

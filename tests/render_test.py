@@ -4,7 +4,7 @@ feature and asserting the actual rendered rows. Also runs each new marketplace
 probe end-to-end with a mocked network. No GUI, but the real code paths."""
 import sys, os, tempfile, datetime, types
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []

@@ -3,7 +3,7 @@ each search_*_direct runs URL-build -> fetch(mock) -> parse -> token-filter ->
 shape. Also runs the real run_extra_marketplace_probes sweep and asserts the 4
 new sites appear in the merged output and that a non-matching title is filtered."""
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []

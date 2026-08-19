@@ -4,7 +4,7 @@ _wishlist_hunt_worker end-to-end with mocked network — proving batch hunts
 store results but never touch the wishlist 'only new' baseline, while
 wishlist hunts still do."""
 import sys, os, tempfile, queue, types
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []

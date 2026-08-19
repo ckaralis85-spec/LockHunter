@@ -3,7 +3,7 @@ functions for correctness AND robustness (every parser fed empty/garbage input
 to prove it never raises). Network + GUI paths are reviewed separately."""
 import sys, os, types, inspect, sqlite3, tempfile, traceback
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 PASS = 0
@@ -647,7 +647,7 @@ try:
     # emits (probe _generic_probe literals, eBay domain labels, OLX labels,
     # Bazoš f-string labels) — a renamed site can't silently orphan its
     # default.
-    _src = open(os.path.join(os.path.dirname(__file__), "lock_hunter.py"),
+    _src = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
                 encoding="utf-8").read()
     _labels = set(_re.findall(r'_generic_probe\(\s*"([^"]+)"', _src))
     _labels |= {"eBay"} | {"eBay (%s)" % d.replace("www.ebay.", "") for d in
@@ -1021,7 +1021,7 @@ try:
     lh._TRANSLATE_CACHE.clear(); lh._TRANSLATE_FAILED.clear()
     lh._set_shipto_country("United States")
     # the removed translate checkbox left no dangling method / cfg reads
-    _tsrc = open(os.path.join(os.path.dirname(__file__), "lock_hunter.py"),
+    _tsrc = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
                  encoding="utf-8").read()
     chk("dead _toggle_translate removed", "def _toggle_translate" not in _tsrc)
     # the hide-old filter restores its saved state on launch (was save-only)
@@ -1166,7 +1166,7 @@ try:
     # 5) transport helper is a clean bool + startup line exists in source
     chk("_curl_cffi_active returns bool",
         isinstance(lh._curl_cffi_active(), bool))
-    _src3 = open(os.path.join(os.path.dirname(__file__), "lock_hunter.py"),
+    _src3 = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
                  encoding="utf-8").read()
     chk("startup transport log present", "Transport: curl_cffi" in _src3)
 except Exception as e:
@@ -1177,7 +1177,7 @@ except Exception as e:
 # Ferf measured real AI searches at several dollars, not cents — every
 # user-facing cost mention must say so, and the old wording must be gone.
 try:
-    _src2 = open(os.path.join(os.path.dirname(__file__), "lock_hunter.py"),
+    _src2 = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
                  encoding="utf-8").read()
     chk("AI cost: 'few US cents' wording fully removed",
         "few US cents" not in _src2)

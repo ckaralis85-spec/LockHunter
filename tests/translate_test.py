@@ -3,7 +3,7 @@ translate_titles_free batching + misalignment fallback, _needs_translation,
 _display_title, and the _maybe_translate_async guards (no scan, no retry
 loop after failure). No real network calls are made."""
 import sys, os, queue, types, time
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []

@@ -3,7 +3,7 @@ _collection_stats and _refresh_collection_tab / _refresh_hunt_next against a
 live SQLite DB with functional fake widgets, asserting the belt math, rarest
 lists, and hunt-next ranking/verdicts."""
 import sys, os, tempfile, datetime, types
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "stubs"))
+import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
 FAILS = []
