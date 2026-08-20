@@ -268,14 +268,19 @@ import inspect  # noqa: E402
 # WRONG file: deleting the call from open_url and adding a raw one elsewhere
 # kept the count at 1 and the check green. Locate them per file instead, and
 # require the single one to be inside open_url.
+# Exempt open_url by LOCATION. Exempting it by line TEXT still let a raw
+# `webbrowser.open(url)` at the same indentation, in any other file, pass.
 _open_url_src = inspect.getsource(lh.open_url)
+_own_file = os.path.abspath(inspect.getsourcefile(lh.open_url))
+_own_lines, _own_start = inspect.getsourcelines(lh.open_url)
+_own_range = range(_own_start, _own_start + len(_own_lines))
 _raw = []
 for _q in _source.sources():
     _txt = open(_q, encoding="utf-8").read()
     for _i, _line in enumerate(_txt.split("\n"), 1):
         if "webbrowser.open(" not in _line:
             continue
-        if _line in _open_url_src.split("\n"):
+        if os.path.abspath(_q) == _own_file and _i in _own_range:
             continue
         _raw.append("%s:%d" % (os.path.basename(_q), _i))
 chk("open_url is the only place that opens a browser", not _raw, str(_raw[:4]))

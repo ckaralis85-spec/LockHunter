@@ -53,29 +53,49 @@ def show(ref, path):
 # --- definitions that legitimately differ from the shipped file -------------
 # name -> (why, sha1[:12] of the text it is expected to have now)
 ORIGIN_EDITS = {
-    "VERSION": ("the version number was bumped to 7.0.4", None),
-    "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter", None),
+    "VERSION": ("the version number was bumped to 7.0.4",
+               "b782654bb34d"),
+    "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter",
+                   "4610371ffedc"),
     # crash fixes made before the split
-    "_parse_huuto_api": ("json.loads('null') is valid JSON but not a dict", None),
-    "_PhoneServer": ("same non-dict JSON body crash as the walled bridge", None),
-    "_WalledBridge": ("a body of null/[]/\"x\" parses, then killed payload.get()", None),
+    "_parse_huuto_api": ("json.loads('null') is valid JSON but not a dict",
+                        "04e83b2b8f9b"),
+    "_PhoneServer": ("same non-dict JSON body crash as the walled bridge",
+                    "e66b86a63bb0"),
+    "_WalledBridge": ("a body of null/[]/\"x\" parses, then killed payload.get()",
+                      "907d31eed6bc"),
     # v7.0.4 search fixes
-    "_alias_variants": ("brand aliases matched inside words; boundary-guarded now", None),
-    "_parse_ebay_search": ("split so the caller can see WHY a page yielded nothing", None),
-    "search_ebay_direct": ("reports eBay's substitute-results grid instead of 0", None),
+    "_alias_variants": ("brand aliases matched inside words; boundary-guarded now",
+                       "317c5348ee83"),
+    "_parse_ebay_search": ("split so the caller can see WHY a page yielded nothing",
+                          "866b4cc17da0"),
+    "search_ebay_direct": ("reports eBay's substitute-results grid instead of 0",
+                          "12ff2b375023"),
     # the refactor itself
-    "resource_path": ("APP_ROOT replaces dirname(__file__)", None),
-    "_materialize_embedded_asset": ("imports EMBEDDED_ASSETS lazily", None),
-    "log": ("reads paths.LOG_PATH at call time", None),
-    "_rotate_log": ("reads paths.LOG_PATH at call time", None),
-    "write_crash_log": ("reads paths.CRASH_LOG_PATH at call time", None),
-    "load_cfg": ("reads paths.CFG_PATH at call time", None),
-    "save_cfg": ("reads paths.CFG_PATH at call time", None),
-    "_write_json_atomic": ("tmp bound before the try", None),
-    "run_photo_scrub": ("paths.APP_DIR / paths.DB_PATH read through the module", None),
-    "write_scrub_gallery": ("paths.APP_DIR read through the module", None),
-    "_scrub_conn": ("paths.APP_DIR read through the module", None),
-    "_scrub_purge_all": ("paths.APP_DIR read through the module", None),
+    "resource_path": ("APP_ROOT replaces dirname(__file__)",
+                     "a6977bae927a"),
+    "_materialize_embedded_asset": ("imports EMBEDDED_ASSETS lazily",
+                                   "de651e0ebee9"),
+    "log": ("reads paths.LOG_PATH at call time",
+           "2cdbef6a2583"),
+    "_rotate_log": ("reads paths.LOG_PATH at call time",
+                   "85f8f50c22da"),
+    "write_crash_log": ("reads paths.CRASH_LOG_PATH at call time",
+                       "c4621b6491e2"),
+    "load_cfg": ("reads paths.CFG_PATH at call time",
+                "a3442e568151"),
+    "save_cfg": ("reads paths.CFG_PATH at call time",
+                "33ccf88a8907"),
+    "_write_json_atomic": ("tmp bound before the try",
+                          "fda3c19d5c94"),
+    "run_photo_scrub": ("paths.APP_DIR / paths.DB_PATH read through the module",
+                       "42172b8c7fe1"),
+    "write_scrub_gallery": ("paths.APP_DIR read through the module",
+                           "9b46f86b62dd"),
+    "_scrub_conn": ("paths.APP_DIR read through the module",
+                   "87a643f66198"),
+    "_scrub_purge_all": ("paths.APP_DIR read through the module",
+                        "e8719cbb1b5d"),
 }
 
 # Renamed, not lost. name in the original -> (module, name now).
@@ -191,6 +211,24 @@ chk("nothing that shipped has been lost", not missing, str(sorted(missing)))
 unexplained = sorted(n for n in changed if n not in ORIGIN_EDITS)
 chk("every definition that differs is on the list, with a reason",
     not unexplained, str(unexplained[:8]))
+# …and with a HASH. A reason alone says only that it MAY differ, never how, so
+# it excuses every later edit as well — the same hole this file's own commit
+# closed in move_audit, left open here. sha() was defined and never called.
+drifted, unpinned_here = [], []
+for name in changed:
+    entry = ORIGIN_EDITS.get(name)
+    if entry is None:
+        continue
+    want = entry[1]
+    if want is None:
+        unpinned_here.append((name, sha(now[name])))
+    elif want != sha(now[name]):
+        drifted.append("%s: pinned %s, is %s" % (name, want, sha(now[name])))
+chk("every whitelisted definition is pinned to its exact text",
+    not unpinned_here,
+    "add: %s" % ["%s -> %s" % t for t in sorted(unpinned_here)][:4])
+chk("…and none has drifted from what it was pinned to", not drifted,
+    str(drifted[:4]))
 stale = sorted(n for n in ORIGIN_EDITS if n not in changed and n in origin)
 chk("…and the list has no entry for something that does not differ",
     not stale, "%s — delete them, or they excuse a future edit" % stale)

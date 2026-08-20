@@ -101,6 +101,12 @@ if exist ".venv_build" rmdir /s /q ".venv_build"
 %PYEXE% -m venv ".venv_build" >>"%LOG%" 2>&1
 if errorlevel 1 goto :env_failed
 call ".venv_build\Scripts\activate.bat"
+REM If activation silently fails, bare `python` below is either missing or
+REM the SYSTEM interpreter with none of the dependencies installed - and the
+REM import preflight further down would then report a damaged install, which
+REM it is not. Say what actually went wrong, here, once.
+python --version >>"%LOG%" 2>&1
+if errorlevel 1 goto :venv_failed
 
 echo Installing build dependencies (this can take a minute)...
 >>"%LOG%" echo --- pip install ---
@@ -126,7 +132,12 @@ REM     "Lock Hunter is missing part of itself". So import the app for real,
 REM     once, before spending two minutes freezing it. Importing is
 REM     side-effect free - it defines the GUI class but does not start it.
 echo Checking the app imports before building...
+REM LH_NO_DIALOG keeps a damaged install from stopping this step on a
+REM modal message box: everything here goes to the log, so a dialog
+REM would look like a frozen build. The exit code is what we read.
+set "LH_NO_DIALOG=1"
 python -c "import lock_hunter" >>"%LOG%" 2>&1
+set "LH_NO_DIALOG="
 if errorlevel 1 goto :import_failed
 
 echo Cleaning previous build output...
@@ -362,6 +373,18 @@ echo   is missing. It must contain net, text, marketplaces, phone, walled,
 echo   search, services and gui as well as the .py files at the top level.
 echo   Extract the whole zip / clone, not just part of it.
 >>"%LOG%" echo RESULT: lockhunter package incomplete
+pause
+exit /b 1
+
+:venv_failed
+echo.
+echo   ERROR: the virtual environment was created but could not be
+echo   activated - "python" is not on PATH inside it. Nothing is wrong
+echo   with Lock Hunter; this Python installation cannot build from here.
+echo   Reinstalling Python from python.org with "Add python.exe to PATH"
+echo   ticked is the usual fix.
+>>"%LOG%" echo RESULT: venv activation failed - python not on PATH
+start "" "%LOG%"
 pause
 exit /b 1
 

@@ -124,8 +124,13 @@ for _bat in ("DEVELOPER ONLY - Build EXE.bat", "Install LockHunter.bat"):
         chk("%s checks for lockhunter\\%s\\" % (_bat, _sub),
             ("lockhunter\\%s\\" % _sub) in _txt,
             "no check for the %s sub-package" % _sub)
-    chk("%s is CRLF, as Windows needs" % _bat,
-        b"\r\n" in io.open(os.path.join(_paths.REPO_ROOT, _bat), "rb").read())
+    # EVERY line, not "at least one". `b"\r\n" in raw` was satisfied by a
+    # 404-line file with 403 CRLF and one bare LF, which is exactly the shape
+    # a Python edit leaves behind when it touches one line.
+    _raw = io.open(os.path.join(_paths.REPO_ROOT, _bat), "rb").read()
+    chk("%s is CRLF on every line, as Windows needs" % _bat,
+        b"\r\n" in _raw and _raw.count(b"\n") == _raw.count(b"\r\n"),
+        "%d LF vs %d CRLF" % (_raw.count(b"\n"), _raw.count(b"\r\n")))
 
 # and every sub-package must be reachable through an import guard, so a
 # missing one produces the message rather than a traceback.

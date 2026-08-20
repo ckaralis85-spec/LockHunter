@@ -59,15 +59,24 @@ def _incomplete_install(_e):                         # pragma: no cover
     the stderr write is guarded.
     """
     def _say(_text, _title):
-        try:
-            import tkinter as _tk_err
-            from tkinter import messagebox as _mb_err
-            _r = _tk_err.Tk()
-            _r.withdraw()
-            _mb_err.showerror(_title, _text)
-            _r.destroy()
-        except Exception:
-            pass
+        # LH_NO_DIALOG is set by the build scripts around their
+        # `python -c "import lock_hunter"` preflight. Without it a damaged
+        # install stops that check on a MODAL message box: the .bat has
+        # redirected all output to the log, so the console shows only
+        # "Checking the app imports before building..." and the build looks
+        # frozen — the dialog can even open behind the console window. A
+        # person double-clicking the .exe still gets the dialog, which is the
+        # case it exists for.
+        if not _os.environ.get("LH_NO_DIALOG"):
+            try:
+                import tkinter as _tk_err
+                from tkinter import messagebox as _mb_err
+                _r = _tk_err.Tk()
+                _r.withdraw()
+                _mb_err.showerror(_title, _text)
+                _r.destroy()
+            except Exception:
+                pass
         try:
             if _sys.stderr is not None:
                 _sys.stderr.write(_text + "\n")

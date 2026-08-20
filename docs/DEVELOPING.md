@@ -3,7 +3,7 @@
 ## Layout
 
 ```
-lock_hunter.py        the entry point and the Tk GUI. 10539 lines; the rest of
+lock_hunter.py        the entry point and the Tk GUI. 10547 lines; the rest of
                       the application is the 45 modules under lockhunter/
 lockhunter/           the package the application is moving into
   version.py          the ONLY place the version number appears

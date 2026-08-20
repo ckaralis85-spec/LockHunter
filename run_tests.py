@@ -59,9 +59,9 @@ SUITES = [
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
-    ("differential",     "tests/differential.py",       False, "tripwire slow"),
-    ("origin_audit",     "tests/origin_audit.py",       False, "tripwire"),
-    ("move_audit",          "tests/move_audit.py",         False, "tripwire"),
+    ("differential",     "tests/differential.py",       False, "tripwire slow git"),
+    ("origin_audit",     "tests/origin_audit.py",       False, "tripwire git"),
+    ("move_audit",          "tests/move_audit.py",         False, "tripwire git"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
     ("test_db_policy",      "tests/test_db_policy.py",     False, "policy"),
@@ -190,17 +190,26 @@ def parse_result(out, rc):
     return (0, 1, "no RESULT line — a suite that says nothing is not a pass") if rc == 0 else (0, 1, "no RESULT line, rc=%d" % rc)
 
 
-def stub_capable(path):
-    """True if the suite pulls in tests/_bootstrap, which supplies a stub
-    tkinter. Such a suite runs perfectly well on an interpreter with no Tk —
-    and every refactor tripwire (move_audit, test_entrypoints, test_layering,
-    test_public_surface, test_kernel) is one of them. A blanket "no tkinter ->
-    skip" gate took all of them out on such a machine and still exited 0, so
-    the estate could report a clean green having checked nothing."""
+def needs_real_tk(path):
+    """True only for a suite that asks for the GENUINE toolkit.
+
+    Two suites drive a real Tk window and say so, by calling
+    `_bootstrap.use_real_tk()`. Everything else either stubs tkinter or never
+    touches it, and runs perfectly well on an interpreter with no Tk — the
+    refactor tripwires (move_audit, origin_audit, differential,
+    test_entrypoints, test_layering, batfile_test) among them.
+
+    The first version of this asked the opposite question — "does the file
+    mention _bootstrap" — and got both halves wrong: ui_test and bridge_test
+    mention it (that is where use_real_tk lives) so they stopped being
+    skipped and failed, while the tripwires import _paths rather than
+    _bootstrap and carried on being skipped. On a machine with no Tk the
+    estate then reported 18 suites skipped and 2 failed, having run none of
+    the checks that prove the refactor is sound."""
     try:
-        return "_bootstrap" in io.open(path, encoding="utf-8").read()
+        return "use_real_tk" in io.open(path, encoding="utf-8").read()
     except Exception:
-        return False
+        return True                    # unreadable: be conservative, skip it
 
 
 def main():
@@ -235,11 +244,17 @@ def main():
             [node, "-e", "process.exit(require('%s').tryLoad() ? 0 : 1)"
              % probe.replace("\\", "/")],
             capture_output=True).returncode == 0
+    have_git = (os.path.isdir(os.path.join(REPO, ".git"))
+                and shutil.which("git") is not None
+                and subprocess.run(["git", "cat-file", "-e", "03d7f95^{commit}"],
+                                   cwd=REPO, capture_output=True).returncode == 0)
     disp, disp_note = ensure_display()
 
     print("Lock Hunter test estate")
     print("  interpreter : %s%s" % (py, "" if has_tk else "   (no tkinter — GUI suites will SKIP)"))
     print("  node        : %s" % (node or "not found — node suites will SKIP"))
+    print("  git history : %s" % ("present" if have_git else
+                                  "absent — the baseline comparisons will SKIP"))
     print("  playwright  : %s" % ("installed" if have_pw else
                                   "not installed — browser suites will SKIP"))
     print("  display     : %s (%s)" % (
@@ -285,9 +300,17 @@ def main():
             skipped.append((name, "needs node")); continue
         if "playwright" in tags and not have_pw:
             skipped.append((name, "needs playwright")); continue
+        # move_audit, origin_audit and differential all compare this tree
+        # against a git ref. Run from an extracted zip with no .git they
+        # cannot work, and used to die with "could not read lock_hunter.py at
+        # 03d7f95" or a git traceback, reported as a FAILURE. Say what is
+        # actually missing.
+        if "git" in tags and not have_git:
+            skipped.append((name, "needs the git history (run from the clone)"))
+            continue
         if needs_disp and not disp:
             skipped.append((name, "needs a display")); continue
-        if not is_node and not has_tk and not stub_capable(path):
+        if not is_node and not has_tk and needs_real_tk(path):
             skipped.append((name, "needs real tkinter")); continue
 
         cmd = [node, path] if is_node else [py, path]

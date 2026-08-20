@@ -13,9 +13,12 @@ import urllib.parse
 
 # Moved here from lockhunter/marketplaces/probes.py: canonicalising a URL
 # is text work, and the probe module imports requests. With the import the
-# other way round, lockhunter/text/ was not a leaf and lockhunter/database.py
-# - which imports this module - could not be loaded without requests
-# installed. tests/test_layering.py now enforces the direction.
+# other way round, lockhunter/text/ was not a leaf: importing any text module
+# pulled in the 3,000-line probe layer and, with it, requests. It does not
+# follow that lockhunter/database.py became loadable without requests - it
+# still is not, because database.py imports pricing.py, which imports requests
+# for the exchange-rate fetch. That is a separate chain and a separate job.
+# tests/test_layering.py enforces the direction this fixed.
 _EBAY_ITM_RE = re.compile(r"^https?://[^/]*\bebay\.[a-z.]+/itm/(?:[^/?]+/)?(\d+)",
                           re.I)
 
