@@ -3,6 +3,8 @@ functions for correctness AND robustness (every parser fed empty/garbage input
 to prove it never raises). Network + GUI paths are reviewed separately."""
 import sys, os, types, inspect, sqlite3, tempfile, traceback
 
+import io
+import _source
 import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh
 
@@ -759,8 +761,11 @@ try:
     # emits (probe _generic_probe literals, eBay domain labels, OLX labels,
     # Bazoš f-string labels) — a renamed site can't silently orphan its
     # default.
-    _src = open(os.path.join(_bootstrap.REPO_ROOT, "lock_hunter.py"),
-                encoding="utf-8").read()
+    # the probes moved into lockhunter/marketplaces/ in Phase 3, so read the
+    # labels from wherever _generic_probe is called now rather than from one
+    # hard-coded file (see tests/_source.py for the same lesson)
+    _src = "\n".join(io.open(_p, encoding="utf-8").read()
+                     for _p in _source.sources())
     _labels = set(_re.findall(r'_generic_probe\(\s*"([^"]+)"', _src))
     _labels |= {"eBay"} | {"eBay (%s)" % d.replace("www.ebay.", "") for d in
                            list(lh.ORIGIN_EBAY.values()) + lh._EBAY_GLOBAL}

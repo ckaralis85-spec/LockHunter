@@ -1,4 +1,5 @@
 import _paths
+import _source
 import re, os, sys, json, time, datetime, sqlite3, urllib.parse, tempfile, shutil
 import html as _htmlmod
 
@@ -6,26 +7,11 @@ SRC = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
 LINES = SRC.split("\n")
 
 def grab_block(name):
-    """Slice a top-level `def name(` or `NAME = ` block from the source:
-    from its first line to the line before the next column-0 def/const."""
-    pat_def = re.compile(r"^def " + re.escape(name) + r"\(")
-    pat_const = re.compile(r"^" + re.escape(name) + r"\s*=")
-    start = None
-    for i, ln in enumerate(LINES):
-        if pat_def.match(ln) or pat_const.match(ln):
-            start = i
-            break
-    assert start is not None, f"block not found: {name}"
-    j = start + 1
-    while j < len(LINES):
-        ln = LINES[j]
-        if ln and not ln[0].isspace() and (
-                ln.startswith("def ") or ln.startswith("class ")
-                or re.match(r"^[A-Za-z_][A-Za-z0-9_]*\s*=", ln)
-                or ln.startswith("@")):
-            break
-        j += 1
-    return "\n".join(LINES[start:j])
+    """The source of one top-level def/class/const, from whichever
+    application file holds it. Delegated to tests/_source.py so a name
+    can move between refactor phases without this suite being
+    rewritten first."""
+    return _source.grab(name)
 
 NAMES = [
     # image helpers

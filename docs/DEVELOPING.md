@@ -10,6 +10,12 @@ lockhunter/           the package the application is moving into
   paths.py            where files live: APP_DIR, DB_PATH, ... and resource_path
   config.py           load_cfg / save_cfg and the atomic side-file writer
   logging_setup.py    log(), _log_diag, _rotate_log, write_crash_log
+  prefs.py            _SHIPTO — the ship-to country, mutated in place
+  pricing.py          the currency tables
+  net/transport.py    the hardened GET every scrape goes through
+  text/normalise.py   folding, size seams, brand aliases, token matching
+  text/html_extract.py  reading listings out of a marketplace's HTML
+  marketplaces/       the 48-site probe layer (probes.py)
 lockhunter_phone.html the phone page the desktop serves over the LAN
 phonepage/index.html  the same page's source, also published to GitHub Pages
 assets/               real icon files (primary source; lockhunter/assets.py is the fallback)

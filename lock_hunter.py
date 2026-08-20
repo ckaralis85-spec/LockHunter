@@ -81,6 +81,12 @@ from lockhunter import assets as _lh_assets          # noqa: E402
 from lockhunter import config as _lh_config          # noqa: E402
 from lockhunter import logging_setup as _lh_logging  # noqa: E402
 from lockhunter import paths as _lh_paths            # noqa: E402
+from lockhunter.net import transport as _lh_transport       # noqa: E402
+from lockhunter.text import html_extract as _lh_html        # noqa: E402
+from lockhunter import prefs as _lh_prefs            # noqa: E402
+from lockhunter import pricing as _lh_pricing        # noqa: E402
+from lockhunter.marketplaces import probes as _lh_probes    # noqa: E402
+from lockhunter.text import normalise as _lh_normalise      # noqa: E402
 from lockhunter.paths import (                       # noqa: E402
     APP_DIR, APP_ROOT, CFG_PATH, CRASH_LOG_PATH, DB_PATH, IMG_DIR, LOG_PATH,
     _materialize_embedded_asset, ensure_dirs, resource_path,
@@ -90,6 +96,82 @@ from lockhunter.logging_setup import (               # noqa: E402
 )
 from lockhunter.config import (                      # noqa: E402
     _CFG_LOCK, _write_json_atomic, load_cfg, save_cfg,
+)
+from lockhunter.prefs import _SHIPTO                  # noqa: E402
+from lockhunter.marketplaces.probes import (           # noqa: E402
+    BAZAAR_DATA_URLS, EBAY_BROWSE_URL, EBAY_OAUTH_URL, EBAY_SCOPE,
+    ORIGIN_EBAY, ORIGIN_EBAY_MKT, _EBAY_GLOBAL, _EBAY_ITM_RE,
+    _EBAY_MKT_GLOBAL, _EBAY_MKT_META, _EBAY_REWRITE_MARKERS,
+    _EBAY_ZERO_COUNT_RE, _FB_CORE, _FB_HEADERS, _FB_MARKETS,
+    _FB_MAX_MARKETS, _FB_MAX_PER_HOUR, _FB_ORIGIN_PREF, _FB_TIMEOUT,
+    _FB_WINDOW_MIN, _LBC_MAX_PAGES, _LBC_PAGE_PAUSE, _LBC_SESS,
+    _NATIVE_LOCK_WORD, _OLX_CUR, _OLX_DOMAINS, _ORIGIN_NATIVE,
+    _PROBE_STATS, _PROBE_STATS_LOCK, _YJP_SESS, _bazaar_cache,
+    _bazaar_dataset, _bazaar_fetch_one, _bz_belt, _bz_lock_id,
+    _bz_lockname, _bz_make, _bz_model, _bz_price, _bz_profile_url,
+    _bz_seller, _bz_url, _canon_ebay_url, _discover_bazaar_feed,
+    _ebay_api_params, _ebay_credentials, _ebay_cut_rewrite, _ebay_get,
+    _ebay_session, _ebay_ships_to, _ebay_token, _ebay_token_cache,
+    _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
+    _fb_session, _fb_walk_listings, _flatten_bazaar_entries,
+    _generic_probe, _lbc_fetch, _lbc_reset_session, _parse_2dehands,
+    _parse_avito, _parse_blocket, _parse_buyee, _parse_catawiki,
+    _parse_delcampe, _parse_ebay_api_items, _parse_ebay_search,
+    _parse_ebay_search_diag, _parse_ebay_search_loose,
+    _parse_ebay_search_strict, _parse_etsy, _parse_finn, _parse_govdeals,
+    _parse_gumtree, _parse_huuto, _parse_huuto_api, _parse_kleinanzeigen,
+    _parse_leboncoin, _parse_liveauctioneers, _parse_maltapark,
+    _parse_marktplaats, _parse_mercari_jp, _parse_milanuncios, _parse_olx,
+    _parse_recommerce, _parse_ricardo, _parse_shopgoodwill,
+    _parse_skelbiu, _parse_subito, _parse_taobao, _parse_tori,
+    _parse_tradera, _parse_wallapop, _parse_willhaben, _parse_yad2,
+    _parse_yahoo_jp, _probe_stats_note, _probe_stats_reset,
+    _probe_summary_lines, _query_variants, _search_bazos,
+    _warm_session_fetch, _yjp_fetch, ebay_api_enabled,
+    run_extra_marketplace_probes, search_2dehands_direct,
+    search_allegro_direct, search_avito_direct, search_bazaar_direct,
+    search_bazaraki_direct, search_bazos_cz_direct,
+    search_bazos_sk_direct, search_bland_direct, search_blocket_direct,
+    search_buyee_direct, search_catawiki_direct, search_dba_direct,
+    search_delcampe_direct, search_donedeal_direct, search_ebay_api,
+    search_ebay_direct, search_etsy_direct, search_facebook_marketplace,
+    search_finn_direct, search_govdeals_direct, search_gumtree_au_direct,
+    search_gumtree_uk_direct, search_huuto_direct, search_jofogas_direct,
+    search_kleinanzeigen_direct, search_kufar_direct,
+    search_kupujem_direct, search_leboncoin_direct,
+    search_liveauctioneers_direct, search_maltapark_direct,
+    search_marktplaats_direct, search_mercadolibre_direct,
+    search_mercari_jp_direct, search_milanuncios_direct,
+    search_njuskalo_direct, search_olx_direct, search_osta_direct,
+    search_ricardo_direct, search_sahibinden_direct,
+    search_shopgoodwill_direct, search_skelbiu_direct,
+    search_sscom_direct, search_subito_direct, search_taobao_direct,
+    search_tori_direct, search_trademe_direct, search_tradera_direct,
+    search_vinted_direct, search_wallapop_direct, search_willhaben_direct,
+    search_yad2_direct, search_yahoo_jp_direct,
+)
+from lockhunter.pricing import _CUR_CODES, _CUR_SYMBOLS  # noqa: E402
+from lockhunter.text.normalise import (               # noqa: E402
+    _ALIAS_CANON, _ALIAS_INDEX, _BRAND_ALIASES, _COMPACT_FILLER,
+    _COMPACT_FILLER_SET, _COMPACT_LENS, _COMPACT_MAX_WORD, _COMPACT_MEMO,
+    _LOOSE_TOKENS, _SEAM_BOUND_MEMO, _SEAM_PAT_MEMO, _SIZE_DELIM_RE,
+    _SIZE_SEAM, BRAND_ORIGINS, _alias_variants, _canon_aliases,
+    _compact_spelling, _fold, _lock_tokens, _match_tokens, _norm_posted_at,
+    _norm_sizes, _only_in_part_number, _origin_for_lock, _plain_finditer,
+    _seam_bounded, _seam_bounded_spans, _seam_finditer, _seam_pattern,
+    _title_words, _token_occurs,
+)
+from lockhunter.text.html_extract import (            # noqa: E402
+    _ATTR_VAL, _IMG_JUNK, _MP_AMT, _MP_CUR_PRE, _MP_CUR_SUF, _anchor_scan,
+    _attr_val, _clean_img_url, _enrich_prices_from_html,
+    _find_listing_link_pos, _first_image_url, _img_near_link,
+    _jsonld_products, _ld_or_anchor, _mp_price_near, _mp_price_scan,
+    _offer_price, _sanitize_title, _script_json_blobs, _strip_css_junk,
+    _unescape_entities,
+)
+from lockhunter.net.transport import (               # noqa: E402
+    PROBE_TIMEOUT, _BLOCK_PHRASES, _BROWSER_UA, _MP_UA, _SCRAPE_HEADERS,
+    _curl_cffi_active, _looks_blocked, _scrape_get, _scrape_transports,
 )
 
 # --- the façade ------------------------------------------------------------
@@ -190,19 +272,7 @@ GITHUB_ISSUES_URL = "https://github.com/%s/issues" % GITHUB_REPO
 # collector and copy their profile link to paste into the Compare box.
 LPU_LEADERBOARD_URL = "https://lpubelts.com/#/leaderboard/locks"
 
-_BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-               "AppleWebKit/537.36 (KHTML, like Gecko) "
-               "Chrome/124.0 Safari/537.36")
 
-# Marketplace-probe timeout as a (connect, read) pair. The 12s connect makes
-# a dead/black-holed host release its pool worker in 12s instead of squatting
-# on it for the old flat 30s; the read timeout stays at the full 30s, so any
-# site that actually responds gets exactly as much time to answer as before —
-# a pure tail-killer with NO quality trade. Applies ONLY to the ~45 no-key
-# marketplace probes and the direct eBay page scrape — infrastructure calls
-# (LPU catalog sync, LPU profile service, Bazaar feed, eBay API, the Claude
-# call, update check) keep their own timeouts.
-PROBE_TIMEOUT = (12, 30)
 
 import json
 import os
@@ -606,51 +676,6 @@ SECONDHAND_SITES = (
     "Etsy (vintage), LiveAuctioneers, Invaluable, Delcampe, Ricardo.ch, Todocoleccion"
 )
 
-# Lock brands mapped to their country of origin / primary market. Used to steer
-# searches toward the marketplaces and language where a given lock is most
-# likely to appear secondhand. Keys are lowercase brand tokens matched against
-# the start of the lock name. This is guidance for the AI, not a hard filter.
-BRAND_ORIGINS = {
-    "abloy": "Finland", "sento": "Finland",
-    "assa": "Sweden", "ruko": "Denmark/Sweden", "trioving": "Norway",
-    "assa abloy": "Sweden",
-    "bks": "Germany", "dom": "Germany", "abus": "Germany", "burg": "Germany",
-    "burg-wächter": "Germany", "ces": "Germany", "evva": "Austria",
-    "winkhaus": "Germany", "wilka": "Germany", "zeiss": "Germany",
-    "cawi": "Germany", "wittkopp": "Germany", "carl wittkopp": "Germany",
-    "mauer": "Germany", "kromer safe": "Germany",
-    "ikon": "Germany", "kaba": "Switzerland/Germany", "dorma kaba": "Switzerland/Germany",
-    "gege": "Austria", "kromer": "Germany", "zi ikon": "Germany",
-    "mottura": "Italy", "cisa": "Italy", "iseo": "Italy", "securemme": "Italy",
-    "viro": "Italy", "mia": "Italy", "potent": "Italy",
-    "fichet": "France", "bricard": "France", "vachette": "France",
-    "pollux": "France", "heracles": "France", "muel": "France",
-    "mul-t-lock": "Israel", "multlock": "Israel", "rav bariah": "Israel",
-    "lips": "Netherlands", "nemef": "Netherlands", "oxloc": "Netherlands",
-    "lockwood": "Australia", "gainsborough": "Australia", "brava": "Australia",
-    "whitco": "Australia",
-    "medeco": "USA", "sargent": "USA", "corbin": "USA", "russwin": "USA",
-    "corbin russwin": "USA", "schlage": "USA", "kwikset": "USA",
-    "american lock": "USA", "master lock": "USA", "best": "USA", "arrow": "USA",
-    "s&g": "USA", "sargent and greenleaf": "USA", "yale": "USA/UK",
-    "chubb": "UK", "union": "UK", "era": "UK", "squire": "UK", "ingersoll": "UK",
-    "banham": "UK", "asec": "UK",
-    "goal": "Japan", "miwa": "Japan", "west": "Japan", "showa": "Japan",
-    "guli": "China", "wafangdian": "China",
-    "border": "Russia", "kerberos": "Russia", "guardian": "Russia",
-    "titan": "Russia/Ukraine",
-    "robur": "Sweden", "rosengrens": "Sweden",
-    "tesa": "Spain", "azbe": "Spain", "fac": "Spain", "ucem": "Spain",
-    "lince": "Spain",
-    "lob": "Poland", "lobix": "Poland", "gerda": "Poland", "bordo": "Poland",
-    "metalplast": "Poland", "zamki": "Poland",
-    "abus pl": "Poland",
-    "portugal": "Portugal", "jma": "Spain", "stv": "Portugal",
-    "kale": "Turkey", "kale kilit": "Turkey", "srannaz": "Turkey",
-    "rostex": "Czechia", "tokoz": "Czechia", "fab": "Czechia",
-    "hefele": "Slovakia",
-    "vagner": "Croatia",
-}
 
 # Country -> (native-language marketplaces + language hint) for localized search.
 COUNTRY_MARKETS = {
@@ -885,20 +910,6 @@ def _search_terms(name):
     return out
 
 
-def _origin_for_lock(lock_name):
-    """Best-guess country of origin for a lock name, matched by brand prefix.
-    Returns a country string (a key of COUNTRY_MARKETS) or ''. Longer brand
-    keys are tried first so 'assa abloy' beats 'assa', 'dorma kaba' beats 'kaba'."""
-    n = (lock_name or "").strip().lower()
-    for brand in sorted(BRAND_ORIGINS, key=len, reverse=True):
-        if n.startswith(brand):
-            return BRAND_ORIGINS[brand]
-    # also allow the brand to appear as a standalone word anywhere in the name
-    tokens = set(re.split(r"[^a-z0-9&]+", n))
-    for brand in sorted(BRAND_ORIGINS, key=len, reverse=True):
-        if " " not in brand and brand in tokens:
-            return BRAND_ORIGINS[brand]
-    return ""
 
 
 # ------------------------------------------------- direct marketplace search
@@ -966,191 +977,19 @@ def _market_urls(lock_name, origin, deep=False):
             urls.append(u)
     return urls[:12 if deep else 7]
 
-# eBay regional domain that matches a lock's origin country (probed first).
-ORIGIN_EBAY = {
-    "Germany": "www.ebay.de", "Austria": "www.ebay.at",
-    "Switzerland/Germany": "www.ebay.ch", "Italy": "www.ebay.it",
-    "France": "www.ebay.fr", "Spain": "www.ebay.es",
-    "Netherlands": "www.ebay.nl", "UK": "www.ebay.co.uk",
-    "USA": "www.ebay.com", "USA/UK": "www.ebay.com",
-    "Australia": "www.ebay.com.au",
-}
-_EBAY_GLOBAL = ["www.ebay.com", "www.ebay.co.uk", "www.ebay.de"]
-
-# eBay's zero-result pages are NOT empty. When a query matches nothing, the
-# page comes back as a full grid of SUBSTITUTES under a "0 results found" /
-# "Results matching fewer words" banner, and every substitute carries a real
-# /itm/ link — so the parser happily reads 120 of them. A live batch hunt
-# logged parsed=120 for 'Elzett X11', 'Hori Trident', 'JPM Quartz UP' and
-# 'Mindy AF 8-50 smiley dimple padlock', none of which eBay had at all. For a
-# distinctive name the token filter absorbs it; for a short or dictionary-word
-# lock name ('Bond', 'Eclipse', 'Segal', 'Norman') enough of the substitute
-# grid survives the filter to bury the real finds — this is where the hundreds
-# of junk rows on those searches came from.
-#
-# eBay marks the boundary with a CSS CLASS, not with prose, so both checks
-# below are locale-proof: the same markers appear on .com, .de, .co.uk, .fr.
-# Both fail SAFE — an unrecognised layout simply means no cut and the old
-# behaviour, never a lost real listing.
-_EBAY_REWRITE_MARKERS = ("REWRITE_START", "srp-save-null-search",
-                         "NULL_SEARCH")
-# "0 results" in the count heading. The negative lookahead keeps a real count
-# that merely starts with a zero-ish run ("0" is only a zero when nothing
-# numeric follows it) from being read as none.
-_EBAY_ZERO_COUNT_RE = re.compile(
-    r'srp-controls__count-heading[^>]*>(?:\s|&nbsp;|&#160;|<[^>]+>)*'
-    r'0(?![\d.,\u00a0])', re.I)
 
 
-def _ebay_zero_results(html):
-    """True when eBay's own count heading says this search found nothing.
-    Everything with an /itm/ link on such a page is a substitute."""
-    return bool(_EBAY_ZERO_COUNT_RE.search(html or ""))
 
 
-def _ebay_cut_rewrite(html):
-    """(html, marker) truncated at eBay's substitute-grid marker.
-
-    Real results sit ABOVE the marker and are kept, which is what makes this
-    safe on a page that found two genuine hits and then padded the rest —
-    those two still parse. `marker` is "" when nothing was cut."""
-    text = html or ""
-    best, hit = None, ""
-    for mark in _EBAY_REWRITE_MARKERS:
-        i = text.find(mark)
-        if i != -1 and (best is None or i < best):
-            best, hit = i, mark
-    if best is None:
-        return text, ""
-    return text[:best], hit
 
 
-def _parse_ebay_search_diag(html):
-    """_parse_ebay_search plus a short reason string for the saved log.
-
-    Reason is "" on a normal page, "zero-results" when eBay said it found
-    nothing, or "cut@<marker>" when the substitute grid was trimmed off."""
-    if _ebay_zero_results(html):
-        return [], "zero-results"
-    text, marker = _ebay_cut_rewrite(html)
-    items = _parse_ebay_search_strict(text)
-    if not items:
-        items = _parse_ebay_search_loose(text)
-    return items, ("cut@" + marker if marker else "")
 
 
-def _parse_ebay_search(html):
-    """Extract (title, price, item_url) tuples from an eBay search-results
-    page. Tries the classic 's-item' card markup first; if that yields
-    nothing (eBay ships newer layouts too), falls back to a looser pass that
-    keys off /itm/ links directly.
-
-    eBay's no-result substitute grid is dropped before either parser runs —
-    see _ebay_cut_rewrite."""
-    return _parse_ebay_search_diag(html)[0]
-
-def _parse_ebay_search_loose(html):
-    """Layout-robust fallback. eBay ships several search-result card designs
-    (classic 's-item', newer 's-card'/'su-card', mobile), and the /itm/ anchor
-    wraps a large block of nested markup — so instead of reading the anchor's
-    own text we find every /itm/<id> link and pull a title + price from the
-    card markup around it. TITLE comes from a window near the link (heading
-    span, s-item__title, the newer su-styled-text primary line, image alt,
-    aria-label — in that order). PRICE is searched across the WHOLE card —
-    from this card's link up to the NEXT card's link — because in the s-card
-    layout the price element sits thousands of characters after the anchor
-    (past the srcset image block), beyond any fixed-size window. Card
-    boundaries also stop a neighbour's price from bleeding in. Item ids are
-    global, so the link is rebuilt canonically from the id."""
-    out = []
-    title_pats = (
-        r'role="heading"[^>]*>\s*(?:<[^>]+>\s*)*([^<]{3,180})',
-        r's-item__title[^"]*"[^>]*>\s*(?:<span[^>]*>\s*)*([^<]{3,180})',
-        r'su-styled-text[^"]*(?:primary|bold)[^"]*"[^>]*>\s*([^<]{3,180})',
-        r'<img[^>]+alt="([^"]{3,180})"',
-        r'aria-label="([^"]{3,180})"',
-    )
-    _CUR = r'(?:US\s*\$|C\s*\$|AU\s*\$|EUR|GBP|£|€|\$)'
-    price_pats = (
-        # eBay's own price element (new + classic class names)
-        r'(?:s-card__price|s-item__price)[^>]*>\s*(?:<[^>]+>\s*)*'
-        r'([^<]{1,60}\d[^<]{0,40})',
-        # any styled-text span whose text starts with a currency
-        r'su-styled-text[^"]*"[^>]*>\s*(' + _CUR + r'\s?\d[\d.,]*)',
-        # bare currency-prefixed amount ($12.34, EUR 12,34, US $5.00)
-        r'(?<![A-Za-z])(' + _CUR + r'\s?\d[\d.,]*)',
-        # European suffix style (12,34 €)
-        r'(\d[\d.,]*\s?(?:€|EUR))',
-    )
-    # first occurrence of each distinct item id, in page order — the gap
-    # between one id's first link and the next id's first link IS the card
-    firsts, seen = [], set()
-    for m in re.finditer(r'/itm/(?:[^"/?\s]+/)?(\d{9,})', html):
-        if m.group(1) not in seen:
-            seen.add(m.group(1))
-            firsts.append((m.start(), m.group(1)))
-    for k, (pos, iid) in enumerate(firsts):
-        card_end = firsts[k + 1][0] if k + 1 < len(firsts) else pos + 9000
-        card = html[pos: min(card_end, pos + 9000)]
-        window = html[max(0, pos - 600): pos + 2600]
-        # Title: search THIS card first (forward from its link) so a
-        # neighbouring card's trailing spans can't be mistaken for it; the
-        # pre-link window is only a fallback. A candidate that is just a
-        # price ("$26.99") is skipped — some layouts style the price with the
-        # same su-styled-text classes as the title.
-        _pricey = re.compile(r"^(?:US\s*\$|C\s*\$|AU\s*\$|EUR|GBP|£|€|\$)"
-                             r"\s?\d[\d.,]*$")
-        title = ""
-        for scope in (card, window):
-            for pat in title_pats:
-                for tm in re.finditer(pat, scope, re.I | re.S):
-                    cand = re.sub(r"\s+", " ", tm.group(1)).strip()
-                    if cand and not _pricey.match(cand):
-                        title = cand
-                        break
-                if title:
-                    break
-            if title:
-                break
-        title = re.sub(r"\s+", " ", title).strip()
-        title = re.sub(r"^New Listing\s*", "", title, flags=re.I)
-        title = title.replace("&amp;", "&").replace("&nbsp;", " ").strip()
-        low = title.lower()
-        if not title or low in ("shop on ebay", "new listing") \
-                or low.startswith("opens in a"):
-            continue
-        price = ""
-        for pat in price_pats:
-            pm = re.search(pat, card, re.S)
-            if pm:
-                cand = re.sub(r"<[^>]+>", " ", pm.group(1))
-                cand = cand.replace("&nbsp;", " ").replace("&amp;", "&")
-                cand = re.sub(r"\s+", " ", cand).strip()
-                if re.search(r"\d", cand):
-                    price = cand
-                    break
-        img = _first_image_url(card) or _first_image_url(window)
-        out.append((title, price, f"https://www.ebay.com/itm/{iid}", img))
-        if len(out) >= 120:
-            break
-    return out
-
-_EBAY_ITM_RE = re.compile(r"^https?://[^/]*\bebay\.[a-z.]+/itm/(?:[^/?]+/)?(\d+)",
-                          re.I)
 
 
-def _canon_ebay_url(url):
-    """One canonical URL per eBay item id.
 
-    The Browse API returns the marketplace host (www.ebay.de/itm/335284991123)
-    while the page scrape always writes www.ebay.com — so the SAME listing was
-    stored twice whenever API credentials were set, and counted twice in the
-    price history that drives the deal median. `listings.url` is UNIQUE, so
-    agreeing on one form is all it takes."""
-    m = _EBAY_ITM_RE.match(str(url or ""))
-    if m:
-        return f"https://www.ebay.com/itm/{m.group(1)}"
-    return str(url or "").split("?")[0]
+
+
 
 
 _TRACKING_PARAMS = re.compile(
@@ -1186,57 +1025,7 @@ def _canon_listing_url(url):
     return base + ("?" + "&".join(sorted(keep)) if keep else "")
 
 
-def _parse_ebay_search_strict(html):
-    """Classic 's-item' card markup: per-item chunks so fields can't bleed
-    across listings; skips the 'Shop on eBay' placeholder card."""
-    out = []
-    for chunk in re.split(r'<li[^>]*class="[^"]*s-item', html)[1:]:
-        lm = re.search(r'href="(?:(?:https?:)?//www\.ebay\.[a-z.]+)?'
-                       r'/itm/(?:[^"/?]+/)?(\d+)[^"]*"', chunk)
-        tm = re.search(r's-item__title[^>]*>(.{0,500}?)</(?:div|h3)>', chunk,
-                       re.S)
-        pm = re.search(r's-item__price[^>]*>(.{0,160}?)</span>', chunk, re.S)
-        if not (lm and tm):
-            continue
-        def _txt(frag):
-            return re.sub(r"\s+", " ",
-                          re.sub(r"<[^>]+>", " ", frag or "")).strip()
-        title = re.sub(r"^New Listing\s*", "", _txt(tm.group(1)), flags=re.I)
-        if not title or title.lower() == "shop on ebay":
-            continue
-        url = f"https://www.ebay.com/itm/{lm.group(1)}"
-        price = _txt(pm.group(1)).replace("&nbsp;", " ").strip() if pm else ""
-        img = _first_image_url(chunk)
-        out.append((title.replace("&amp;", "&"), price, url, img))
-    return out
 
-def _fold(s):
-    """Accent- and case-insensitive text for MATCHING only ('Sémag' ->
-    'semag'). Display always keeps the real accented name. Letters that do NOT
-    decompose to ASCII under NFKD (ø, æ, ł, ß, ...) are mapped explicitly
-    first — otherwise NFKD+ascii would strip them entirely and Scandinavian /
-    Polish words like 'nøkkel' or 'kłódka' would fold to 'nkkel' / 'kodka' and
-    never match."""
-    s = str(s or "")
-    for a, b in (("ø", "o"), ("Ø", "o"), ("æ", "ae"), ("Æ", "ae"),
-                 ("œ", "oe"), ("Œ", "oe"), ("ß", "ss"), ("ł", "l"),
-                 ("Ł", "l"), ("đ", "d"), ("Đ", "d"), ("ð", "d"), ("Ð", "d"),
-                 ("þ", "th"), ("Þ", "th"), ("ı", "i")):
-        if a in s:
-            s = s.replace(a, b)
-    import unicodedata
-    s = unicodedata.normalize("NFKD", s)
-    # Combining accents are DROPPED (é -> e, so 'Sémag' stays one word), but
-    # whole non-Latin characters become a SPACE rather than vanishing:
-    # deleting them glued neighbouring words together, so "ALPHA、南京錠、
-    # No.1000" folded into a single run and word-boundary matching failed on
-    # every CJK / Cyrillic / Greek title.
-    s = "".join(c for c in s if not unicodedata.combining(c))
-    s = "".join(c if ord(c) < 128 else " " for c in s)
-    # C0 controls become spaces too (v7.0.2): a marketplace title can carry
-    # one, and \x01 is the size-seam marker _match_tokens works with.
-    s = re.sub(r"[\x00-\x1f]", " ", s)
-    return re.sub(r"\s+", " ", s).strip().lower()
 
 def _pkey(s):
     """Identity key for a lock NAME, safe for every script.
@@ -1251,697 +1040,50 @@ def _pkey(s):
 
 
 
-def _ebay_session():
-    """A persistent session for eBay scraping. curl_cffi (real Chrome TLS
-    fingerprint) when bundled — plain-requests TLS is a big reason eBay 403s —
-    else a requests session carrying browser headers. Cookies persist across
-    calls on the returned session, which is what the homepage warm-up needs."""
-    try:
-        from curl_cffi import requests as _cffi
-        return _cffi.Session(impersonate="chrome"), True
-    except Exception:
-        s = requests.Session()
-        s.headers.update(_SCRAPE_HEADERS)
-        return s, False
 
 
-def _ebay_get(sess, url, dom):
-    """Fetch an eBay search URL on a warmed session, with headers that look
-    like a same-site navigation from the homepage (Referer + Sec-Fetch), which
-    matters to eBay's bot check. Returns (status, text)."""
-    hdrs = {
-        "Referer": f"https://{dom}/",
-        "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
-                   "image/avif,image/webp,*/*;q=0.8"),
-        "Accept-Language": "en-US,en;q=0.9,de;q=0.7,fr;q=0.6",
-        "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate",
-        "Sec-Fetch-Site": "same-origin", "Sec-Fetch-User": "?1",
-        "Upgrade-Insecure-Requests": "1",
-    }
-    # The contract is (status, text), never raise — the retry below was
-    # already guarded; guard the FIRST request too so a first-call network
-    # drop returns (0, "") like any other miss instead of propagating.
-    try:
-        r = sess.get(url, headers=hdrs, timeout=_FB_TIMEOUT)
-        st = getattr(r, "status_code", 0) or 0
-        try:
-            text = r.text or ""
-        except Exception:
-            text = ""
-    except Exception:
-        return 0, ""
-    # N2 (Roadmap v6): eBay's bot wall throws the occasional one-off 503/429
-    # (measured: 6 in 9,834 pages over 3.5 days). ONE polite retry after a
-    # short pause recovers those without hammering a genuinely angry wall —
-    # a second refusal is accepted as final.
-    if st in (503, 429):
-        _log_diag(f"eBay {dom}: HTTP {st} — retrying once after a pause")
-        time.sleep(2.5)
-        try:
-            r = sess.get(url, headers=hdrs, timeout=_FB_TIMEOUT)
-            st = getattr(r, "status_code", 0) or 0
-            try:
-                text = r.text or ""
-            except Exception:
-                text = ""
-        except Exception:
-            pass          # keep the first response's verdict
-    return st, text
 
 
-def search_ebay_direct(lock_name, status_cb, deep=False, origin=""):
-    """Probe eBay's own search pages directly (origin-country domain first,
-    then global ones) and return listing dicts whose titles match every word
-    of the lock name. Deterministic — doesn't depend on the AI or on search
-    engines having indexed the listing. Failures degrade to []."""
-    domains = []
-    od = ORIGIN_EBAY.get(origin)
-    if od:
-        domains.append(od)
-    for d in _EBAY_GLOBAL:
-        if d not in domains:
-            domains.append(d)
-    domains = domains[:5 if deep else 3]
-    # Query variants (brand aliases like CAWI->Wittkopp, size forms, a native
-    # lock word) fire on the FIRST/origin domain — the one most likely to hold
-    # the listing — while the other domains get the exact term only, so recall
-    # goes up without multiplying requests across every country.
-    variants = _query_variants(lock_name, origin, deep)
-    plan = []          # (domain, query_string, is_variant)
-    for i, dom in enumerate(domains):
-        if i == 0:
-            for v in variants:
-                plan.append((dom, v, v != lock_name))
-        else:
-            plan.append((dom, lock_name, False))
-    tokens = _lock_tokens(lock_name)
-    out, seen = [], set()
-    # eBay 403s a cold /sch/ request that carries no session cookies. A real
-    # browser gets those cookies by loading eBay first, so we do the same:
-    # ONE persistent session (browser-TLS via curl_cffi when available), warmed
-    # up on each domain's homepage before its first search. Cookies from the
-    # warm-up ride along on the search requests.
-    sess, _tls = _ebay_session()
-    warmed = set()
-    import time as _time
-    for dom, qstr, is_var in plan:
-        q = urllib.parse.quote_plus(qstr.strip())
-        url = (f"https://{dom}/sch/i.html?_nkw={q}"
-               f"&_ipg={240 if deep else 120}")
-        try:
-            status_cb(f"Probing {dom} directly"
-                      + (f" ({qstr})…" if is_var else "…"))
-            if dom not in warmed:
-                warmed.add(dom)
-                try:
-                    sess.get(f"https://{dom}/", timeout=_FB_TIMEOUT)
-                    _time.sleep(0.4)
-                except Exception:
-                    pass
-            st, text = _ebay_get(sess, url, dom)
-            # Persistent diagnostic so a zero-result eBay is DEBUGGABLE from the
-            # saved log: status, page size, whether the HTML even carries /itm/
-            # links (if not, it's a wall or a JS-only shell, not a parser bug),
-            # and whether it looks bot-walled.
-            kb = len(text) // 1024
-            has_itm = "/itm/" in text
-            blocked = _looks_blocked(st, text)
-            diag = (f"eBay diag {dom} '{qstr}': HTTP {st or 'none'}, {kb}KB, "
-                    f"itm_links={'yes' if has_itm else 'NO'}, "
-                    f"blocked={'yes' if blocked else 'no'}")
-            if st != 200:
-                _log_diag(diag)
-                status_cb(f"  {dom}: HTTP {st or 'no response'} "
-                          "on search page")
-                continue
-            items, why = _parse_ebay_search_diag(text)
-            n_img = sum(1 for it in items if len(it) > 3 and it[3])
-            n_price = sum(1 for it in items if it[1])
-            _log_diag(diag + f", parsed={len(items)}, imgs={n_img}"
-                             f", prices={n_price}"
-                           + (f", {why}" if why else ""))
-            # If eBay served listings (itm_links=yes) but the parser got no
-            # titles — OR got titles but no photos — dump a cleaned sample of
-            # the card markup around the first /itm/ link so the exact
-            # structure (and image tag) is visible in the saved log.
-            # `why` means the emptiness is already explained (eBay found
-            # nothing and padded the page with substitutes), so no sample:
-            # otherwise every no-result query would dump 1.6KB of eBay's
-            # fallback grid into the log, which is most queries.
-            if has_itm and not why and (not items or n_img == 0):
-                _im = re.search(r'/itm/\d{9,}', text)
-                if _im:
-                    _s = text[max(0, _im.start() - 200): _im.start() + 1700]
-                    _s = re.sub(r"\s+", " ", _s.replace("<", " <"))
-                    _log_diag("eBay markup sample: " + _s[:1600])
-            matched = 0
-            for row in items:
-                title, price, link = row[0], row[1], row[2]
-                img = row[3] if len(row) > 3 else ""
-                if tokens and not _match_tokens(title, tokens):
-                    continue
-                # (Lock-context filtering moved to display time — see
-                # _refresh_table. Everything matching the tokens is stored so
-                # the "Lock results only" box can be toggled after a scan.)
-                if link in seen:
-                    continue
-                seen.add(link)
-                matched += 1
-                out.append({
-                    "title": title, "price": price, "currency": "",
-                    "condition": "used",
-                    "site": "eBay" if dom == "www.ebay.com"
-                            else "eBay (" + dom.replace("www.ebay.", "") + ")",
-                    "url": link, "location": "",
-                    "shipping": "unknown",
-                    "notes": "found via direct eBay search",
-                    "image": img, "preverified": True,
-                })
-            status_cb(f"  {dom}: {len(items)} result(s) parsed, "
-                      f"{matched} matched")
-        except Exception as ex:
-            status_cb(f"  {dom}: probe error {ex}")
-            continue
-    return out
 
 
-# ============================================================================
-# eBay Browse API (official, no scraping) — one keyset covers all marketplaces
-# ----------------------------------------------------------------------------
-# Far more reliable than parsing HTML: no bot-walls, structured fields, and a
-# single OAuth app credential (Client ID + Secret) queries EVERY eBay country
-# via the X-EBAY-C-MARKETPLACE-ID header. Credentials come from the environment
-# (EBAY_CLIENT_ID / EBAY_CLIENT_SECRET); if unset, this module is simply
-# inert and the app falls back to the scrape probe. Nothing is hardcoded.
-EBAY_OAUTH_URL = "https://api.ebay.com/identity/v1/oauth2/token"
-EBAY_BROWSE_URL = "https://api.ebay.com/buy/browse/v1/item_summary/search"
-EBAY_SCOPE = "https://api.ebay.com/oauth/api_scope"
-
-# origin country -> eBay marketplace id (the API's equivalent of the domain).
-ORIGIN_EBAY_MKT = {
-    "Germany": "EBAY_DE", "Austria": "EBAY_AT", "Switzerland/Germany": "EBAY_CH",
-    "Italy": "EBAY_IT", "France": "EBAY_FR", "Spain": "EBAY_ES",
-    "Netherlands": "EBAY_NL", "UK": "EBAY_GB", "USA": "EBAY_US",
-    "USA/UK": "EBAY_US", "Australia": "EBAY_AU", "Ireland": "EBAY_IE",
-    "Belgium": "EBAY_BE", "Poland": "EBAY_PL",
-}
-_EBAY_MKT_GLOBAL = ["EBAY_US", "EBAY_GB", "EBAY_DE"]
-# marketplace id -> currency + a human suffix for the site label
-_EBAY_MKT_META = {
-    "EBAY_US": ("USD", ""), "EBAY_GB": ("GBP", "co.uk"), "EBAY_DE": ("EUR", "de"),
-    "EBAY_FR": ("EUR", "fr"), "EBAY_IT": ("EUR", "it"), "EBAY_ES": ("EUR", "es"),
-    "EBAY_AT": ("EUR", "at"), "EBAY_CH": ("CHF", "ch"), "EBAY_NL": ("EUR", "nl"),
-    "EBAY_AU": ("AUD", "com.au"), "EBAY_IE": ("EUR", "ie"),
-    "EBAY_BE": ("EUR", "be"), "EBAY_PL": ("PLN", "pl"),
-}
-
-_ebay_token_cache = {"token": None, "exp": 0}
-
-def _ebay_credentials():
-    cid = os.environ.get("EBAY_CLIENT_ID", "").strip()
-    secret = os.environ.get("EBAY_CLIENT_SECRET", "").strip()
-    return (cid, secret) if (cid and secret) else (None, None)
-
-def ebay_api_enabled():
-    return _ebay_credentials()[0] is not None
-
-def _ebay_token(status_cb=lambda s: None):
-    """Fetch/cache an application OAuth token (client-credentials grant).
-    Cached until ~1 min before expiry. Returns None if creds missing or the
-    token call fails (caller then just skips the API)."""
-    import time as _t
-    cid, secret = _ebay_credentials()
-    if not cid:
-        return None
-    now = _t.time()
-    if _ebay_token_cache["token"] and now < _ebay_token_cache["exp"] - 60:
-        return _ebay_token_cache["token"]
-    try:
-        import base64
-        basic = base64.b64encode(f"{cid}:{secret}".encode()).decode()
-        r = requests.post(
-            EBAY_OAUTH_URL,
-            headers={"Authorization": f"Basic {basic}",
-                     "Content-Type": "application/x-www-form-urlencoded"},
-            data={"grant_type": "client_credentials", "scope": EBAY_SCOPE},
-            timeout=30)
-        if r.status_code != 200:
-            status_cb(f"  eBay API auth failed: HTTP {r.status_code}")
-            return None
-        j = r.json()
-        tok = j.get("access_token")
-        if not tok:
-            return None
-        _ebay_token_cache["token"] = tok
-        _ebay_token_cache["exp"] = now + int(j.get("expires_in", 7200))
-        return tok
-    except Exception as ex:
-        status_cb(f"  eBay API auth error: {ex}")
-        return None
-
-def _parse_ebay_api_items(payload, marketplace):
-    """Turn a Browse API item_summary/search JSON response into listing tuples
-    (title, price_str, url, condition, location)."""
-    out = []
-    if not isinstance(payload, dict):
-        return out          # defensive: eBay 200s are JSON objects, but a
-        #                     malformed body must degrade, not raise
-    for it in payload.get("itemSummaries", []) or []:
-        title = (it.get("title") or "").strip()
-        url = it.get("itemWebUrl") or it.get("itemHref") or ""
-        price = ""
-        pr = it.get("price") or {}
-        if pr.get("value"):
-            cur = pr.get("currency") or _EBAY_MKT_META.get(marketplace, ("", ""))[0]
-            price = f"{pr['value']} {cur}".strip()
-        cond = (it.get("condition") or "").strip().lower() or "used"
-        loc = ""
-        il = it.get("itemLocation") or {}
-        loc = il.get("country") or ""
-        img = (it.get("image") or {}).get("imageUrl") or ""
-        if not img:
-            ti = it.get("thumbnailImages") or []
-            if ti:
-                img = (ti[0] or {}).get("imageUrl") or ""
-        if title and url:
-            out.append((title, price, _canon_ebay_url(url), cond, loc, img))
-    return out
-
-def _ebay_api_params(lock_name, limit):
-    """Browse-API query params. When the user's country is set, filter to
-    listings that actually DELIVER there (deliveryCountry) — free precision
-    the scrape path can't match."""
-    p = {"q": lock_name.strip(), "limit": str(limit)}
-    if _SHIPTO["iso2"]:
-        p["filter"] = "deliveryCountry:" + _SHIPTO["iso2"]
-    return p
 
 
-def search_ebay_api(lock_name, status_cb, deep=False, origin=""):
-    """Search eBay via the official Browse API across the origin marketplace
-    first, then the global ones. Returns listing dicts shaped exactly like the
-    scrape probe (so results merge/dedupe cleanly). Inert if no credentials."""
-    tok = _ebay_token(status_cb)
-    if not tok:
-        return []
-    markets = []
-    om = ORIGIN_EBAY_MKT.get(origin)
-    if om:
-        markets.append(om)
-    for m in _EBAY_MKT_GLOBAL:
-        if m not in markets:
-            markets.append(m)
-    markets = markets[:5 if deep else 3]
-    tokens = _lock_tokens(lock_name)
-    limit = 100 if deep else 50
-    out, seen = [], set()
-    for mkt in markets:
-        try:
-            status_cb(f"eBay API: searching {mkt}…")
-            r = requests.get(
-                EBAY_BROWSE_URL,
-                headers={"Authorization": f"Bearer {tok}",
-                         "X-EBAY-C-MARKETPLACE-ID": mkt,
-                         "Content-Type": "application/json"},
-                params=_ebay_api_params(lock_name, limit),
-                timeout=30)
-            if r.status_code == 401:
-                # token expired mid-run — refresh once and retry this market
-                _ebay_token_cache["token"] = None
-                tok = _ebay_token(status_cb)
-                if not tok:
-                    break
-                r = requests.get(
-                    EBAY_BROWSE_URL,
-                    headers={"Authorization": f"Bearer {tok}",
-                             "X-EBAY-C-MARKETPLACE-ID": mkt,
-                             "Content-Type": "application/json"},
-                    params=_ebay_api_params(lock_name, limit),
-                    timeout=30)
-            if r.status_code != 200:
-                status_cb(f"  {mkt}: HTTP {r.status_code}")
-                continue
-            items = _parse_ebay_api_items(r.json(), mkt)
-            suffix = _EBAY_MKT_META.get(mkt, ("", ""))[1]
-            matched = 0
-            for title, price, url, cond, loc, img in items:
-                if tokens and not _match_tokens(title, tokens):
-                    continue
-                # (Lock-context filtering moved to display time — see
-                # _refresh_table.)
-                if url in seen:
-                    continue
-                seen.add(url)
-                matched += 1
-                out.append({
-                    "title": title, "price": price, "currency": "",
-                    "condition": cond,
-                    "site": "eBay" if not suffix else f"eBay ({suffix})",
-                    "url": url, "location": loc, "shipping": "unknown",
-                    "notes": "found via eBay API", "image": img,
-                    "preverified": True,
-                })
-            status_cb(f"  {mkt}: {len(items)} item(s), {matched} matched")
-        except Exception as ex:
-            status_cb(f"  {mkt}: eBay API error {ex}")
-            continue
-    return out
 
 
-# ============================================================================
-# Additional no-API-key marketplace probes (Catawiki, Leboncoin, Kleinanzeigen)
-# ----------------------------------------------------------------------------
-# Same idea as the eBay probe: fetch the site's own search-results page and
-# parse listings ourselves — zero API credits. These sites are JS-heavy and
-# defended, so each parser is best-effort: it prefers structured data embedded
-# in the page (JSON-LD, __NEXT_DATA__, itemprop microdata), falls back to
-# listing-anchor scraping, and ALWAYS degrades to [] on trouble. They may need
-# maintenance when a site changes its markup.
-_SCRAPE_HEADERS = {
-    "User-Agent": _BROWSER_UA,
-    "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
-               "image/avif,image/webp,*/*;q=0.8"),
-    "Accept-Language": "en-US,en;q=0.9,de;q=0.7,fr;q=0.7,*;q=0.5",
-    "Referer": "https://www.google.com/",
-    "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "cross-site", "Upgrade-Insecure-Requests": "1",
-}
-
-_BLOCK_PHRASES = (
-    "pardon our interruption", "are you a human", "are you a robot",
-    "captcha", "just a moment", "attention required", "access denied",
-    "unusual traffic", "request blocked", "px-captcha",
-    "challenge-platform", "enable javascript and cookies",
-    "checking your browser",
-)
-
-def _looks_blocked(status, text):
-    """Heuristic: is this response a bot-wall/challenge rather than results?
-    Challenge pages are small; real search pages are big — so the phrase test
-    only applies to short responses, which keeps the word 'captcha' in the
-    footer of a real 100 KB results page from false-positiving."""
-    if status in (403, 407, 429, 503, 509):
-        return True
-    t = text or ""
-    if len(t) < 25000:
-        low = t[:8000].lower()
-        return any(p in low for p in _BLOCK_PHRASES)
-    return False
-
-def _curl_cffi_active():
-    """True when the curl_cffi browser-TLS transport is importable — logged
-    at startup so a log can tell WHICH transport a bot-walled site saw."""
-    try:
-        import curl_cffi  # noqa: F401
-        return True
-    except Exception:
-        return False
 
 
-def _scrape_transports():
-    """Ordered fetch transports for scraping: browser-TLS (curl_cffi,
-    impersonating Chrome's TLS fingerprint) first when bundled — many
-    marketplaces bot-wall plain-requests TLS no matter how good the headers
-    are — then standard requests. Without curl_cffi, a second plain slot
-    still gives transient failures one retry."""
-    out = []
-    try:
-        from curl_cffi import requests as _cffi
-
-        def _tls_get(url, headers, timeout, _c=_cffi):
-            t = timeout[-1] if isinstance(timeout, (tuple, list)) else timeout
-            s = _c.Session(impersonate="chrome")
-            try:
-                return s.get(url, headers=headers, timeout=t or 30)
-            finally:
-                try:
-                    s.close()
-                except Exception:
-                    pass
-        out.append(("browser-TLS", _tls_get))
-    except Exception:
-        pass
-
-    def _std_get(url, headers, timeout):
-        r = requests.get(url, headers=headers, timeout=timeout,
-                         allow_redirects=True)
-        try:
-            ct = (r.headers.get("content-type") or "").lower()
-            if "charset" not in ct and \
-                    (r.encoding or "").lower() in ("", "iso-8859-1"):
-                r.encoding = r.apparent_encoding or "utf-8"
-        except Exception:
-            pass
-        return r
-    out.append(("standard", _std_get))
-    if len(out) == 1:
-        out.append(("standard retry", _std_get))
-    return out
-
-def _scrape_get(url, status_cb=lambda s: None, label="", timeout=None,
-                headers=None, attempts=2):
-    """Hardened GET used by every scraping probe. Browser-TLS transport when
-    available, realistic headers, bot-wall detection, and one retry on the
-    alternate transport with a short jittered pause. Returns (status, text);
-    (0, "") only when every attempt errored. A blocked-everywhere fetch still
-    returns the last (status, text) so callers keep their own keep/drop
-    policy (the verifier treats walls as keep-unverified, for instance)."""
-    import time as _time
-    import random as _random
-    hdrs = dict(_SCRAPE_HEADERS)
-    if headers:
-        hdrs.update(headers)
-    to = timeout if timeout is not None else PROBE_TIMEOUT
-    transports = _scrape_transports()[:max(1, attempts)]
-    last = (0, "")
-    for i, (tname, getter) in enumerate(transports):
-        if i:
-            _time.sleep(0.5 + _random.random() * 0.7)
-        try:
-            r = getter(url, hdrs, to)
-        except Exception as ex:
-            status_cb(f"  {label or url[:40]}: {tname} fetch error {ex}")
-            continue
-        st = getattr(r, "status_code", 0) or 0
-        try:
-            text = r.text or ""
-        except Exception:
-            text = ""
-        last = (st, text)
-        if not _looks_blocked(st, text):
-            return last
-        if i + 1 < len(transports):
-            status_cb(f"  {label or url[:40]}: bot-wall via {tname} "
-                      f"(HTTP {st}) — retrying with {transports[i+1][0]}…")
-            continue
-        status_cb(f"  {label or url[:40]}: bot-wall on every transport "
-                  f"(HTTP {st})")
-    return last
-
-_MP_UA = {
-    "User-Agent": _BROWSER_UA,
-    "Accept-Language": "en;q=0.9,fr;q=0.8,de;q=0.8,*;q=0.5",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
-
-# Currencies of every marketplace Lock Hunter probes. PRE = tokens that come
-# BEFORE the amount ("CHF 45", "US $12", "₪120"); SUF = tokens that come AFTER
-# ("249 kr", "12 000 Ft", "3400円"). Codes cover eBay/JSON-LD style prices
-# ("SEK 249"); symbols cover on-page prices.
-_MP_CUR_PRE = (r"US\s*\$|AU\s*\$|CA\s*\$|C\s*\$|NZ\s*\$|HK\s*\$|R\$|"
-               r"€|£|\$|¥|₪|₽|₺|₴|Kč|zł|Ft|лв|руб|грн|"
-               r"EUR|GBP|USD|CHF|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|RSD|BGN|"
-               r"TRY|ILS|RUB|UAH|JPY|CNY|CAD|AUD|NZD|BRL|BYN")
-_MP_CUR_SUF = (r"€|£|\$|¥|₪|₽|₺|₴|kr\.?|Kč|zł|Ft|лв|дин|din|lei|руб|Br|円|元|"
-               r"EUR|GBP|USD|CHF|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|RSD|BGN|"
-               r"TRY|TL|ILS|RUB|UAH|JPY|CNY")
-# amount: 12 / 12.34 / 1,234.56 / 1 234,56 (space or nbsp thousands) plus the
-# Swiss "45.–" ending
-_MP_AMT = r"\d(?:[\d., ]{0,12}\d)?(?:[.,]\s?[–—-])?"
-
-def _mp_price_near(text, idx, window=240):
-    """Find a price-looking token near a position in text. Knows the currency
-    of every site the app probes — €/£/$ plus kr (SEK/NOK/DKK/ISK), Kč, zł,
-    Ft, CHF, ₪, ₽, ₺/TL, лв, din, lei, ¥/円 … — in both prefix ("CHF 45.–")
-    and suffix ("12 000 Ft", "249 kr") positions, plus the Swedish "249:-"
-    shorthand. Space/nbsp thousands are handled."""
-    return _mp_price_scan(text[idx:idx + window])
 
 
-def _mp_price_scan(seg, last=False, with_gap=False):
-    """The price-token regexes, run over one already-sliced segment. `last`
-    picks the final match instead of the first — used when scanning BACKWARDS
-    from a title anchor, where the nearest price is the one just before it.
-    With `with_gap`, returns (price, characters between the price and the end
-    of the segment (last=True) or its start (last=False))."""
-    seg = (str(seg or "").replace("&nbsp;", " ").replace("&#160;", " ")
-              .replace("\u00a0", " ").replace("\u202f", " ")
-              .replace("\xa0", " "))
-    pats = (r"(?<![A-Za-z])((?:" + _MP_CUR_PRE + r")\s?" + _MP_AMT + r")",
-            r"(" + _MP_AMT + r"\s?(?:" + _MP_CUR_SUF + r"))(?![A-Za-z])",
-            r"(\d[\d ]{0,9}\d\s?:[-–—]|\d\s?:[-–—])")
-    for pat in pats:
-        found = list(re.finditer(pat, seg))
-        if found:
-            m = found[-1] if last else found[0]
-            txt = re.sub(r"\s+", " ", m.group(1)).strip()
-            if with_gap:
-                return txt, (len(seg) - m.end() if last else m.start())
-            return txt
-    return ("", 10 ** 9) if with_gap else ""
-
-def _find_listing_link_pos(html, url):
-    """Position of a listing's REAL anchor in the page markup. The same path
-    usually also appears inside a head-of-page JSON-LD blob, so a naive find()
-    would land there and read a neighbouring card's price — anchor-context
-    (href=) is required, with a last-resort of the LAST occurrence (markup
-    follows the head)."""
-    path = url.split("://")[-1].split("?")[0]
-    path = path[path.find("/"):] if "/" in path else "/" + path
-    for probe in (f'href="{path}', f"href='{path}"):
-        i = html.find(probe)
-        if i != -1:
-            return i
-    keys = []
-    tail = path.rstrip("/").split("/")[-1]
-    if len(tail) >= 4:          # 1-3 char tails match all over the page
-        keys.append(tail)
-    m = re.search(r"\d{6,}", path)
-    if m and m.group(0) not in keys:
-        keys.append(m.group(0))
-    for k in keys:
-        for mm in re.finditer(re.escape(k), html):
-            if "href=" in html[max(0, mm.start() - 160):mm.start()]:
-                return mm.start()
-    for k in keys:
-        i = html.rfind(k)
-        if i != -1:
-            return i
-    return -1
 
 
-def _enrich_prices_from_html(items, html):
-    """For (title, price, url[, ...]) tuples whose price is EMPTY — typical
-    when a site's JSON-LD ItemList names products but carries no offers
-    (Tradera does this) — find each listing's own link in the page markup and
-    read the price token next to it. Entries that already have a price are
-    untouched."""
-    fixed = []
-    for t in items:
-        title, price, url = t[0], t[1], t[2]
-        if not price and url:
-            i = _find_listing_link_pos(html, url)
-            if i != -1:
-                price = _mp_price_near(html, i, 700)
-        fixed.append((title, price) + tuple(t[2:]))
-    return fixed
 
 
-def _jsonld_products(html):
-    """Yield product-ish dicts from any <script type=ld+json> blocks."""
-    out = []
-    for m in re.finditer(
-            r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-            html, re.S | re.I):
-        raw = m.group(1).strip()
-        try:
-            data = json.loads(raw)
-        except Exception:
-            continue
-        stack = [data]
-        while stack:
-            node = stack.pop()
-            if isinstance(node, list):
-                stack.extend(node)
-            elif isinstance(node, dict):
-                t = node.get("@type", "")
-                t = " ".join(t) if isinstance(t, list) else str(t)
-                if "Product" in t or "Offer" in t or "Vehicle" in t:
-                    out.append(node)
-                for v in node.values():
-                    if isinstance(v, (dict, list)):
-                        stack.append(v)
-    return out
-
-_IMG_JUNK = ("sprite", "icon", "logo", "placeholder", "blank", "spacer",
-             "1x1", "pixel", "/svg", ".svg", "loading", "no-image",
-             "noimage", "default", "avatar")
 
 
-def _clean_img_url(u):
-    u = (u or "").strip().replace("&amp;", "&")
-    if u.startswith("//"):
-        u = "https:" + u
-    return u
 
 
-# Matches an HTML attribute value that may be double-quoted, single-quoted, or
-# UNQUOTED — eBay now ships minified search markup where href/src/etc. have no
-# quotes (href=https://... , src=https://...). Group 1/2/3 = the three forms.
-_ATTR_VAL = r'''(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))'''
 
 
-def _attr_val(m):
-    return _clean_img_url(m.group(1) or m.group(2) or m.group(3) or "")
 
 
-def _first_image_url(window):
-    """Pick the best real photo URL from a chunk of card HTML. Tolerant of
-    eBay's minified markup where attribute values are UNQUOTED. Prefers
-    lazy-load attributes (data-src / srcset — their value is the real URL, the
-    plain src is often a 1x1 or base64 placeholder), then plain src, then JSON
-    image fields; filters out sprites, icons, logos and placeholders."""
-    cands = []
-    # lazy-load / data-* image attributes first (most reliable real URL)
-    for attr in ("data-src", "data-imgsrc", "data-original", "data-lazy",
-                 "data-image", "data-thumb", "data-defersrc", "data-img"):
-        for m in re.finditer(attr + r'\s*=\s*' + _ATTR_VAL, window, re.I):
-            cands.append(_attr_val(m))
-    # srcset: take the first URL of the candidate list
-    for m in re.finditer(r'\bsrcset\s*=\s*' + _ATTR_VAL, window, re.I):
-        v = (m.group(1) or m.group(2) or m.group(3) or "")
-        cands.append(_clean_img_url(v.split(",")[0].strip().split(" ")[0]))
-    # plain src, but NOT the 'src' inside data-src / xlink:src etc.
-    for m in re.finditer(r'(?<![-\w:])src\s*=\s*' + _ATTR_VAL, window, re.I):
-        cands.append(_attr_val(m))
-    # JSON-ish image fields
-    for m in re.finditer(
-            r'"(?:image|imageUrl|thumbnailUrl|img|thumbnail)"\s*:\s*"([^"]+)"',
-            window, re.I):
-        cands.append(_clean_img_url(m.group(1)))
-    for u in cands:
-        ul = u.lower()
-        if not ul.startswith("http") or u.startswith("data:"):
-            continue
-        if any(b in ul for b in _IMG_JUNK):
-            continue
-        if re.search(r"\.(?:jpe?g|png|webp|avif)(?:[?#]|$)", ul) or \
-                any(w in ul for w in ("/img", "image", "media", "photo",
-                                      "thumb", "/i/", "ebayimg", "static")):
-            return u
-    return ""
 
 
-def _img_near_link(html, link):
-    """Best-effort thumbnail for a listing whose parser didn't supply one: find
-    the listing's href in the page and take the nearest photo in that card.
-    Marketplaces render the image right next to the link, so a tight window
-    around the href position catches the card's own photo without modifying
-    each of the ~46 site parsers."""
-    try:
-        path = re.sub(r"^https?://[^/]+", "", link or "").split("?")[0]
-        idx = -1
-        if len(path) >= 5:
-            idx = html.find(path)
-        if idx < 0:
-            seg = path.rstrip("/").split("/")[-1]
-            if len(seg) >= 5:
-                idx = html.find(seg)
-        if idx < 0:
-            return ""
-        return _first_image_url(html[max(0, idx - 700): idx + 1400])
-    except Exception:
-        return ""
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 def _offer_image(node):
@@ -1955,524 +1097,48 @@ def _offer_image(node):
     return _clean_img_url(img) if isinstance(img, str) else ""
 
 
-def _offer_price(node):
-    off = node.get("offers")
-    if isinstance(off, list) and off:
-        off = off[0]
-    if isinstance(off, dict):
-        p = off.get("price") or off.get("lowPrice") or ""
-        cur = off.get("priceCurrency") or ""
-        if p:
-            return f"{p} {cur}".strip()
-    return ""
-
-# A size delimiter that _norm_sizes removed. Kept ONLY in the matching copy
-# of a title (_match_tokens) so the boundary rules in _token_occurs can tell a
-# real digit neighbour ("6000" around "600") from two numbers that gluing
-# pushed together ("45/30 x 2" -> "45302"): v7.0.2, review finding 1.
-_SIZE_SEAM = "\x01"
-_SIZE_DELIM_RE = re.compile(r'(?<=\d)\s*[/xX\u00d7\u2715-]\s*(?=\d)')
 
 
-def _norm_sizes(s, seam=""):
-    """Collapse the many ways sellers write a lock size to ONE canonical form
-    so matching and querying line up: 83/45, 83-45, 83x45 and 8345 all become
-    '8345'. Runs on FOLDED text. Only joins across a single size delimiter
-    that has a digit on each side, so words and spaced-out numbers are not
-    fused ('83 45' and '83//45' stay as they are).
-
-    `seam` (v7.0.2, internal): what to leave behind where a delimiter was
-    removed — "" for the canonical form everything else uses, _SIZE_SEAM for
-    the matching copy (see _token_occurs)."""
-    return _SIZE_DELIM_RE.sub(seam, s)
-
-# Brand aliases: every set is a group of names that mean the SAME maker/line.
-# Used two ways — at match time (any alias in the title satisfies that brand
-# token) and at query time (each alias becomes an extra search variant). Keep
-# entries FOLDED (lowercase, no accents) since that's how they're compared.
-_BRAND_ALIASES = [
-    {"mul-t-lock", "mult-lock", "multlock", "mtl", "mul t lock"},
-    {"cawi", "wittkopp", "carl wittkopp"},
-    {"s&g", "s & g", "s and g", "sargent & greenleaf",
-     "sargent and greenleaf", "sargent greenleaf", "sng"},
-    {"burg-wachter", "burg wachter", "burgwachter", "burg-waechter",
-     "burg waechter", "burgwaechter", "burg"},
-    {"zeiss ikon", "zi ikon", "zeiss", "zi"},
-    {"assa abloy", "assaabloy", "assa"},
-    {"dorma kaba", "dormakaba", "kaba"},
-    {"corbin russwin", "corbin", "russwin"},
-    {"abloy protec", "abloy protec2", "protec2", "protec 2"},
-    {"emhart", "emha"},
-]
-_ALIAS_INDEX = {}
-for _grp in _BRAND_ALIASES:
-    for _a in _grp:
-        _ALIAS_INDEX.setdefault(_a, set()).update(_grp)
 
 
-def _alias_variants(term):
-    """Yield query variants of a term where a recognized brand alias is
-    swapped for its siblings (e.g. 'Mul-T-Lock C10' -> 'MTL C10'). The longest
-    matching alias phrase wins so multi-word brands substitute cleanly. Capped
-    to keep request counts sane.
-
-    BOUNDARY-GUARDED, exactly like _canon_aliases: an alias only counts when
-    it stands alone as a word. Until v7.0.4 this matched bare substrings, so
-    'kaba' fired inside 'Dekaba Guard' and the app really did search for
-    'dedormakaba guard'; the two-letter 'zi' (Zeiss Ikon) matched inside any
-    name containing those letters, turning 'Zieher 5' into 'zeisseher 5'.
-    Both were seen in a live batch hunt.
-
-    Deterministic: aliases are ranked longest-first with an alphabetical tie
-    break, and siblings are substituted in sorted order, so the capped list
-    is the SAME in every process. _ALIAS_INDEX is built from sets, whose
-    iteration order is not stable across runs — the same reason _ALIAS_CANON
-    sorts. Without this the s&g (6) and burg (7) groups overflow the cap of 4
-    and a different subset got searched each launch.
-
-    Siblings are ordered LONGEST FIRST because that is also the better search:
-    the expanded spellings ('sargent greenleaf') are what sellers type and are
-    distinctive, while the short ones ('sng', 'zi', 'burg') are the initialisms
-    that drag in unrelated listings. When a group overflows the cap it is the
-    junk-generating end that gets dropped."""
-    low = _fold(term)
-    out = []
-    for alias in sorted(_ALIAS_INDEX, key=lambda a: (-len(a), a)):
-        if not alias:
-            continue
-        pat = r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"
-        if not re.search(pat, low):
-            continue
-        for sib in sorted(_ALIAS_INDEX[alias], key=lambda s: (-len(s), s)):
-            if sib == alias:
-                continue
-            # replacement via a lambda so a sibling containing \ or & is
-            # never read as a backreference
-            variant = re.sub(pat, lambda _m, _s=sib: _s, low, count=1)
-            variant = re.sub(r"\s+", " ", variant).strip()
-            if variant and variant not in out:
-                out.append(variant)
-        break
-    return out[:4]
 
 
-_ALIAS_CANON = []      # (alias_phrase, canonical_single_token), longest first
-for _grp in _BRAND_ALIASES:
-    _alnum = [a for a in _grp if a.isalnum()]
-    _canon = min(_alnum or _grp, key=len)
-    _canon = re.sub(r"[^a-z0-9]+", "", _canon) or "x"
-    for _al in _grp:
-        _ALIAS_CANON.append((_al, _canon))
-# longest alias first; ties broken alphabetically so the order is the SAME in
-# every process (the list is built from sets — v7.0.2) and matches the phone
-# page's hardcoded copy
-_ALIAS_CANON.sort(key=lambda p: (-len(p[0]), p[0]))
 
 
-def _canon_aliases(folded):
-    """Replace any brand-alias spelling with one canonical token so multi-word
-    brands (Mul-T-Lock -> mtl, Sargent and Greenleaf -> sng) survive being
-    split into tokens. Boundary-guarded so a short canon can't match inside an
-    unrelated word."""
-    for alias, canon in _ALIAS_CANON:
-        folded = re.sub(r'(?<![a-z0-9])' + re.escape(alias) + r'(?![a-z0-9])',
-                        canon, folded)
-    return folded
 
 
-def _lock_tokens(name):
-    """Canonical match tokens for a lock name: accent-folded, brand-aliases
-    canonicalized, sizes glued (83/45 -> 8345), split on non-alphanumerics.
-    Single-character MODEL designators are kept — digits always ('Kaba 8'),
-    letters only when UPPERCASE in the original name ('GOAL Z' keeps z) —
-    while single lowercase words ('a padlock') are dropped as noise. Dropping
-    them all used to make 'Kaba 8' match every Kaba and 'GOAL Z' every GOAL.
-    The one place token lists are made, so every probe matches identically."""
-    prepared = _norm_sizes(_canon_aliases(_fold(name)))
-    keep_singles = {t.lower() for t in re.split(r"[^0-9A-Za-z]+", str(name or ""))
-                    if len(t) == 1 and (t.isdigit() or t.isupper())}
-    toks = [t for t in re.split(r"[^a-z0-9]+", prepared)
-            if len(t) > 1 or t in keep_singles]
-    # _fold() maps every non-ASCII character to a space, so the Japanese,
-    # Cyrillic or Chinese part of a name vanishes here — and for a name with
-    # NO Latin part the token list came back empty, which switches the "does
-    # this title match?" guard off entirely in every probe (the sweep then
-    # accepted whatever the site returned: jeans, games, other people's
-    # padlocks). Carry the non-Latin words through as tokens of their own —
-    # but ONLY the words that folding erases (CJK, Cyrillic, Greek…). An
-    # accented Latin word ('Wächter', 'Sémag', 'Dény') already sits in `toks`
-    # in its folded form ('wachter'); carrying it as a mandatory literal token
-    # too (v6.x–v7.0.1) meant those 19 catalog names matched nothing but the
-    # exact precomposed spelling and could never match the folded Bazaar feed.
-    toks += [t for t in re.split(r"[^\w]+", str(name or "").casefold())
-             if len(t) > 1 and not t.isascii() and not _fold(t)]
-    return toks
 
 
-def _match_tokens(title, tokens):
-    """True if EVERY search token appears in the title, size-tolerant and
-    alias-aware: the title is put through the same fold -> canon-alias ->
-    size-glue pipeline as the tokens, so '8345' matches '83/45' and a title
-    saying 'MTL' satisfies a 'Mul-T-Lock' token. Exact-model discipline holds —
-    each token must still be accounted for. SHORT tokens (1-2 chars — model
-    designators like '8', 'Z', 'N1') must stand alone on word boundaries,
-    otherwise '8' would match inside '1980' and 'z' inside 'zylinder'."""
-    if not title or not tokens:
-        return False
-    tl_raw = _canon_aliases(_fold(title))
-    tl = _norm_sizes(tl_raw)
-    # same string with the removed size delimiters marked (v7.0.2) — equal to
-    # `tl` when the title had none, which is the usual case
-    tl_seam = _norm_sizes(tl_raw, _SIZE_SEAM) if len(tl) != len(tl_raw) else tl
-    # _fold() erases non-Latin scripts, so a Japanese/Cyrillic token can only
-    # be found in the title as the user actually typed it.
-    tl_native = None
-    for tok in tokens:
-        if not tok.isascii():
-            if tl_native is None:
-                tl_native = str(title).casefold()
-            if tok in tl_native:
-                continue
-            return False
-        tk = _norm_sizes(_canon_aliases(tok))
-        if len(tok) <= 2:
-            # check the size-glued, the raw AND the seam-marked title: gluing
-            # can fuse a short model number into a size ("Kaba 8 x 22mm" ->
-            # "kaba 822mm", "Mul-T-Lock 7X7 x 2" -> "772"), which would
-            # wrongly hide a genuine match. In the seam copy the join is
-            # still marked, so the boundary holds (v7.0.2).
-            pat = r"(?<![a-z0-9])" + re.escape(tok) + r"(?![a-z0-9])"
-            if re.search(pat, tl) or re.search(pat, tl_raw):
-                continue
-            if tl_seam is not tl and any(
-                    _SIZE_SEAM in tl_seam[a:b]
-                    for a, b in _seam_bounded_spans(tok, tl_seam)):
-                continue
-            if tk != tok and tk in tl:
-                continue
-            return False
-        if _token_occurs(tok, tk, tl, tokens, tl_seam):
-            # …but a purely alphabetic token that appears ONLY as the head of
-            # a long part number is not that lock: searching "FUG" must not
-            # match "FUG500010", a Land Rover tailgate actuator. A genuine
-            # listing writes the name as its own word somewhere.
-            if tok.isalpha() and tok not in _title_words(tl) \
-                    and _only_in_part_number(tok, tl, tokens):
-                return False
-            continue
-        return False
-    return True
 
 
-def _title_words(tl):
-    return set(re.split(r"[^a-z0-9]+", tl))
 
 
-# Generic lock nouns and filler words that occur in catalog names ("Master
-# Lock 150", "Any Cutaway Lock", "Chubb 3G114 5 lever", "ABUS Series 83") and
-# legitimately live INSIDE compounds and plurals in listing titles
-# ("Masterlock", "padlocks", "levers", "keys"). They carry no model
-# discrimination, so they keep the anywhere-in-the-title rule of v7.0.1 and
-# earlier; brand and model tokens do not (see _token_occurs).
-_LOOSE_TOKENS = frozenset({
-    "lock", "locks", "padlock", "padlocks", "key", "keys", "lever", "levers",
-    "cylinder", "cylinders", "pin", "pins", "disc", "disk", "camlock",
-    "cabinet", "door", "rim", "safe", "mortice", "mortise", "deadbolt",
-    "tubular", "dimple", "wafer", "chain", "shackle", "laminated", "brass",
-    "steel", "metal", "combination", "cutaway", "tool", "any", "with", "and",
-    "from", "non", "out", "otherwise", "unless", "known", "specified",
-    "formerly", "model", "brand", "company", "corporation", "inc", "tbd",
-    "unranked", "generic", "unknown", "series", "serie", "system", "systems",
-    "clone", "look", "double", "dual", "five", "six", "nine", "round",
-    "level", "code", "magnetic", "security", "professional", "commercial",
-    "residential", "marine", "home", "house", "profile", "profil",
-})
-# Lock NOUNS (English + every language the sweep sees), FOLDED. Used only by
-# _compact_spelling, to recognise a title word that glues the brand to its
-# noun ("Yalelock", "Abusschloss", "Diskusschloss", "Assalas") as this lock
-# written compactly. Deliberately NOT the whole of _LOOSE_TOKENS: name
-# fillers ("any", "with", "series", "model"…) are not compound parts.
-_COMPACT_FILLER = sorted({
-    "lock", "locks", "padlock", "padlocks", "key", "keys", "lever", "levers",
-    "cylinder", "cylinders", "camlock", "deadbolt", "mortice", "mortise",
-    "rim", "cabinet", "door", "safe", "chain", "shackle", "disc", "disk",
-    "tubular", "dimple", "wafer", "pin", "pins",
-    "schloss", "schlosser", "schlossern", "vorhangeschloss", "hangeschloss",
-    "zylinder", "las", "lasen", "laset", "hanglas", "hengelas", "haengelas",
-    "hangelas", "lukko", "lukot", "riippulukko", "lukk", "lukud", "tabalukk",
-    "slot", "sloten", "slotje", "hangslot", "cilinder", "serrure", "serrures",
-    "cadenas", "cylindre", "candado", "candados", "cilindro", "lucchetto",
-    "lucchetti", "zamek", "zamki", "klodka", "klodki", "kladka", "kilit",
-    "kilidi", "lakat", "zar", "cle", "cles", "clef", "chiave", "chiavi",
-    "llave", "llaves", "nyckel", "nycklar", "nokkel", "nogle", "avain",
-    "avaimet", "klucz", "klic", "kluc", "voti", "votmed", "schlussel",
-}, key=lambda t: (-len(t), t))
-_COMPACT_FILLER_SET = frozenset(_COMPACT_FILLER)
-_COMPACT_LENS = sorted({len(t) for t in _COMPACT_FILLER}, reverse=True)
-_COMPACT_MAX_WORD = 64        # longer than any real lock name: never compact
-_COMPACT_MEMO = {}
 
 
-def _compact_spelling(word, tokens):
-    """True when a title WORD that glues letters onto a token is just this lock
-    written compactly ('masterlock' = master + lock, 'abloypl330' = abloy +
-    pl330, 'yalelock' = yale + a lock noun, 'diskusschloss') or an English
-    plural of it ('levers', 'classics').
-
-    Implemented as a segmentation test (v7.0.2): can the word be tiled end to
-    end by this search's tokens, lock nouns and digit runs, allowing a
-    trailing 's'/'es'? Stripping the pieces one after another (the first
-    v7.0.2 attempt) depended on the order and shredded 52 catalog tokens that
-    happen to CONTAIN a lock noun — 'classic' holds the Swedish 'las', so
-    'classics' stopped matching."""
-    if not word or len(word) > _COMPACT_MAX_WORD:
-        return False
-    key = (word, tokens if isinstance(tokens, tuple) else tuple(tokens))
-    hit = _COMPACT_MEMO.get(key)
-    if hit is not None:
-        return hit
-    pieces = {t for t in key[1] if t and t.isascii()}
-    lens = sorted({len(t) for t in pieces} | set(_COMPACT_LENS), reverse=True)
-    n = len(word)
-    reach = [False] * (n + 1)
-    reach[0] = True
-    for i in range(n):
-        if not reach[i]:
-            continue
-        j = i
-        while j < n and word[j].isdigit():   # a digit run is always allowed
-            j += 1
-        if j > i:
-            reach[j] = True
-        for L in lens:
-            if i + L > n:
-                continue
-            part = word[i:i + L]
-            if part in pieces or part in _COMPACT_FILLER_SET:
-                reach[i + L] = True
-    out = reach[n] or any(word.endswith(t) and reach[n - len(t)]
-                          for t in ("es", "s"))
-    if len(_COMPACT_MEMO) > 20000:
-        _COMPACT_MEMO.clear()
-    _COMPACT_MEMO[key] = out
-    return out
 
 
-_SEAM_PAT_MEMO = {}
 
 
-def _seam_pattern(tok):
-    """Compiled pattern matching `tok` in a seam-marked title, tolerating a
-    removed size delimiter between any two characters (seams only ever sit
-    between digits, so this can never match anything else)."""
-    pat = _SEAM_PAT_MEMO.get(tok)
-    if pat is None:
-        if len(_SEAM_PAT_MEMO) > 4000:
-            _SEAM_PAT_MEMO.clear()
-        pat = re.compile((_SIZE_SEAM + "?").join(re.escape(c) for c in tok))
-        _SEAM_PAT_MEMO[tok] = pat
-    return pat
 
 
-_SEAM_BOUND_MEMO = {}
 
 
-def _seam_bounded(tok):
-    """`tok` on word boundaries in a seam-marked title, tolerating a removed
-    size delimiter between characters (used for 1-2 character model
-    designators; a seam is not alphanumeric, so it IS a boundary)."""
-    pat = _SEAM_BOUND_MEMO.get(tok)
-    if pat is None:
-        if len(_SEAM_BOUND_MEMO) > 4000:
-            _SEAM_BOUND_MEMO.clear()
-        # The lookBEHIND also refuses a seam: a token that sits AFTER a glue
-        # join is the second operand of a size/quantity ("Master Lock 150x2"
-        # -> "150\x012"), not the model — v7.0.2 review rv-2. On the right a
-        # seam IS a boundary ("Kaba 8 x 22mm" -> "8\x0122mm" still matches).
-        pat = re.compile(r"(?<![a-z0-9" + _SIZE_SEAM + r"])"
-                         + (_SIZE_SEAM + "?").join(re.escape(c) for c in tok)
-                         + r"(?![a-z0-9])")
-        _SEAM_BOUND_MEMO[tok] = pat
-    return pat
 
 
-def _seam_bounded_spans(tok, hay):
-    """(start, end) of every word-bounded occurrence of `tok` in a seam-marked
-    title, overlapping (step 1). Only a span that CONTAINS a seam tells the
-    caller anything new: a plain occurrence was already judged against the
-    glued and the raw title (v7.0.2 review rv-2 — "Master Lock 150x2" must
-    not satisfy the model token "2", while "Mul-T-Lock 7X7 x 2" must still
-    satisfy "77", whose two digits sit either side of a join)."""
-    pat = _seam_bounded(tok)
-    i = 0
-    while i <= len(hay) - len(tok):
-        m = pat.search(hay, i)
-        if m is None:
-            return
-        yield m.start(), m.end()
-        i = m.start() + 1
 
 
-def _token_occurs(tok, tk, tl, tokens, tl_seam=None):
-    """Boundary-aware presence test for a token of 3+ characters (v7.0.2).
-
-    Plain substring containment (v4-v7.0.1) let "ASSA 600" match "ASSA Twin
-    6000", "Yale 500" match "Yale 5000", "ABUS 65/40" match "ABUS 165/40",
-    "Titan" match "Titanium", "Union" match "Reunion" and "DOM" match
-    "random" - and every such row was stored, fed the price medians and lit
-    the Bazaar hint. Now a token has to stand on its own inside the title
-    word that holds it:
-      * a digit boundary is never crossed - a token that starts/ends with a
-        digit may not have another digit glued to that end ("600" is not in
-        "6000", "6540" not in "16540"), while letters glued to a model number
-        are fine ("abus8345", "ruko600", "8345mm", "114e", "mtl400");
-      * a token that starts/ends with a LETTER may have letters glued to that
-        end only when the whole word is a compact spelling of this very lock
-        or its plural (_compact_spelling: "masterlock", "abloypl330",
-        "yalelock", "levers") - so "titan" is not "titanium" and "era" is
-        not "camera";
-      * the generic words in _LOOSE_TOKENS keep the old anywhere rule.
-    A digit that only became a neighbour because _norm_sizes glued a size
-    together ("ABUS 45/30 x 2" -> "45302") is NOT a real neighbour: the
-    search runs on `tl_seam`, where those joins are still marked, so the
-    listing still matches (v7.0.2 finding 1). `tk` is the size-glued /
-    alias-canonical form of `tok` (usually identical); either spelling
-    counts, exactly as before."""
-    cands = [c for c in dict.fromkeys((tok, tk)) if c]
-    if not cands:
-        return False
-    if any(c in _LOOSE_TOKENS for c in cands):
-        return any(c in tl for c in cands)
-    if not any(c in tl for c in cands):
-        return False                     # cheap reject on the glued title
-    hay = tl if tl_seam is None else tl_seam
-    seamed = hay is not tl and len(hay) != len(tl)
-    for c in cands:
-        head_digit, tail_digit = c[0].isdigit(), c[-1].isdigit()
-        head_alpha, tail_alpha = c[0].isalpha(), c[-1].isalpha()
-        # OVERLAPPING occurrences, in both paths: a seam-tolerant match eats
-        # the seam, so a plain finditer would skip a genuine occurrence that
-        # starts inside the previous one ("101" in "abus 10\x01101") — and the
-        # phone page's port scans with step 1 (v7.0.2 review rv-3).
-        spans = (_seam_finditer(c, hay) if seamed else _plain_finditer(c, hay))
-        last_i = last_j = None
-        last_ok = False
-        for a, b in spans:
-            left = hay[a - 1] if a else ""
-            right = hay[b] if b < len(hay) else ""
-            ok = not ((head_digit and left.isdigit())
-                      or (tail_digit and right.isdigit()))
-            if ok and ((head_alpha and left.isalpha())
-                       or (tail_alpha and right.isalpha())):
-                # letters glued on: only a compact spelling of this lock.
-                # Every span inside the same word gets ONE verdict — a long
-                # unbroken word would otherwise be re-scanned per span.
-                if last_i is None or not (last_i <= a and b <= last_j):
-                    i, j = a, b
-                    while i > 0 and (hay[i - 1].isalnum()
-                                     or hay[i - 1] == _SIZE_SEAM):
-                        i -= 1
-                    while j < len(hay) and (hay[j].isalnum()
-                                            or hay[j] == _SIZE_SEAM):
-                        j += 1
-                    last_i, last_j = i, j
-                    last_ok = _compact_spelling(
-                        hay[i:j].replace(_SIZE_SEAM, ""), tokens)
-                if not last_ok:
-                    ok = False
-            if ok:
-                return True
-    return False
 
 
-def _seam_finditer(c, hay):
-    """(start, end) of every occurrence of `c` in a seam-marked title,
-    OVERLAPPING (step 1) — see _token_occurs."""
-    pat = _seam_pattern(c)
-    i = 0
-    while i <= len(hay) - len(c):
-        m = pat.search(hay, i)
-        if m is None:
-            return
-        yield m.start(), m.end()
-        i = m.start() + 1
 
 
-def _plain_finditer(c, hay):
-    """(start, end) of every occurrence of `c` in `hay` — the no-seam fast
-    path of _token_occurs (str.find, no regex)."""
-    i = hay.find(c)
-    while i >= 0:
-        yield i, i + len(c)
-        i = hay.find(c, i + 1)
 
 
-def _only_in_part_number(tok, tl, tokens=()):
-    """True when every occurrence of `tok` in the title sits at the head of a
-    longer part number (FUG500010) rather than standing as a word.
-
-    A tail that begins with ANOTHER token of the same search doesn't count:
-    that's just the lock written compactly. "MTL400" really is the
-    Mul-T-Lock 400 — tokens 'mtl' + '400' — whereas "MTL104510" is Motul
-    motor oil and "FUG500010" is a Land Rover actuator."""
-    others = [t for t in tokens if t != tok and t]
-    found = False
-    for w in _title_words(tl):
-        if tok not in w:
-            continue
-        tail = w[len(tok):]
-        if not (w.startswith(tok) and len(tail) >= 3 and tail[:3].isdigit()):
-            return False            # an ordinary occurrence — not a part no.
-        if any(tail.startswith(o) for o in others):
-            return False            # compact spelling of this very lock
-        # A SHORT numeric tail is a model number, not a part number:
-        # "RUKO600", "ABUS85" are how sellers write the lock. Real part
-        # numbers that caused this rule ("FUG500010", "MTL104510") are long.
-        if len(tail) <= 4 and tail.isdigit():
-            return False
-        found = True
-    return found
 
 
-def _query_variants(term, origin="", deep=False):
-    """The set of search strings to actually fire for one component: the term
-    as written, brand-alias swaps, and (on origin-native sites) a native-
-    language 'brand + lock word' form so German/French/etc. sellers' titles
-    surface. Deduped (case-insensitively) and capped. The exact term is always
-    first so precise matches lead."""
-    variants = [term]
-    seen = {_fold(term)}
-    for v in _alias_variants(term):
-        if v not in seen:
-            variants.append(v)
-            seen.add(v)
-    # size-glued form: 'ABUS 83/45' also searches 'abus 8345' (eBay treats the
-    # slash form and the glued form as different queries, so both are needed).
-    ns = _norm_sizes(_fold(term))
-    if ns != _fold(term) and ns not in seen:
-        variants.append(ns)
-        seen.add(ns)
-    native = _NATIVE_LOCK_WORD.get(origin)
-    if native:
-        brand = term.split()[0] if term.split() else term
-        cand = f"{brand} {native}"
-        if _fold(cand) not in seen:
-            variants.append(cand)
-            seen.add(_fold(cand))
-    cap = 5 if deep else 4
-    return variants[:cap]
 
 
-# One representative native lock word per origin, for query variants on that
-# origin's own marketplaces (sellers there rarely write English "lock").
-_NATIVE_LOCK_WORD = {
-    "Germany": "schloss", "Austria": "schloss",
-    "Switzerland/Germany": "schloss",
-    "France": "serrure", "Italy": "serratura", "Spain": "cerradura",
-    "Netherlands": "slot", "Poland": "zamek",
-    "Sweden": "las", "Denmark/Sweden": "las", "Norway": "las",
-    "Finland": "lukko",
-}
+
+
 
 # Lock-context words across the languages of the marketplaces we probe. A
 # listing whose title contains at least one of these is very likely an actual
@@ -3252,1851 +1918,111 @@ def _search_has_lock_word(lock_name):
     skip the extra context filter to avoid over-dropping."""
     return _has_lock_context(lock_name)
 
-def _strip_css_junk(title):
-    """Remove leaked stylesheet fragments from a scraped title. Some sites
-    (Jófogás notably) inline emotion-style CSS next to the listing text, so
-    the captured anchor text arrives as '.css-1dr3k5d{display:-webkit-box;…}
-    Real title'. Strips every `.css-xxx{...}` blob plus any stray leading
-    `{...}` block, then collapses whitespace."""
-    t = str(title or "")
-    if ".css-" in t:
-        t = re.sub(r"\.css-[A-Za-z0-9_-]+\s*\{[^}]*\}?", " ", t)
-        t = re.sub(r"\{[^}]*(?:\}|$)", " ", t)
-        # brace-less remnants (a capture truncated before its "{") and any
-        # stray braces from nested @media blocks
-        t = re.sub(r"\.css-[A-Za-z0-9_-]+", " ", t)
-        t = re.sub(r"[{}]", " ", t)
-        t = re.sub(r"\s+", " ", t)
-    return t.strip()
-
-def _unescape_entities(t):
-    """HTML entities -> the characters they stand for (v7.0.2, C13).
-
-    The anchor-text parsers strip tags but not entities, so "Lås &amp;
-    nycklar" reached the results table, the export and the scrub gallery
-    with the entity still in it — and the gallery/phone re-escape for HTML,
-    so the user saw "&amp;" literally. Matching benefits too ("&#039;" and
-    "&quot;" become real punctuation). Every HTML sink escapes on the way
-    out, so decoding here cannot inject markup."""
-    t = str(t or "")
-    if "&" not in t:
-        return t
-    import html as _htmlmod
-    return _htmlmod.unescape(t)
-
-
-def _sanitize_title(title):
-    """Guard against an embedded JSON/ad payload leaking into a listing title
-    (some marketplaces stash a data blob where the visible title should be,
-    e.g. {"creditText":"Kleinanzeigen","title":"..."}). If the 'title' is
-    actually JSON, pull its human 'title' field; if there isn't one, drop it so
-    a garbage row never reaches the results table. Also strips leaked CSS
-    fragments (see _strip_css_junk) — a title that is ONLY css comes back
-    empty, so the probe drops the row."""
-    t = (title or "").strip()
-    # Only treat this as an embedded payload if it really looks like one: a
-    # braces/brackets wrapper, or a quoted KEY immediately followed by a
-    # colon. The old test fired on any quote-colon-quote sequence, so an
-    # ordinary title like 'Vintage "Yale" : "Rare" brass padlock' was
-    # silently discarded.
-    looks_json = (t.startswith("{") or t.startswith("[")
-                  or re.search(r'"[A-Za-z_][A-Za-z0-9_]*":["\[{]', t))
-    if looks_json and ".css-" not in t:
-        jt = re.search(r'"title"\s*:\s*"([^"]{2,})"', t)
-        return _unescape_entities(jt.group(1).strip()) if jt else ""
-    # Marktplaats favourite-button text leaks into anchor titles (seen in
-    # Ferf's real gallery, v6.9.1): strip the UI prefix, keep the listing.
-    t = re.sub(r"^Bewaren in Mijn Favorieten\s*", "", t, flags=re.I)
-    return _strip_css_junk(_unescape_entities(t))
-
-
-# Per-sweep probe statistics (parsed/matched/HTTP per site), so a search's
-# saved log can answer "why did site X show nothing" after the fact: a
-# bot-walled site (HTTP 403) reads differently from a parser that found rows
-# the token filter then rejected (N parsed / 0 matched) or a site with simply
-# nothing to offer. Reset at the start of each sweep; guarded by a lock since
-# the ~48 probes run concurrently. One search at a time (one-writer rule), so
-# a single module-level dict is safe.
-_PROBE_STATS_LOCK = threading.Lock()
-_PROBE_STATS = {}
-
-def _probe_stats_reset():
-    with _PROBE_STATS_LOCK:
-        _PROBE_STATS.clear()
-
-def _probe_stats_note(site, http=None, parsed=0, matched=0, error="",
-                      add=False):
-    """Record one probe outcome. add=True SUMS parsed/matched into the
-    site's existing entry (multi-page probes like Leboncoin call once per
-    page); a 200 from any page keeps the site marked reachable."""
-    with _PROBE_STATS_LOCK:
-        if add and site in _PROBE_STATS:
-            prev = _PROBE_STATS[site]
-            _PROBE_STATS[site] = {
-                "http": 200 if (prev.get("http") == 200 or http == 200)
-                        else (http if http is not None else prev.get("http")),
-                "parsed": int(prev.get("parsed") or 0) + int(parsed),
-                "matched": int(prev.get("matched") or 0) + int(matched),
-                "error": prev.get("error") or error,
-            }
-        else:
-            _PROBE_STATS[site] = {"http": http, "parsed": int(parsed),
-                                  "matched": int(matched), "error": error}
-
-def _probe_summary_lines(order, results_by_name):
-    """Compact per-sweep log lines. Line 1: sites that produced candidates.
-    Line 2 (only when there is something to say): the NOTABLE zeros —
-    HTTP failures / errors, and sites whose parser found rows that the token
-    filter then rejected — plus a count of the boring nothing-parsed rest."""
-    with _PROBE_STATS_LOCK:
-        stats = dict(_PROBE_STATS)
-    hits, filtered, httpbad, boring = [], [], [], 0
-    for name in order:
-        n = len(results_by_name.get(name) or [])
-        st = stats.get(name)
-        if n:
-            hits.append(f"{name}={n}")
-            continue
-        if st is None:                     # probe with its own plumbing (OLX)
-            boring += 1
-            continue
-        if st.get("error"):
-            httpbad.append(f"{name}({st['error']})")
-        elif st.get("http") not in (200, None):
-            httpbad.append(f"{name}(HTTP {st['http']})")
-        elif st.get("parsed"):
-            filtered.append(f"{name}({st['parsed']} parsed/0 matched)")
-        else:
-            boring += 1
-    lines = [f"Probe summary: {len(hits)} of {len(order)} sites returned "
-             f"candidates" + (" — " + ", ".join(hits) if hits else "")]
-    bits = []
-    if httpbad:
-        bits.append("blocked/error: " + ", ".join(httpbad))
-    if filtered:
-        bits.append("parsed but all filtered: " + ", ".join(filtered))
-    if boring:
-        bits.append(f"nothing parsed: {boring} site(s)")
-    if bits:
-        lines.append("Probe zeros — " + "; ".join(bits))
-    return lines
-
-
-def _generic_probe(site_name, url, parse_fn, lock_name, status_cb, note,
-                   fetch=None, stats_add=False):
-    """Fetch one search URL, run its parser, token-filter, shape into listing
-    dicts. Best-effort; returns [] on any failure.
-
-    Matching (Ferf 6.1.x): every token must appear in the TITLE — or, when
-    the parser captured a DESCRIPTION (row[4]), in title+description
-    combined. Description-matched rows get a "matched in description" note,
-    so looser matches stay visible (real case: Leboncoin "Serrure FICHET
-    Canon + Clefs" / "787 mono", where the model number lives only in the
-    description and title-only matching missed both)."""
-    tokens = _lock_tokens(lock_name)
-    out, seen = [], set()
-    try:
-        status_cb(f"Probing {site_name} directly…")
-        if fetch is not None:
-            # site-specific transport (e.g. Leboncoin's warmed persistent
-            # session) — falls back to the standard hardened GET on failure
-            st, text = fetch(url, status_cb)
-            if st != 200:
-                st, text = _scrape_get(url, status_cb, label=site_name,
-                                       headers=_MP_UA)
-        else:
-            st, text = _scrape_get(url, status_cb, label=site_name,
-                                   headers=_MP_UA)
-        if st != 200:
-            status_cb(f"  {site_name}: HTTP {st or 'no response'} "
-                      "on search page")
-            _probe_stats_note(site_name, http=st, add=stats_add)
-            return []
-        items = parse_fn(text) or []
-        matched = 0
-        for row in items:
-            title, price, link = row[0], row[1], row[2]
-            img = row[3] if len(row) > 3 else ""
-            desc = str(row[4]) if len(row) > 4 and row[4] else ""
-            posted = row[5] if len(row) > 5 and row[5] else ""
-            title = _sanitize_title(title)
-            if not title:
-                continue
-            if not link or link in seen:
-                continue
-            via_desc = False
-            if tokens and not _match_tokens(title, tokens):
-                if desc and _match_tokens(title + " " + desc, tokens):
-                    via_desc = True   # tokens split across title+description
-                else:
-                    continue
-            # Lock-context filtering (drop same-name non-lock items, e.g. a
-            # "Sol" lock model vs. "Sol" sunglasses) now happens at DISPLAY time
-            # in _refresh_table, so the "Lock results only" box is a reversible
-            # post-scan toggle. Everything matching the tokens is stored here.
-            seen.add(link)
-            matched += 1
-            # Thumbnail: use the parser's image if it captured one, else find
-            # the listing's own photo in the card markup around its link.
-            if not img:
-                img = _img_near_link(text, link)
-            out.append({
-                "title": title.strip(), "price": price, "currency": "",
-                "condition": "used", "site": site_name, "url": link,
-                "location": "", "shipping": "unknown",
-                "notes": note + ("  ·  matched in description" if via_desc
-                                 else ""),
-                "image": img, "preverified": True,
-                "posted_at": _norm_posted_at(posted),
-            })
-        status_cb(f"  {site_name}: {len(items)} parsed, {matched} matched")
-        _probe_stats_note(site_name, http=200, parsed=len(items),
-                          matched=matched, add=stats_add)
-    except Exception as ex:
-        status_cb(f"  {site_name}: probe error {ex}")
-        _probe_stats_note(site_name, error=type(ex).__name__, add=stats_add)
-        return []
-    return out
-
-# ---- Catawiki (auctions; global) ------------------------------------------
-def _parse_catawiki(html):
-    out = []
-    # Catawiki renders lots as <a href="/en/l/12345-...">; titles in the anchor
-    # or an adjacent heading. Prefer JSON-LD when present.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node), urlp if urlp.startswith("http")
-                        else "https://www.catawiki.com" + urlp))
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(/[a-z]{2}/l/(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        # aria-label usually holds the real lot title; prefer it when the
-        # visible anchor text is empty or too short to be a title.
-        am = re.search(r'aria-label="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        price = _mp_price_near(html, m.end())
-        out.append((title, price, "https://www.catawiki.com" + href))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_catawiki_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.catawiki.com/en/s?q={q}"
-    return _generic_probe("Catawiki", url, _parse_catawiki, lock_name,
-                          status_cb, "found via direct Catawiki search")
-
-# ---- Leboncoin (France) ---------------------------------------------------
-def _parse_leboncoin(html):
-    out = []
-    # Leboncoin is a Next.js app; listings live in __NEXT_DATA__ as JSON with
-    # list_id + subject + price. Fall back to /<id>.htm anchors.
-    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
-    if m:
-        try:
-            data = json.loads(m.group(1))
-            stack = [data]
-            while stack:
-                node = stack.pop()
-                if isinstance(node, list):
-                    stack.extend(node)
-                elif isinstance(node, dict):
-                    if node.get("list_id") and (node.get("subject") or node.get("subject_text")):
-                        lid = node["list_id"]
-                        title = node.get("subject") or node.get("subject_text") or ""
-                        price = ""
-                        pv = node.get("price")
-                        if isinstance(pv, list) and pv:
-                            price = f"{pv[0]} EUR"
-                        elif isinstance(pv, (int, float, str)) and pv:
-                            price = f"{pv} EUR"
-                        url = node.get("url") or f"https://www.leboncoin.fr/ad/{lid}"
-                        if not url.startswith("http"):
-                            url = "https://www.leboncoin.fr" + url
-                        # Leboncoin's ad objects carry the listing text as
-                        # `body` — captured so the token filter can match
-                        # model numbers sellers only put in the description
-                        # ("Serrure vertibar 787"). Absent field = "" and
-                        # behavior is exactly as before.
-                        desc = node.get("body") or node.get("body_text") or ""
-                        # ...and the posted date (`first_publication_date`,
-                        # verified live in the ad JSON) → row[5], for the
-                        # "hide older than 6 months" filter.
-                        posted = (node.get("first_publication_date")
-                                  or node.get("index_date") or "")
-                        out.append((title, price, url, "",
-                                    desc if isinstance(desc, str) else "",
-                                    posted if isinstance(posted, str) else ""))
-                    for v in node.values():
-                        if isinstance(v, (dict, list)):
-                            stack.append(v)
-        except Exception:
-            pass
-    if out:
-        # de-dupe by url
-        seen, uniq = set(), []
-        for t in out:
-            if t[2] not in seen:
-                seen.add(t[2]); uniq.append(t)
-        return uniq
-    for m in re.finditer(r'<a[^>]+href="(https://www\.leboncoin\.fr/(?:ad|[a-z_]+)/(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        if title:
-            out.append((title, _mp_price_near(html, m.end()), href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-# Leboncoin sits behind DataDome. Verified live (2026-08-11, real browser on
-# the exact probe URL): the search page serves a parser-compatible
-# __NEXT_DATA__ payload (35 title-matching ads for 'Fichet 787' on page 1 of
-# 4; descriptions present as a `body` key but EMPTY on search pages), while
-# cold cookie-less fetches get the challenge wall. DataDome issues its cookie
-# on the first clean page, so the probe uses ONE persistent browser-TLS
-# session, warmed on the homepage — the exact pattern that beats eBay's wall
-# (see _ebay_session) — and reads up to _LBC_MAX_PAGES result pages.
-_LBC_MAX_PAGES = 4
-_LBC_PAGE_PAUSE = 0.6
-_LBC_SESS = {"sess": None, "warmed": False}
-
-def _lbc_reset_session():
-    """Drop the cached Leboncoin session (tests; and a fresh start if a
-    session ever goes stale mid-run)."""
-    s = _LBC_SESS.get("sess")
-    _LBC_SESS["sess"] = None
-    _LBC_SESS["warmed"] = False
-    try:
-        if s is not None:
-            s.close()
-    except Exception:
-        pass
-
-def _warm_session_fetch(state, home_url, label, url, status_cb):
-    """Shared engine for gated sites: ONE persistent browser-TLS session per
-    site (curl_cffi when installed, plain requests otherwise), warmed on the
-    site's homepage so cookie-issuing gates see a returning visitor — the
-    pattern that beats eBay's wall. Returns (status, text); (0, "") on
-    transport failure, after which the caller falls back to the standard
-    hardened GET, so this can never be WORSE than the old behavior."""
-    try:
-        if state["sess"] is None:
-            try:
-                from curl_cffi import requests as _cffi
-                state["sess"] = _cffi.Session(impersonate="chrome")
-            except Exception:
-                s = requests.Session()
-                s.headers.update(_SCRAPE_HEADERS)
-                state["sess"] = s
-        sess = state["sess"]
-        to = PROBE_TIMEOUT[-1] if isinstance(PROBE_TIMEOUT, (tuple, list)) \
-            else PROBE_TIMEOUT
-        if not state["warmed"]:
-            try:
-                sess.get(home_url, timeout=to)
-            except Exception:
-                pass   # warm-up is best-effort; the real GET decides
-            state["warmed"] = True
-        r = sess.get(url, headers=_SCRAPE_HEADERS, timeout=to)
-        st = getattr(r, "status_code", 0) or 0
-        try:
-            text = r.text or ""
-        except Exception:
-            text = ""
-        if _looks_blocked(st, text):
-            status_cb(f"  {label}: bot-wall on warmed session (HTTP {st})")
-            # v7.0.2 (B19): a wall that comes back as HTTP 200 (a challenge
-            # page) used to be handed to the caller as a success, so no
-            # transport fallback ran and the "page" parsed to nothing; and
-            # the flagged session was kept, so every later probe paid a
-            # doomed warmed request first. Report it as a failure (the
-            # caller then tries the standard hardened GET) and drop the
-            # session so the next probe re-warms with fresh cookies.
-            # drop the reference only — another thread (a phone search, the
-            # nightly scrub) may still be reading from this session object
-            state["sess"] = None
-            state["warmed"] = False
-            return (st if st != 200 else 0), ""
-        return st, text
-    except Exception as ex:
-        status_cb(f"  {label}: session fetch error {type(ex).__name__}")
-        return 0, ""
-
-def _lbc_fetch(url, status_cb):
-    return _warm_session_fetch(_LBC_SESS, "https://www.leboncoin.fr/",
-                               "Leboncoin", url, status_cb)
-
-# Yahoo Auctions JP serves its 404 to non-browser clients (verified live
-# 2026-08-11: the SAME search URL returns HTTP 200 with 94 item links in a
-# real browser and HTTP 404 to the app) — a gate, not a moved page. It gets
-# the same warmed-session treatment as Leboncoin.
-_YJP_SESS = {"sess": None, "warmed": False}
-
-def _yjp_fetch(url, status_cb):
-    return _warm_session_fetch(_YJP_SESS, "https://auctions.yahoo.co.jp/",
-                               "Yahoo Auctions JP", url, status_cb)
-
-def search_leboncoin_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    base = f"https://www.leboncoin.fr/recherche?text={q}"
-    pages = _LBC_MAX_PAGES if deep else 1
-    out, seen = [], []
-    for p in range(1, pages + 1):
-        url = base if p == 1 else f"{base}&page={p}"
-        with _PROBE_STATS_LOCK:
-            before = int((_PROBE_STATS.get("Leboncoin") or {}).get("parsed")
-                         or 0)
-        rows = _generic_probe("Leboncoin", url, _parse_leboncoin, lock_name,
-                              status_cb, "found via direct Leboncoin search",
-                              fetch=_lbc_fetch, stats_add=True)
-        with _PROBE_STATS_LOCK:
-            after = int((_PROBE_STATS.get("Leboncoin") or {}).get("parsed")
-                        or 0)
-        for it in rows:
-            u = it.get("url")
-            if u and u not in seen:
-                seen.append(u)
-                out.append(it)
-        # a page that PARSED nothing means the results ran out (or the wall
-        # came down) — deeper pages won't help; stop politely.
-        if after - before <= 0:
-            break
-        if p < pages:
-            time.sleep(_LBC_PAGE_PAUSE)
-    return out
-
-# ---- Kleinanzeigen (Germany) ----------------------------------------------
-def _parse_kleinanzeigen(html):
-    out = []
-    # Kleinanzeigen server-renders article cards: <article ... data-href="/s-anzeige/..">
-    # with an <h2> title and a price <p class="aditem-main--middle--price...">.
-    for m in re.finditer(r'<article[^>]*\bdata-href="(/s-anzeige/[^"]+)"(.*?)</article>',
-                         html, re.S | re.I):
-        href, inner = m.group(1), m.group(2)
-        tm = re.search(r'<h2[^>]*>(.*?)</h2>', inner, re.S)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", tm.group(1))).strip() if tm else ""
-        am = re.search(r'aria-label="([^"]{5,200})"', inner)
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        # v7.0.2 (B19): the price <p> sits INSIDE a wrapper whose class also
-        # says "price" (…--price-shipping > …--price-shipping--price), so the
-        # first "price…>" hit used to be the wrapper and its immediate text
-        # was whitespace — every row came back price-less, with no fallback.
-        # Take the first "price…>" text that actually carries a digit, then
-        # fall back to the generic price scan over the card.
-        price = ""
-        for pm in re.finditer(r'price[^>]*>(.*?)<', inner, re.S | re.I):
-            cand = re.sub(r"\s+", " ",
-                          re.sub(r"<[^>]+>", " ", pm.group(1))).strip()
-            if re.search(r"\d", cand):
-                price = cand
-                break
-        if not price:
-            price = _mp_price_scan(re.sub(r"<[^>]+>", " ", inner))
-        url = "https://www.kleinanzeigen.de" + href.split("?")[0]
-        out.append((title, price, url))
-        if len(out) >= 50:
-            break
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(/s-anzeige/[^"]+)"[^>]*>(.*?)</a>', html, re.S | re.I):
-        href, inner = m.group(1), m.group(2)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        if title:
-            out.append((title, _mp_price_near(html, m.end()),
-                        "https://www.kleinanzeigen.de" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_kleinanzeigen_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.kleinanzeigen.de/s-suchanfrage.html?keywords={q}"
-    return _generic_probe("Kleinanzeigen", url, _parse_kleinanzeigen, lock_name,
-                          status_cb, "found via direct Kleinanzeigen search")
-
-# Which extra probes to run for a given origin. Catawiki is global; Leboncoin
-# is France-centric; Kleinanzeigen is Germany/Austria/Switzerland-centric —
-# but all three run regardless (rare locks travel), origin just affects order.
-# ---- Delcampe (collectibles; global) --------------------------------------
-def _parse_delcampe(html):
-    out = []
-    # Delcampe item links look like /en_US/collectibles/.../<id>.html ; titles
-    # in the anchor or its img alt, price in an adjacent .price/.item-price.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http")
-                        else "https://www.delcampe.net" + urlp))
-    if out:
-        return out
-    for m in re.finditer(
-            r'<a[^>]+href="(https://www\.delcampe\.net/[^"]*?/(\d+)\.html)"[^>]*>(.*?)</a>',
-            html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title|alt)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()), href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_delcampe_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.delcampe.net/en_US/collectibles/search?term={q}"
-    return _generic_probe("Delcampe", url, _parse_delcampe, lock_name,
-                          status_cb, "found via direct Delcampe search")
-
-# ---- Ricardo (Switzerland) ------------------------------------------------
-def _parse_ricardo(html):
-    out = []
-    # Ricardo is a Next.js app: articles in __NEXT_DATA__ with id/title/
-    # buyNowPrice, and item URLs like /de/a/<slug>-<id>/.
-    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
-    if m:
-        try:
-            data = json.loads(m.group(1))
-            stack, seen = [data], set()
-            while stack:
-                node = stack.pop()
-                if isinstance(node, list):
-                    stack.extend(node)
-                elif isinstance(node, dict):
-                    aid = node.get("id") or node.get("articleId")
-                    title = node.get("title") or node.get("name") or ""
-                    if aid and title and isinstance(title, str):
-                        price = ""
-                        for key in ("buyNowPrice", "startPrice", "price",
-                                    "currentBidPrice"):
-                            pv = node.get(key)
-                            if isinstance(pv, dict):
-                                pv = pv.get("amount") or pv.get("value")
-                            if pv:
-                                price = f"{pv} CHF"; break
-                        slug = re.sub(r"[^a-z0-9]+", "-", _fold(title)).strip("-")[:60]
-                        url = f"https://www.ricardo.ch/de/a/{slug}-{aid}/"
-                        if url not in seen:
-                            seen.add(url)
-                            out.append((title, price, url))
-                    for v in node.values():
-                        if isinstance(v, (dict, list)):
-                            stack.append(v)
-        except Exception:
-            pass
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(/[a-z]{2}/a/[^"]*?-(\d+)/?)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()),
-                    "https://www.ricardo.ch" + href))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_ricardo_direct(lock_name, status_cb, deep=False):
-    # Path segment (not a ?query): spaces must be %20, not '+' — quote(), not
-    # quote_plus(), or a multi-word term searches for the literal '+'.
-    # safe="" (v7.0.2, B19): quote() keeps "/" by default, so a size term
-    # like "ABUS 83/45" became TWO path segments (…/s/ABUS%2083/45) — the
-    # site saw a truncated query. Percent-encoded (%2F) it stays one segment.
-    q = urllib.parse.quote(lock_name.strip(), safe="")
-    url = f"https://www.ricardo.ch/de/s/{q}"
-    return _generic_probe("Ricardo", url, _parse_ricardo, lock_name,
-                          status_cb, "found via direct Ricardo search")
-
-# ---- Marktplaats (Netherlands) --------------------------------------------
-def _script_json_blobs(html, marker):
-    """Yield the JSON object embedded in each <script> block that contains
-    `marker`, one script at a time.
-
-    v7.0.2 (B19): the old regex `<script[^>]*>(.*?"itemId".*?)</script>` with
-    re.S let the lazy `.*?` run ACROSS script boundaries, so the match began
-    at the page's FIRST <script> (analytics/config in <head>) and ended at
-    the first </script> after the marker; the JSON parse of that mixture
-    always failed and finditer resumed AFTER the real data script — the
-    structured (title / price / vipUrl) path was dead and the anchor fallback
-    quietly ran instead. Now every script body is looked at on its own and
-    the first JSON value in it is decoded (raw_decode tolerates a trailing
-    ';' or other junk after the object)."""
-    dec = json.JSONDecoder()
-    for m in re.finditer(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I):
-        body = m.group(1)
-        if marker not in body:
-            continue
-        i = body.find("{")
-        while i >= 0:
-            try:
-                data, end = dec.raw_decode(body, i)
-            except ValueError:
-                i = body.find("{", i + 1)
-                continue
-            # keep looking when THIS object isn't the one holding the marker:
-            # a bootstrap script often assigns a config object first
-            # (window.__CONFIG__ = {...}; window.__STATE__ = {…"itemId"…}).
-            if marker in body[i:end] and isinstance(data, (dict, list)):
-                yield data
-                break
-            i = body.find("{", end)
-
-
-def _parse_marktplaats(html):
-    out = []
-    # Marktplaats embeds results in a __NEXT_DATA__-like JSON and also renders
-    # <a href="/v/.../m<id>-..."> anchors with a title span + price.
-    for data in _script_json_blobs(html, '"itemId"'):
-        stack = [data]
-        while stack:
-            node = stack.pop()
-            if isinstance(node, list):
-                stack.extend(node)
-            elif isinstance(node, dict):
-                iid = node.get("itemId") or node.get("id")
-                title = node.get("title") or ""
-                if iid and title and isinstance(title, str):
-                    price = ""
-                    pv = node.get("priceInfo") or node.get("price")
-                    if isinstance(pv, dict):
-                        cents = pv.get("priceCents") or pv.get("amount")
-                        if isinstance(cents, (int, float)):
-                            price = f"{cents/100:.2f} EUR"
-                    url = node.get("vipUrl") or node.get("url") or ""
-                    if url and not url.startswith("http"):
-                        url = "https://www.marktplaats.nl" + url
-                    if url:
-                        out.append((title, price, url))
-                for v in node.values():
-                    if isinstance(v, (dict, list)):
-                        stack.append(v)
-        if out:
-            break
-    if out:
-        seen, uniq = set(), []
-        for t in out:
-            if t[2] not in seen:
-                seen.add(t[2]); uniq.append(t)
-        return uniq
-    for m in re.finditer(r'<a[^>]+href="(/v/[^"]*?/m?(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()),
-                    "https://www.marktplaats.nl" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_marktplaats_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.marktplaats.nl/q/{q}/"
-    return _generic_probe("Marktplaats", url, _parse_marktplaats, lock_name,
-                          status_cb, "found via direct Marktplaats search")
-
-# ---- Tradera (Sweden) -----------------------------------------------------
-def _parse_tradera(html):
-    out = []
-    # Tradera exposes JSON-LD ItemList and renders /item/<cat>/<id>/<slug>.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http")
-                        else "https://www.tradera.com" + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    for m in re.finditer(r'<a[^>]+href="(/item/\d+/(\d+)/[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()),
-                    "https://www.tradera.com" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_tradera_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.tradera.com/search?q={q}"
-    return _generic_probe("Tradera", url, _parse_tradera, lock_name,
-                          status_cb, "found via direct Tradera search")
-
-# ---- Subito (Italy) -------------------------------------------------------
-def _parse_subito(html):
-    out = []
-    # Subito renders <a href=".../<slug>-<id>.htm"> cards; titles in an <h2>,
-    # price in a span[class*=price]. JSON-LD sometimes present.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp and urlp.startswith("http"):
-            out.append((name, _offer_price(node), urlp))
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(https://www\.subito\.it/[^"]*?-(\d+)\.htm)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        tm = re.search(r'<h2[^>]*>(.*?)</h2>', inner, re.S)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ",
-                       tm.group(1) if tm else inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        pm = re.search(r'price[^>]*>(.*?)<', inner, re.S | re.I)
-        price = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", pm.group(1))).strip() if pm else ""
-        if not price:
-            price = _mp_price_near(html, m.end())
-        out.append((title, price, href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_subito_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.subito.it/annunci-italia/vendita/usato/?q={q}"
-    return _generic_probe("Subito", url, _parse_subito, lock_name,
-                          status_cb, "found via direct Subito search")
-
-# ---- Blocket (Sweden) -----------------------------------------------------
-def _parse_blocket(html):
-    out = []
-    # Blocket is a Next.js app; ads carry an id + subject + price, and item
-    # URLs look like /annons/.../<id>. Try JSON blobs then anchors.
-    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
-    if m:
-        try:
-            data = json.loads(m.group(1))
-            stack, seen = [data], set()
-            while stack:
-                node = stack.pop()
-                if isinstance(node, list):
-                    stack.extend(node)
-                elif isinstance(node, dict):
-                    aid = node.get("ad_id") or node.get("id")
-                    subj = node.get("subject") or node.get("heading") or ""
-                    if aid and subj and isinstance(subj, str):
-                        price = ""
-                        pv = node.get("price")
-                        if isinstance(pv, dict):
-                            pv = pv.get("value") or pv.get("amount")
-                        if pv:
-                            price = f"{pv} SEK"
-                        url = node.get("share_url") or node.get("url") or \
-                            f"https://www.blocket.se/annons/{aid}"
-                        if not url.startswith("http"):
-                            url = "https://www.blocket.se" + url
-                        if url not in seen:
-                            seen.add(url)
-                            out.append((subj, price, url))
-                    for v in node.values():
-                        if isinstance(v, (dict, list)):
-                            stack.append(v)
-        except Exception:
-            pass
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(https://www\.blocket\.se/annons/[^"]*?(\d+))"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()), href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_blocket_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # Blocket moved onto the Schibsted 'recommerce' platform (verified from
-    # a real saved search page, 2026-08-13 — same <article> markup as
-    # Finn/Tori/DBA). Old __NEXT_DATA__ parser kept as fallback.
-    url = f"https://www.blocket.se/recommerce/forsale/search?q={q}"
-    return _generic_probe(
-        "Blocket", url,
-        lambda h: _parse_recommerce(h) or _parse_blocket(h),
-        lock_name, status_cb, "found via direct Blocket search")
-
-# ---- Willhaben (Austria) --------------------------------------------------
-def _parse_willhaben(html):
-    out = []
-    # Willhaben embeds results in a __NEXT_DATA__ blob with heading + price +
-    # a seo url; item pages end in -<id>/.
-    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
-    if m:
-        try:
-            data = json.loads(m.group(1))
-            stack, seen = [data], set()
-            while stack:
-                node = stack.pop()
-                if isinstance(node, list):
-                    stack.extend(node)
-                elif isinstance(node, dict):
-                    # willhaben stores attributes as a list of {name,values}
-                    attrs = node.get("attributes")
-                    if isinstance(attrs, dict):
-                        attrs = attrs.get("attribute")
-                    if isinstance(attrs, list) and node.get("id"):
-                        amap = {}
-                        for a in attrs:
-                            if isinstance(a, dict) and a.get("name"):
-                                vals = a.get("values") or a.get("value")
-                                if isinstance(vals, list) and vals:
-                                    amap[a["name"]] = vals[0]
-                                elif vals:
-                                    amap[a["name"]] = vals
-                        title = amap.get("HEADING") or ""
-                        seo = amap.get("SEO_URL") or ""
-                        price = amap.get("PRICE_FOR_DISPLAY") or amap.get("PRICE") or ""
-                        if price and not re.search(r"[€A-Za-z]", str(price)):
-                            price = f"{price} EUR"
-                        if title and seo:
-                            url = seo if seo.startswith("http") else \
-                                "https://www.willhaben.at/iad/" + seo.lstrip("/")
-                            if url not in seen:
-                                seen.add(url)
-                                out.append((title, str(price), url))
-                    for v in node.values():
-                        if isinstance(v, (dict, list)):
-                            stack.append(v)
-        except Exception:
-            pass
-    if out:
-        return out
-    for m in re.finditer(r'<a[^>]+href="(/iad/[^"]*?-(\d+)/?)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()),
-                    "https://www.willhaben.at" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_willhaben_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.willhaben.at/iad/kaufen-und-verkaufen/marktplatz?keyword={q}"
-    return _generic_probe("Willhaben", url, _parse_willhaben, lock_name,
-                          status_cb, "found via direct Willhaben search")
-
-# ---- Etsy (vintage/handmade; global) --------------------------------------
-def _parse_etsy(html):
-    out = []
-    # Etsy exposes JSON-LD ItemList of products, and renders /listing/<id>/slug
-    # anchors otherwise.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp and "/listing/" in urlp:
-            out.append((name, _offer_price(node), urlp.split("?")[0]))
-    if out:
-        return out
-    seen = set()
-    for m in re.finditer(r'<a[^>]+href="(https://www\.etsy\.com/listing/(\d+)/[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, lid, inner = m.group(1), m.group(2), m.group(3)
-        if lid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(lid)
-        out.append((title, _mp_price_near(html, m.end()), href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_etsy_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # bias toward vintage/collectible where old locks live
-    url = f"https://www.etsy.com/search?q={q}"
-    return _generic_probe("Etsy", url, _parse_etsy, lock_name,
-                          status_cb, "found via direct Etsy search")
-
-# ---- 2dehands (Belgium) — same platform family as Marktplaats -------------
-def _parse_2dehands(html):
-    out = []
-    for data in _script_json_blobs(html, '"itemId"'):
-        stack = [data]
-        while stack:
-            node = stack.pop()
-            if isinstance(node, list):
-                stack.extend(node)
-            elif isinstance(node, dict):
-                iid = node.get("itemId") or node.get("id")
-                title = node.get("title") or ""
-                if iid and title and isinstance(title, str):
-                    price = ""
-                    pv = node.get("priceInfo") or node.get("price")
-                    if isinstance(pv, dict):
-                        cents = pv.get("priceCents") or pv.get("amount")
-                        if isinstance(cents, (int, float)):
-                            price = f"{cents/100:.2f} EUR"
-                    url = node.get("vipUrl") or node.get("url") or ""
-                    if url and not url.startswith("http"):
-                        url = "https://www.2dehands.be" + url
-                    if url:
-                        out.append((title, price, url))
-                for v in node.values():
-                    if isinstance(v, (dict, list)):
-                        stack.append(v)
-        if out:
-            break
-    if out:
-        seen, uniq = set(), []
-        for t in out:
-            if t[2] not in seen:
-                seen.add(t[2]); uniq.append(t)
-        return uniq
-    for m in re.finditer(r'<a[^>]+href="(/v/[^"]*?/m?(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, _id, inner = m.group(1), m.group(2), m.group(3)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        out.append((title, _mp_price_near(html, m.end()),
-                    "https://www.2dehands.be" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_2dehands_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.2dehands.be/q/{q}/"
-    return _generic_probe("2dehands", url, _parse_2dehands, lock_name,
-                          status_cb, "found via direct 2dehands search")
-
-# ---- Buyee (proxy for Yahoo Auctions Japan + Mercari; English) ------------
-# Buyee is an international proxy that resells Japanese listings in English —
-# easier to search AND buy than the native JP sites, so we probe it directly.
-def _parse_buyee(html):
-    out = []
-    # Buyee item links look like /item/yahoo/auction/<id> or /item/mercari/...
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http")
-                        else "https://buyee.jp" + urlp))
-    if out:
-        return out
-    seen = set()
-    for m in re.finditer(r'<a[^>]+href="(/item/[a-z]+/[a-z0-9]+/([A-Za-z0-9]+))"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, iid, inner = m.group(1), m.group(2), m.group(3)
-        if iid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title|alt)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(iid)
-        price = _mp_price_near(html, m.end())
-        if not price:
-            pm = re.search(r'(¥|JPY|\$|US\s*\$)\s?[\d,]+', html[m.end():m.end()+300])
-            price = pm.group(0).strip() if pm else ""
-        out.append((title, price, "https://buyee.jp" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_buyee_direct(lock_name, status_cb, deep=False):
-    # Path segment (not a ?query): spaces must be %20, not '+'; safe="" keeps
-    # a "/" inside the term as %2F (one segment) — see search_ricardo_direct.
-    q = urllib.parse.quote(lock_name.strip(), safe="")
-    url = f"https://buyee.jp/item/search/query/{q}"
-    return _generic_probe("Buyee (JP)", url, _parse_buyee, lock_name,
-                          status_cb, "found via direct Buyee search")
-
-# ---- Yahoo Auctions Japan (native) ----------------------------------------
-def _parse_yahoo_jp(html):
-    out = []
-    # Auction item URLs: auctions.yahoo.co.jp/jp/auction/<id>. Titles in the
-    # anchor; prices shown with ¥. Many listings are Japanese-only, so token
-    # matching will naturally drop non-Latin ones — that's expected.
-    seen = set()
-    for m in re.finditer(r'<a[^>]+href="(https://(?:page\.)?auctions\.yahoo\.co\.jp/jp/auction/([a-z0-9]+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, iid, inner = m.group(1), m.group(2), m.group(3)
-        if iid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(iid)
-        pm = re.search(r'¥\s?[\d,]+', html[m.end():m.end()+300])
-        price = pm.group(0).strip() if pm else ""
-        out.append((title, price, href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_yahoo_jp_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://auctions.yahoo.co.jp/search/search?p={q}"
-    # warmed-session fetch: Yahoo 404s non-browser clients (see _yjp_fetch)
-    return _generic_probe("Yahoo Auctions JP", url, _parse_yahoo_jp, lock_name,
-                          status_cb, "found via direct Yahoo Auctions JP search",
-                          fetch=_yjp_fetch)
-
-# ---- Mercari Japan (native) -----------------------------------------------
-def _parse_mercari_jp(html):
-    out = []
-    # Mercari JP item URLs: jp.mercari.com/item/<id>. Heavily JS-rendered; try
-    # JSON-LD and item anchors. Japanese-only titles will be filtered by tokens.
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp and "/item/" in urlp:
-            out.append((name, _offer_price(node), urlp.split("?")[0]))
-    if out:
-        return out
-    seen = set()
-    for m in re.finditer(r'<a[^>]+href="(/item/(m?\d+))"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, iid, inner = m.group(1), m.group(2), m.group(3)
-        if iid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title|alt)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(iid)
-        pm = re.search(r'(¥|JPY)\s?[\d,]+', html[m.end():m.end()+300])
-        price = pm.group(0).strip() if pm else ""
-        out.append((title, price, "https://jp.mercari.com" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_mercari_jp_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://jp.mercari.com/search?keyword={q}"
-    return _generic_probe("Mercari JP", url, _parse_mercari_jp, lock_name,
-                          status_cb, "found via direct Mercari JP search")
-
-# ---- OLX (Poland, Portugal, Ukraine, …) -----------------------------------
-# OLX runs the same platform across countries on separate domains. It
-# server-renders listing cards with a data-cy="l-card" wrapper, a title in an
-# <h6>/<h4>, a price element, and item links like /d/oferta/<slug>-ID<id>.html.
-_OLX_DOMAINS = {
-    "Poland": "www.olx.pl", "Portugal": "www.olx.pt", "Ukraine": "www.olx.ua",
-    "Russia/Ukraine": "www.olx.ua",
-    "Romania": "www.olx.ro", "Bulgaria": "www.olx.bg",
-    "Kazakhstan": "www.olx.kz", "Uzbekistan": "www.olx.uz",
-}
-_OLX_CUR = {"www.olx.pl": "PLN", "www.olx.pt": "EUR", "www.olx.ua": "UAH",
-            "www.olx.ro": "RON", "www.olx.bg": "BGN", "www.olx.kz": "KZT",
-            "www.olx.uz": "UZS"}
-
-def _parse_olx(html, domain):
-    out, seen = [], set()
-    cur = _OLX_CUR.get(domain, "")
-    # Preferred: per-card blocks so title & price can't bleed across listings.
-    for cm in re.finditer(r'<div[^>]+data-cy="l-card"[^>]*>(.*?)</div>\s*</div>\s*</div>',
-                          html, re.S | re.I):
-        card = cm.group(1)
-        lm = re.search(r'href="(/d/oferta/[^"]*?-ID([A-Za-z0-9]+)\.html[^"]*)"', card)
-        if not lm:
-            continue
-        iid = lm.group(2)
-        if iid in seen:
-            continue
-        tm = re.search(r'<h[46][^>]*>(.*?)</h[46]>', card, re.S)
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", tm.group(1))).strip() if tm else ""
-        if not title:
-            am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', card)
-            title = am.group(1).strip() if am else ""
-        if not title:
-            continue
-        pm = re.search(r'data-testid="ad-price"[^>]*>(.*?)<', card, re.S | re.I)
-        if not pm:
-            pm = re.search(r'([\d\s.,]+\s*(?:zł|€|₴|PLN|EUR|грн))', card)
-        price = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", pm.group(1))).strip() if pm else ""
-        if price and cur and not re.search(r"[a-zA-Zł€₴]", price):
-            price = f"{price} {cur}"
-        seen.add(iid)
-        url = lm.group(1)
-        out.append((title, price, f"https://{domain}" + url.split("?")[0]))
-        if len(out) >= 50:
-            break
-    if out:
-        return out
-    # Fallback: bare offer anchors anywhere on the page.
-    for m in re.finditer(r'<a[^>]+href="(/d/oferta/[^"]*?-ID([A-Za-z0-9]+)\.html[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, iid, inner = m.group(1), m.group(2), m.group(3)
-        if iid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(iid)
-        price = _mp_price_near(html, m.end())
-        if price and cur and not re.search(r"[a-zA-Zł€₴]", price):
-            price = f"{price} {cur}"
-        out.append((title, price, f"https://{domain}" + href.split("?")[0]))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_olx_direct(lock_name, status_cb, deep=False, origin=""):
-    """Search OLX on the origin country's domain when known (olx.pl for Polish
-    brands, olx.pt for Portuguese, olx.ua for Ukrainian). For other origins,
-    default to olx.pl since that's where most collectible European lock
-    listings on OLX appear."""
-    domain = _OLX_DOMAINS.get(origin, "www.olx.pl")
-    # Path segment (not a ?query): spaces must be %20, not '+'; safe="" keeps
-    # a "/" inside the term as %2F (one segment) — see search_ricardo_direct.
-    q = urllib.parse.quote(lock_name.strip(), safe="")
-    url = f"https://{domain}/oferty/q-{q}/"
-    return _generic_probe(f"OLX ({domain.replace('www.olx.', '')})", url,
-                          lambda h: _parse_olx(h, domain), lock_name,
-                          status_cb, "found via direct OLX search")
-
-# ---- helpers reused by the parsers below -----------------------------------
-def _anchor_scan(html, href_re, base, note_price_window=400, keep_query=False):
-    """Generic anchor-based scan: find listing links matching href_re, take the
-    anchor text or aria-label as the title, and a nearby price token. Returns
-    (title, price, absolute_url) tuples. Defensive; used as a fallback.
-
-    By default the query string is stripped (most sites carry tracking junk
-    there). Pass keep_query=True for sites whose listing ID lives in the query
-    (e.g. Finn's ?finnkode=, Taobao's ?id=) so links stay clickable."""
-    out, seen = [], set()
-    # Card fences. Scanning blindly forward from a title anchor reads the NEXT
-    # listing's price whenever the markup puts the price above the title
-    # (image → price → title is a very common card order), so every row got
-    # its neighbour's price. Bound the forward scan at the next anchor, and
-    # when nothing is found there, look BACKWARDS within this card instead.
-    marks = list(re.finditer(href_re, html, re.S | re.I))
-    for i, m in enumerate(marks):
-        href = m.group(1)
-        key = m.group(2) if m.lastindex and m.lastindex >= 2 else href
-        if key in seen:
-            continue
-        inner = m.group(m.lastindex) if m.lastindex else ""
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title|alt)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(key)
-        url = href if href.startswith("http") else base + href
-        if not keep_query:
-            url = url.split("?")[0]
-        nxt = marks[i + 1].start() if i + 1 < len(marks) else len(html)
-        hi = min(m.end() + note_price_window, max(m.end(), nxt))
-        fwd, fwd_gap = _mp_price_scan(html[m.end():hi], with_gap=True)
-        lo = max(marks[i - 1].end() if i else 0,
-                 m.start() - note_price_window)
-        back, back_gap = _mp_price_scan(html[lo:m.start()], last=True,
-                                        with_gap=True)
-        # whichever price sits CLOSER to this title wins: the one after it in
-        # an "image → title → price" card, the one before it in the equally
-        # common "image → price → title" card
-        price = back if back and back_gap < fwd_gap else fwd
-        out.append((title, price, url))
-        if len(out) >= 50:
-            break
-    return out
-
-# ---- Tori.fi (Finland) — home of Abloy stock ------------------------------
-def _parse_recommerce(html):
-    """Schibsted 'recommerce' search results — tori.fi AND finn.no since
-    their redesigns (markup verified LIVE 2026-08-11 on both): <article>
-    cards; an overlay <a href=".../recommerce/forsale/item/<id>"> whose text
-    is EMPTY (so anchor-text scans see nothing); the title in
-    <h2 id="search-ad-<id>-...">; the price a bare <span>320 €</span> /
-    <span>45 000 kr</span>; images on img.tori.net / finn CDNs."""
-    out, seen = [], set()
-    for chunk in re.split(r"<article\b", html)[1:]:
-        lm = re.search(
-            r'href="(https://www\.[a-z0-9.]+/recommerce/forsale/item/(\d+))"',
-            chunk)
-        if not lm:
-            continue
-        url, iid = lm.group(1), lm.group(2)
-        if iid in seen:
-            continue
-        tm = re.search(r'<h2[^>]*id="search-ad-' + re.escape(iid) +
-                       r'[^"]*"[^>]*>(.*?)</h2>', chunk, re.S)
-        if not tm:
-            tm = re.search(r"<h2[^>]*>(.*?)</h2>", chunk, re.S)
-        if not tm:
-            continue
-        title = re.sub(r"\s+", " ",
-                       re.sub(r"<[^>]+>", " ", tm.group(1))).strip()
-        if not title:
-            continue
-        # v7.0.2 (B19): "kr" may carry the Danish/Norwegian full stop
-        # ("1.200 kr." on dba.dk) — the old (?:€|kr) demanded "<" right after
-        # "kr" and left every such row price-less; and a card whose price
-        # sits in other markup now gets the generic card-wide price scan
-        # instead of nothing (the recommerce rows never went through
-        # _enrich_prices_from_html).
-        pm = re.search(r">\s*([\d][\d\s\u00a0.,]*\s*(?:€|kr\.?))\s*<", chunk)
-        price = re.sub(r"\s+", " ", pm.group(1)).strip() if pm else ""
-        if not price:
-            price = _mp_price_scan(re.sub(r"<[^>]+>", " ", chunk))
-        im = re.search(r'<img[^>]+src="(https://[^"]+)"', chunk)
-        seen.add(iid)
-        out.append((title, price, url, im.group(1) if im else ""))
-        if len(out) >= 60:
-            break
-    return out
-
-def _parse_tori(html):
-    out = _parse_recommerce(html)
-    if out:
-        return out
-    # legacy fallbacks, kept in case the markup flips again
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else "https://www.tori.fi" + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(
-        html, r'<a[^>]+href="(https://www\.tori\.fi/[^"]*?/(\d+)[^"]*)"[^>]*>(.*?)</a>',
-        "https://www.tori.fi")
-
-def search_tori_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # old /koko_suomi search is a hard 404 since the redesign (verified live)
-    url = f"https://www.tori.fi/recommerce/forsale/search?q={q}"
-    return _generic_probe("Tori.fi (FI)", url, _parse_tori, lock_name,
-                          status_cb, "found via direct Tori.fi search")
-
-# ---- Huuto.net (Finland auctions) -----------------------------------------
-def _parse_huuto(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/kohde/[^"]*?/(\d+))"[^>]*>(.*?)</a>',
-        "https://www.huuto.net")
-
-def search_huuto_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.huuto.net/haku?words={q}"
-    return _generic_probe("Huuto.net (FI)", url, _parse_huuto, lock_name,
-                          status_cb, "found via direct Huuto.net search")
-
-# ---- Gumtree (UK and AU share the platform) -------------------------------
-def _parse_gumtree(html, domain):
-    out = []
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else f"https://{domain}" + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/p/[^"]*?/(\d+))"[^>]*>(.*?)</a>',
-        f"https://{domain}")
-
-def search_gumtree_uk_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.gumtree.com/search?search_scope=false&q={q}"
-    return _generic_probe("Gumtree (UK)", url,
-                          lambda h: _parse_gumtree(h, "www.gumtree.com"),
-                          lock_name, status_cb,
-                          "found via direct Gumtree UK search")
-
-def search_gumtree_au_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.gumtree.com.au/s-search?keyword={q}"
-    return _generic_probe("Gumtree (AU)", url,
-                          lambda h: _parse_gumtree(h, "www.gumtree.com.au"),
-                          lock_name, status_cb,
-                          "found via direct Gumtree AU search")
-
-# ---- Wallapop (Spain) -----------------------------------------------------
-def _parse_wallapop(html):
-    out = []
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp and "/item/" in urlp:
-            out.append((name, _offer_price(node), urlp.split("?")[0]))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(
-        html, r'<a[^>]+href="(https://(?:es\.)?wallapop\.com/item/([a-z0-9-]+))"[^>]*>(.*?)</a>',
-        "https://es.wallapop.com")
-
-def search_wallapop_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://es.wallapop.com/app/search?keywords={q}"
-    return _generic_probe("Wallapop (ES)", url, _parse_wallapop, lock_name,
-                          status_cb, "found via direct Wallapop search")
-
-# ---- Milanuncios (Spain) --------------------------------------------------
-def _parse_milanuncios(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/[a-z-]+/[^"]*?-(\d+)\.htm)"[^>]*>(.*?)</a>',
-        "https://www.milanuncios.com")
-
-def search_milanuncios_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.milanuncios.com/anuncios/?s={q}"
-    return _generic_probe("Milanuncios (ES)", url, _parse_milanuncios,
-                          lock_name, status_cb,
-                          "found via direct Milanuncios search")
-
-# ---- Finn.no (Norway) -----------------------------------------------------
-def _parse_finn(html):
-    out = _parse_recommerce(html)
-    if out:
-        return out
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else "https://www.finn.no" + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(
-        html, r'<a[^>]+href="(https://www\.finn\.no/[^"]*?finnkode=(\d+)[^"]*)"[^>]*>(.*?)</a>',
-        "https://www.finn.no", keep_query=True)
-
-def search_finn_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # old /bap/forsale/search.html is gone since FINN's redesign (verified)
-    url = f"https://www.finn.no/recommerce/forsale/search?q={q}"
-    return _generic_probe("Finn.no (NO)", url, _parse_finn, lock_name,
-                          status_cb, "found via direct Finn.no search")
-
-# ---- ShopGoodwill (USA auctions) ------------------------------------------
-def _parse_shopgoodwill(html):
-    out = []
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else "https://shopgoodwill.com" + urlp))
-    if out:
-        return out
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/item/(\d+))"[^>]*>(.*?)</a>',
-        "https://shopgoodwill.com")
-
-def search_shopgoodwill_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://shopgoodwill.com/categories/listing?st={q}"
-    return _generic_probe("ShopGoodwill (US)", url, _parse_shopgoodwill,
-                          lock_name, status_cb,
-                          "found via direct ShopGoodwill search")
-
-# ---- GovDeals (USA government surplus auctions) ----------------------------
-def _parse_govdeals(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/[^"]*?asset[^"]*?/(\d+)[^"]*)"[^>]*>(.*?)</a>',
-        "https://www.govdeals.com")
-
-def search_govdeals_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.govdeals.com/index.cfm?fa=Main.AdvSearchResults&kWord={q}"
-    return _generic_probe("GovDeals (US)", url, _parse_govdeals, lock_name,
-                          status_cb, "found via direct GovDeals search")
-
-# ---- LiveAuctioneers (global specialty/estate auctions) --------------------
-def _parse_liveauctioneers(html):
-    out = []
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else "https://www.liveauctioneers.com" + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/item/(\d+)[^"]*)"[^>]*>(.*?)</a>',
-        "https://www.liveauctioneers.com")
-
-def search_liveauctioneers_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.liveauctioneers.com/search/?keyword={q}"
-    return _generic_probe("LiveAuctioneers", url, _parse_liveauctioneers,
-                          lock_name, status_cb,
-                          "found via direct LiveAuctioneers search")
-
-# ---- Yad2 (Israel) — Hebrew, best-effort (cross-script matching limited) ---
-def _parse_yad2(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/item/([a-z0-9]+))"[^>]*>(.*?)</a>',
-        "https://www.yad2.co.il")
-
-def search_yad2_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.yad2.co.il/products/search?query={q}"
-    return _generic_probe("Yad2 (IL)", url, _parse_yad2, lock_name,
-                          status_cb, "found via direct Yad2 search")
-
-# ---- Avito (Russia) — Cyrillic, best-effort, heavily bot-defended ----------
-def _parse_avito(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(/[^"]*?_(\d{6,})[^"]*)"[^>]*>(.*?)</a>',
-        "https://www.avito.ru")
-
-def search_avito_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.avito.ru/all?q={q}"
-    return _generic_probe("Avito (RU)", url, _parse_avito, lock_name,
-                          status_cb, "found via direct Avito search")
-
-# ---- Taobao/Xianyu (China) — best-effort, very hostile to automation -------
-def _parse_taobao(html):
-    return _anchor_scan(
-        html, r'<a[^>]+href="(//item\.taobao\.com/[^"]*?id=(\d+)[^"]*)"[^>]*>(.*?)</a>',
-        "https:", keep_query=True)
-
-def search_taobao_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://s.taobao.com/search?q={q}"
-    return _generic_probe("Taobao (CN)", url, _parse_taobao, lock_name,
-                          status_cb, "found via direct Taobao search")
-
-# ---- A batch of national marketplaces (mostly Latin-script). Each follows
-#      the same pattern: try JSON-LD, then an anchor scan; degrade to []. ----
-def _ld_or_anchor(html, base, href_re):
-    out = []
-    for node in _jsonld_products(html):
-        name = node.get("name") or ""
-        urlp = node.get("url") or ""
-        if name and urlp:
-            out.append((name, _offer_price(node),
-                        urlp if urlp.startswith("http") else base + urlp))
-    if out:
-        return _enrich_prices_from_html(out, html)
-    return _anchor_scan(html, href_re, base)
-
-# ---- Bland.is (Iceland) ---------------------------------------------------
-def search_bland_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://bland.is/leit/?q={q}"
-    return _generic_probe(
-        "Bland.is (IS)", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/[^"]*?/(\d{4,})[^"]*)"[^>]*>(.*?)</a>',
-                               "https://bland.is"),
-        lock_name, status_cb, "found via direct Bland.is search")
-
-# ---- DoneDeal (Ireland) ---------------------------------------------------
-def search_donedeal_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.donedeal.ie/all?words={q}"
-    return _generic_probe(
-        "DoneDeal (IE)", url,
-        lambda h: _ld_or_anchor(h, "https://www.donedeal.ie",
-                                r'<a[^>]+href="(/[a-z0-9-]+/[^"]*?/(\d{5,}))"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct DoneDeal search")
-
-# ---- DBA.dk (Denmark) -----------------------------------------------------
-def search_dba_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # DBA moved onto the Schibsted 'recommerce' platform (verified live
-    # 2026-08-13: /soeg redirects there; same <article> markup as Finn and
-    # Tori, so the shared parser reads it). Old id- anchor kept as fallback.
-    url = f"https://www.dba.dk/recommerce/forsale/search?q={q}"
-    return _generic_probe(
-        "DBA.dk (DK)", url,
-        lambda h: _parse_recommerce(h) or _ld_or_anchor(
-            h, "https://www.dba.dk",
-            r'<a[^>]+href="(https://www\.dba\.dk/[^"]*?id-(\d+)[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct DBA.dk search")
-
-# ---- Osta.ee (Estonia) ----------------------------------------------------
-def search_osta_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    # /otsi is a hard 404; the live search form (verified 2026-08-11) is a
-    # GET to /?fuseaction=search.search with the query in q[q]
-    url = (f"https://www.osta.ee/?fuseaction=search.search&q%5Bq%5D={q}"
-           f"&q%5Bshow_items%5D=1")
-    return _generic_probe(
-        "Osta.ee (EE)", url,
-        lambda h: _ld_or_anchor(h, "https://www.osta.ee",
-                                r'<a[^>]+href="(/[^"]*?-(\d{5,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Osta.ee search")
-
-# ---- SS.com (Latvia) ------------------------------------------------------
-def search_sscom_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.ss.com/en/search/?q={q}"
-    return _generic_probe(
-        "SS.com (LV)", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/en/[^"]*?/[a-z0-9]+/([a-z0-9]+)\.html)"[^>]*>(.*?)</a>',
-                               "https://www.ss.com"),
-        lock_name, status_cb, "found via direct SS.com search")
-
-# ---- Skelbiu (Lithuania) --------------------------------------------------
-def search_skelbiu_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.skelbiu.lt/skelbimai/?keywords={q}"
-    return _generic_probe(
-        "Skelbiu (LT)", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/skelbimai/[^"]*?-(\d{5,})\.html)"[^>]*>(.*?)</a>',
-                               "https://www.skelbiu.lt"),
-        lock_name, status_cb, "found via direct Skelbiu search")
-
-# ---- Kufar (Belarus) ------------------------------------------------------
-def search_kufar_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.kufar.by/l?query={q}"
-    return _generic_probe(
-        "Kufar (BY)", url,
-        lambda h: _ld_or_anchor(h, "https://www.kufar.by",
-                                r'<a[^>]+href="(https://www\.kufar\.by/[^"]*?/(\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Kufar search")
-
-# ---- Bazoš (Czech .cz + Slovak .sk) ---------------------------------------
-def _search_bazos(lock_name, status_cb, tld):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.bazos.{tld}/search.php?hledat={q}"
-    base = f"https://www.bazos.{tld}"
-    return _generic_probe(
-        f"Bazoš ({tld.upper()})", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/inzerat/(\d+)/[^"]*)"[^>]*>(.*?)</a>', base),
-        lock_name, status_cb, f"found via direct Bazoš.{tld} search")
-
-def search_bazos_cz_direct(lock_name, status_cb, deep=False):
-    return _search_bazos(lock_name, status_cb, "cz")
-
-def search_bazos_sk_direct(lock_name, status_cb, deep=False):
-    return _search_bazos(lock_name, status_cb, "sk")
-
-# ---- Jófogás (Hungary) ----------------------------------------------------
-def search_jofogas_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.jofogas.hu/magyarorszag?q={q}"
-    return _generic_probe(
-        "Jófogás (HU)", url,
-        lambda h: _ld_or_anchor(h, "https://www.jofogas.hu",
-                                r'<a[^>]+href="(https://www\.jofogas\.hu/[^"]*?(\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Jófogás search")
-
-# ---- Njuškalo (Croatia/Slovenia) ------------------------------------------
-def search_njuskalo_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.njuskalo.hr/?trazi={q}"
-    return _generic_probe(
-        "Njuškalo (HR)", url,
-        lambda h: _ld_or_anchor(h, "https://www.njuskalo.hr",
-                                r'<a[^>]+href="(/[^"]*?-oglas-(\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Njuškalo search")
-
-# ---- KupujemProdajem (Serbia) ---------------------------------------------
-def search_kupujem_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.kupujemprodajem.com/pretraga?keywords={q}"
-    return _generic_probe(
-        "KupujemProdajem (RS)", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/[^"]*?/oglas/(\d{6,})[^"]*)"[^>]*>(.*?)</a>',
-                               "https://www.kupujemprodajem.com"),
-        lock_name, status_cb, "found via direct KupujemProdajem search")
-
-# ---- Maltapark (Malta) — ad id lives in the query string, keep it ---------
-def _parse_maltapark(html):
-    out, seen = [], set()
-    for m in re.finditer(r'<a[^>]+href="([^"]*?adid=(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
-        href, aid, inner = m.group(1), m.group(2), m.group(3)
-        if aid in seen:
-            continue
-        title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", inner)).strip()
-        am = re.search(r'(?:aria-label|title|alt)="([^"]{5,200})"', m.group(0))
-        if am and len(am.group(1).strip()) > len(title):
-            title = am.group(1).strip()
-        if not title:
-            continue
-        seen.add(aid)
-        # keep the FULL href incl. query (that's where adid lives); only drop
-        # a trailing tracking fragment after '#'
-        url = href.split("#")[0]
-        if not url.startswith("http"):
-            url = "https://www.maltapark.com" + (url if url.startswith("/") else "/" + url)
-        out.append((title, _mp_price_near(html, m.end()), url))
-        if len(out) >= 50:
-            break
-    return out
-
-def search_maltapark_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.maltapark.com/searchresult.asp?keyword={q}"
-    return _generic_probe("Maltapark (MT)", url, _parse_maltapark,
-                          lock_name, status_cb,
-                          "found via direct Maltapark search")
-
-# ---- Sahibinden (Turkey) — Turkish is Latin, so matching works ------------
-def search_sahibinden_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.sahibinden.com/kelime-ile-arama?query_text={q}"
-    return _generic_probe(
-        "Sahibinden (TR)", url,
-        lambda h: _ld_or_anchor(h, "https://www.sahibinden.com",
-                                r'<a[^>]+href="(/ilan/[^"]*?-(\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Sahibinden search")
-
-# ---- Bazaraki (Cyprus) ----------------------------------------------------
-def search_bazaraki_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.bazaraki.com/search/?q={q}"
-    return _generic_probe(
-        "Bazaraki (CY)", url,
-        lambda h: _ld_or_anchor(h, "https://www.bazaraki.com",
-                                r'<a[^>]+href="(/adv/(\d+)_[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Bazaraki search")
-
-# ---- Allegro (Poland) — biggest PL marketplace; OLX.pl is separate ---------
-# Akamai-protected and JS-heavy, so this is best-effort: JSON-LD first, then a
-# scan for /oferta/<slug>-<id> anchors. Degrades to [] when bot-walled.
-def search_allegro_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://allegro.pl/listing?string={q}"
-    return _generic_probe(
-        "Allegro (PL)", url,
-        lambda h: _ld_or_anchor(
-            h, "https://allegro.pl",
-            r'<a[^>]+href="((?:https://allegro\.pl)?/oferta/[^"]*?-(\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Allegro search")
-
-# ---- Mercado Libre (Latin America) — defaults to the Mexico site -----------
-# Region-limited to .com.mx by default (each ML country is a separate domain).
-# ML emits rich JSON-LD, so that path is primary; anchor fallback matches
-# absolute articulo/www.mercadolibre.com.mx item links.
-def search_mercadolibre_direct(lock_name, status_cb, deep=False):
-    # path segment; safe="" keeps a "/" inside the term as %2F (one segment)
-    q = urllib.parse.quote(lock_name.strip(), safe="")
-    url = f"https://listado.mercadolibre.com.mx/{q}"
-    return _generic_probe(
-        "Mercado Libre (MX)", url,
-        lambda h: _ld_or_anchor(
-            h, "https://www.mercadolibre.com.mx",
-            r'<a[^>]+href="(https://(?:articulo|www)\.mercadolibre\.com\.mx/[^"]*?(ML[A-Z]-?\d{6,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Mercado Libre search")
-
-# ---- Vinted (EU) — SPA/API-driven, hostile to plain HTTP; best-effort ------
-# The logged-out catalog page is mostly a JS shell, so this often returns [].
-# JSON-LD first, then a scan for /items/<id> anchors.
-def search_vinted_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.vinted.com/catalog?search_text={q}"
-    return _generic_probe(
-        "Vinted", url,
-        lambda h: _ld_or_anchor(
-            h, "https://www.vinted.com",
-            r'<a[^>]+href="((?:https://www\.vinted\.com)?/items/(\d{5,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Vinted search")
-
-# ---- Trade Me (New Zealand) — the eBay of NZ -------------------------------
-def search_trademe_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.trademe.co.nz/a/marketplace/search?search_string={q}"
-    return _generic_probe(
-        "Trade Me (NZ)", url,
-        lambda h: _ld_or_anchor(
-            h, "https://www.trademe.co.nz",
-            r'<a[^>]+href="((?:https://www\.trademe\.co\.nz)?/a/[^"]*?listing/(\d{4,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Trade Me search")
-
-# Origin country -> the native marketplace(s) most likely to carry the lock,
-# run first (ordering only; all probes still run — rare locks travel).
-_ORIGIN_NATIVE = {
-    "France": ["Leboncoin"],
-    "Germany": ["Kleinanzeigen"], "Austria": ["Willhaben", "Kleinanzeigen"],
-    "Switzerland/Germany": ["Ricardo", "Kleinanzeigen"],
-    "Italy": ["Subito"],
-    "Netherlands": ["Marktplaats"],
-    "Belgium": ["2dehands", "Marktplaats"],
-    "Sweden": ["Tradera", "Blocket"],
-    "Denmark/Sweden": ["Tradera", "Blocket"],
-    "Japan": ["Buyee (JP)", "Yahoo Auctions JP", "Mercari JP"],
-    "Poland": ["OLX (pl)", "Allegro (PL)"],
-    "Portugal": ["OLX (pt)"],
-    "Russia/Ukraine": ["OLX (ua)"],
-    "Finland": ["Tori.fi (FI)", "Huuto.net (FI)"],
-    "Norway": ["Finn.no (NO)"],
-    "Spain": ["Wallapop (ES)", "Milanuncios (ES)"],
-    "UK": ["Gumtree (UK)"],
-    "USA": ["ShopGoodwill (US)", "GovDeals (US)", "LiveAuctioneers"],
-    "USA/UK": ["ShopGoodwill (US)", "Gumtree (UK)"],
-    "Australia": ["Gumtree (AU)"],
-    "Israel": ["Yad2 (IL)"],
-    "Russia": ["Avito (RU)"],
-    "China": ["Taobao (CN)"],
-    "Iceland": ["Bland.is (IS)"],
-    "Ireland": ["DoneDeal (IE)"],
-    "Denmark": ["DBA.dk (DK)"],
-    "Estonia": ["Osta.ee (EE)"],
-    "Latvia": ["SS.com (LV)"],
-    "Lithuania": ["Skelbiu (LT)"],
-    "Belarus": ["Kufar (BY)"],
-    "Czechia": ["Bazoš (CZ)"],
-    "Slovakia": ["Bazoš (SK)"],
-    "Hungary": ["Jófogás (HU)"],
-    "Croatia": ["Njuškalo (HR)"],
-    "Slovenia": ["Njuškalo (HR)"],
-    "Serbia": ["KupujemProdajem (RS)"],
-    "Malta": ["Maltapark (MT)"],
-    "Turkey": ["Sahibinden (TR)"],
-    "Cyprus": ["Bazaraki (CY)"],
-    "Romania": ["OLX (ro)"],
-    "Bulgaria": ["OLX (bg)"],
-}
-
-# ---- Facebook Marketplace (opt-in, single-lock searches only) -------------
-# Facebook has NO public API, but it EMBEDS public Marketplace listing data as
-# JSON inside <script type="application/json"> blobs that it serves to
-# logged-out requests. So we can read it with a plain GET — no login, no
-# browser engine, nothing stored — and walk that JSON for listing nodes.
-# Two hard rules keep this from getting an IP rate-limited by Facebook:
-#   * it runs SEQUENTIALLY and THROTTLED (never in the parallel probe pool), and
-#   * it runs for SINGLE-LOCK searches only (never the Hunt-Wishlist batch).
-# It is best-effort: Facebook rotates its page shape from time to time, so if a
-# parse yields nothing the probe just returns [] like any other site would.
-# Marketplace is location-scoped, so we sweep a short list of major-city
-# markets. Edit _FB_MARKETS to taste — fewer markets = faster + smaller
-# footprint. (City slugs are Facebook's own; adjust if a market stops
-# resolving.)
-_FB_MARKETS = [
-    ("USA", "nyc"), ("Germany", "berlin"), ("France", "paris"),
-    ("Netherlands", "amsterdam"), ("Poland", "warsaw"),
-    ("Sweden", "stockholm"), ("Denmark", "copenhagen"),
-    ("Bulgaria", "sofia"), ("UK", "london"), ("Italy", "milan"),
-    ("Finland", "helsinki"), ("Switzerland", "zurich"),
-]
-
-# Origin-aware market selection: instead of hitting all markets every time,
-# pick the lock's likely-origin market (+ neighbours) plus a small always-on
-# core. Fewer, more relevant markets = better coverage of the RIGHT places AND
-# fewer requests per search (lighter on Facebook's rate limit). Keys are the
-# country strings _origin_for_lock returns; values are _FB_MARKETS labels.
-_FB_ORIGIN_PREF = {
-    "Finland": ["Finland", "Sweden", "Denmark"],
-    "Sweden": ["Sweden", "Denmark", "Finland"],
-    "Norway": ["Denmark", "Sweden"],
-    "Denmark": ["Denmark", "Sweden", "Germany"],
-    "Germany": ["Germany", "Netherlands", "Poland"],
-    "Austria": ["Germany", "Switzerland", "Italy"],
-    "Switzerland": ["Switzerland", "Germany", "France", "Italy"],
-    "Italy": ["Italy", "Switzerland", "France"],
-    "France": ["France", "Netherlands", "Switzerland"],
-    "Netherlands": ["Netherlands", "Germany", "France"],
-    "Poland": ["Poland", "Germany"],
-    "Spain": ["France", "Italy"],
-    "Portugal": ["France", "Italy"],
-    "UK": ["UK", "France", "Netherlands"],
-    "USA": ["USA", "UK"],
-    "Israel": ["Germany", "France", "UK"],
-    "Russia": ["Poland", "Bulgaria"],
-    "Ukraine": ["Poland", "Bulgaria"],
-    "Czechia": ["Poland", "Germany"],
-    "Slovakia": ["Poland", "Germany"],
-    "Croatia": ["Italy", "Germany"],
-    "Turkey": ["Bulgaria", "Germany"],
-    "Australia": ["UK", "USA"],
-    "Japan": ["USA", "UK"],
-    "China": ["USA", "UK"],
-}
-_FB_CORE = ["USA", "Germany", "UK"]   # huge markets — anything can surface here
-_FB_MAX_MARKETS = 6
-
-
-def _fb_markets_for(lock_name):
-    """Origin-aware pick of Facebook markets for a lock: its likely-origin
-    market (+ neighbours) plus the always-on core, capped at _FB_MAX_MARKETS.
-    Unknown origin falls back to the busiest general markets. Returns a list of
-    (country_label, city_slug) from _FB_MARKETS."""
-    origin = _origin_for_lock(lock_name)
-    labels = []
-    for part in re.split(r"[/,]", origin or ""):
-        for lbl in _FB_ORIGIN_PREF.get(part.strip(), []):
-            if lbl not in labels:
-                labels.append(lbl)
-    if not labels:   # unknown brand/origin -> busiest general markets
-        labels = ["USA", "Germany", "UK", "France", "Italy", "Netherlands"]
-    for lbl in _FB_CORE:
-        if lbl not in labels:
-            labels.append(lbl)
-    labels = labels[:_FB_MAX_MARKETS]
-    bylabel = {c: (c, s) for c, s in _FB_MARKETS}
-    return [bylabel[l] for l in labels if l in bylabel]
-_FB_HEADERS = {
-    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                   "AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/126.0.0.0 Safari/537.36"),
-    "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
-               "image/avif,image/webp,*/*;q=0.8"),
-    "Accept-Language": "en-US,en;q=0.9",
-    "Sec-Fetch-Dest": "document", "Sec-Fetch-Mode": "navigate",
-    "Sec-Fetch-Site": "none", "Upgrade-Insecure-Requests": "1",
-}
-_FB_TIMEOUT = 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # Most-recent hover thumbnails to keep decoded in memory (Tcl PhotoImages).
 # Caps the per-session memory of the results-table hover preview.
 _THUMB_CACHE_MAX = 250
@@ -5114,285 +2040,18 @@ def _lru_put(cache, key, value, cap):
             break
         del cache[oldest]
     return cache
-# Self-imposed rate limit for the Facebook probe. Facebook's no-login ceiling
-# is ~30-60 requests/hour per IP. With origin-aware market selection a sweep is
-# now ~6 markets + a warm-up (~7 requests), so 3 sweeps/hour (~21 requests)
-# stays comfortably under. Rolling 60-minute window, persisted so restarting
-# the app can't reset it.
-_FB_MAX_PER_HOUR = 3
-_FB_WINDOW_MIN = 60
 
 
-def _fb_session():
-    """Return (session, using_curl_cffi). Facebook frequently serves a login
-    wall to plain-`requests` traffic because urllib3's TLS fingerprint is
-    recognizably not-a-browser — perfect headers don't fix that. curl_cffi
-    impersonates a real Chrome TLS fingerprint, which is how the no-login
-    scrapers actually get the public SSR JSON back. If curl_cffi isn't
-    installed we fall back to requests (the probe then simply tends to return
-    nothing rather than erroring)."""
-    try:
-        from curl_cffi import requests as _cffi
-        return _cffi.Session(impersonate="chrome"), True
-    except Exception:
-        s = requests.Session()
-        s.headers.update(_FB_HEADERS)
-        return s, False
 
 
-def _fb_walk_listings(node, out):
-    """Recursively collect Marketplace listing nodes from Facebook's embedded
-    JSON. A listing is any dict carrying a 'marketplace_listing_title' plus an
-    'id'. Keying on that field (rather than a fixed path) is what lets this
-    survive Facebook reshuffling the surrounding structure."""
-    if isinstance(node, dict):
-        if node.get("marketplace_listing_title") and node.get("id"):
-            out.append(node)
-        for v in node.values():
-            _fb_walk_listings(v, out)
-    elif isinstance(node, list):
-        for v in node:
-            _fb_walk_listings(v, out)
 
 
-def _fb_photo(n):
-    """Best-effort primary photo URL from a Facebook listing JSON node."""
-    for k in ("primary_listing_photo", "primaryListingPhoto"):
-        img = ((n.get(k) or {}).get("image") or {}).get("uri")
-        if img:
-            return img
-    for k in ("listing_photos", "listingPhotos"):
-        lp = n.get(k) or []
-        if isinstance(lp, list) and lp:
-            img = ((lp[0] or {}).get("image") or {}).get("uri")
-            if img:
-                return img
-    return ""
 
 
-def _fb_extract(html):
-    """Pull (title, price, url) tuples out of the JSON blobs embedded in a
-    logged-out Facebook Marketplace search page. Best-effort / defensive."""
-    found = {}
-    for m in re.finditer(
-            r'<script[^>]+type="application/json"[^>]*>(.*?)</script>',
-            html, re.S):
-        blob = m.group(1)
-        if "marketplace_listing_title" not in blob:
-            continue
-        try:
-            data = json.loads(blob)
-        except Exception:
-            continue
-        nodes = []
-        _fb_walk_listings(data, nodes)
-        for n in nodes:
-            lid = str(n.get("id") or "").strip()
-            if not lid or lid in found:
-                continue
-            title = str(n.get("marketplace_listing_title") or "").strip()
-            if not title:
-                continue
-            price = ""
-            lp = n.get("listing_price") or {}
-            if isinstance(lp, dict):
-                price = (lp.get("formatted_amount")
-                         or lp.get("formatted_amount_zeros_stripped") or "")
-                if not price and lp.get("amount"):
-                    price = (f"{lp.get('amount')} "
-                             f"{lp.get('currency', '')}").strip()
-            found[lid] = (title, price,
-                          f"https://www.facebook.com/marketplace/item/{lid}/",
-                          _fb_photo(n))
-    return list(found.values())
 
 
-def search_facebook_marketplace(lock_name, status_cb, throttle=2.5):
-    """Opt-in, single-lock-only Facebook Marketplace probe. Sweeps a short list
-    of major-city markets SEQUENTIALLY with a delay between each (Facebook rate-
-    limits bursts from one IP). No login or credentials — it reads the public
-    JSON embedded in the logged-out search page. Best-effort; returns [] on
-    trouble. Result dicts match the other marketplace probes."""
-    import time
-    tokens = _lock_tokens(lock_name)
-    q = urllib.parse.quote_plus(lock_name.strip())
-    out, seen = [], set()
-    try:
-        sess, tls_ok = _fb_session()
-        if not tls_ok:
-            status_cb("  Facebook: curl_cffi not installed — Facebook may "
-                      "return no results (see note in requirements.txt)")
-        # Warm-up: visit /marketplace/ once so Facebook sees a browser that
-        # browsed first, and so the session picks up any cookies.
-        try:
-            sess.get("https://www.facebook.com/marketplace/",
-                     timeout=_FB_TIMEOUT)
-        except Exception:
-            pass
-        markets = _fb_markets_for(lock_name)
-        for i, (country, city) in enumerate(markets):
-            if i:
-                time.sleep(throttle)   # space requests to stay under FB's limit
-            url = (f"https://www.facebook.com/marketplace/{city}/search/"
-                   f"?query={q}")
-            try:
-                status_cb(f"Probing Facebook Marketplace ({country})…")
-                r = sess.get(url, timeout=_FB_TIMEOUT)
-                if r.status_code != 200:
-                    status_cb(f"  FB {country}: HTTP {r.status_code}")
-                    continue
-                items = _fb_extract(r.text)
-                if not items:
-                    _low = (r.text or "")[:4000].lower()
-                    if "login" in _low or _looks_blocked(r.status_code,
-                                                         r.text):
-                        status_cb(f"  FB {country}: got a login/anti-bot "
-                                  "page instead of listings")
-                matched = 0
-                for title, price, link, img in items:
-                    if link in seen:
-                        continue
-                    if tokens and not _match_tokens(title, tokens):
-                        continue
-                    # (Lock-context filtering moved to display time — see
-                    # _refresh_table.)
-                    seen.add(link)
-                    matched += 1
-                    out.append({
-                        "title": title, "price": price, "currency": "",
-                        "condition": "used",
-                        "site": f"Facebook Marketplace ({country})",
-                        "url": link, "location": country,
-                        "shipping": "unknown",
-                        "notes": "found via direct Facebook Marketplace search",
-                        "image": img, "preverified": True,
-                    })
-                status_cb(
-                    f"  FB {country}: {len(items)} parsed, {matched} matched")
-            except Exception as ex:
-                status_cb(f"  FB {country}: {ex}")
-                continue
-    except Exception as ex:
-        status_cb(f"  Facebook Marketplace: {ex}")
-    return out
 
 
-def run_extra_marketplace_probes(lock_name, status_cb, origin="", deep=False,
-                                 probed=None, attempts=None):
-    """Run every no-API-key marketplace probe and merge the results, de-duped
-    by url. Origin-native sites go first (cosmetic). Any individual site
-    failing never affects the others — each degrades to [].
-
-    Pass a dict as `probed` to learn what each site returned: it is filled
-    with {site_label: listings_found}, INCLUDING the zeros. That's the raw
-    material for site-health tracking (see record_site_health) — without it
-    a site that has quietly stopped parsing is indistinguishable from a site
-    that simply had nothing to offer, because both contribute no rows."""
-    by_name = {
-        "Catawiki": search_catawiki_direct,
-        "Leboncoin": search_leboncoin_direct,
-        "Kleinanzeigen": search_kleinanzeigen_direct,
-        "Delcampe": search_delcampe_direct,
-        "Ricardo": search_ricardo_direct,
-        "Marktplaats": search_marktplaats_direct,
-        "Tradera": search_tradera_direct,
-        "Subito": search_subito_direct,
-        "Blocket": search_blocket_direct,
-        "Willhaben": search_willhaben_direct,
-        "Etsy": search_etsy_direct,
-        "2dehands": search_2dehands_direct,
-        "Buyee (JP)": search_buyee_direct,
-        "Yahoo Auctions JP": search_yahoo_jp_direct,
-        "Mercari JP": search_mercari_jp_direct,
-        "Tori.fi (FI)": search_tori_direct,
-        "Huuto.net (FI)": search_huuto_direct,
-        "Gumtree (UK)": search_gumtree_uk_direct,
-        "Gumtree (AU)": search_gumtree_au_direct,
-        "Wallapop (ES)": search_wallapop_direct,
-        "Milanuncios (ES)": search_milanuncios_direct,
-        "Finn.no (NO)": search_finn_direct,
-        "ShopGoodwill (US)": search_shopgoodwill_direct,
-        "GovDeals (US)": search_govdeals_direct,
-        "LiveAuctioneers": search_liveauctioneers_direct,
-        "Yad2 (IL)": search_yad2_direct,
-        "Avito (RU)": search_avito_direct,
-        "Taobao (CN)": search_taobao_direct,
-        "Bland.is (IS)": search_bland_direct,
-        "DoneDeal (IE)": search_donedeal_direct,
-        "DBA.dk (DK)": search_dba_direct,
-        "Osta.ee (EE)": search_osta_direct,
-        "SS.com (LV)": search_sscom_direct,
-        "Skelbiu (LT)": search_skelbiu_direct,
-        "Kufar (BY)": search_kufar_direct,
-        "Bazoš (CZ)": search_bazos_cz_direct,
-        "Bazoš (SK)": search_bazos_sk_direct,
-        "Jófogás (HU)": search_jofogas_direct,
-        "Njuškalo (HR)": search_njuskalo_direct,
-        "KupujemProdajem (RS)": search_kupujem_direct,
-        "Maltapark (MT)": search_maltapark_direct,
-        "Sahibinden (TR)": search_sahibinden_direct,
-        "Bazaraki (CY)": search_bazaraki_direct,
-        "Allegro (PL)": search_allegro_direct,
-        "Mercado Libre (MX)": search_mercadolibre_direct,
-        "Vinted": search_vinted_direct,
-        "Trade Me (NZ)": search_trademe_direct,
-    }
-    # OLX needs the origin to pick its country domain; give it a canonical
-    # label so origin-native ordering can reference it regardless of domain.
-    olx_label = "OLX (" + _OLX_DOMAINS.get(origin, "www.olx.pl").replace(
-        "www.olx.", "") + ")"
-
-    def _run(name):
-        if name.startswith("OLX"):
-            return search_olx_direct(lock_name, status_cb, deep=deep,
-                                     origin=origin)
-        fn = by_name.get(name)
-        return fn(lock_name, status_cb, deep=deep) if fn else []
-
-    native = _ORIGIN_NATIVE.get(origin, [])
-    # normalize any origin-native OLX entry to this run's actual label
-    native = [olx_label if n.startswith("OLX") else n for n in native]
-    order = native + [n for n in by_name if n not in native]
-    if olx_label not in order:
-        order.append(olx_label)   # always probe OLX (defaults to .pl)
-    # Every probe is an independent network fetch, so run them CONCURRENTLY
-    # instead of one-after-another: wall-clock drops from the SUM of ~45
-    # sites' fetch times to roughly the slowest single site. Each site is a
-    # DIFFERENT domain and gets exactly ONE logical probe, so we size the pool
-    # to the whole site list — one wave, not two — which nearly halves the
-    # sweep time with identical results (no timeout/retry changes, so nothing
-    # is dropped). Results are still merged origin-native-first, de-duped by
-    # url, and any single site failing degrades to [] without affecting others.
-    results_by_name = {}
-    _probe_stats_reset()
-    _sweep_workers = max(24, len(order))   # one wave for the full site list
-    with concurrent.futures.ThreadPoolExecutor(max_workers=_sweep_workers) as pool:
-        futures = {name: pool.submit(_run, name) for name in order}
-        for name in order:
-            try:
-                results_by_name[name] = futures[name].result() or []
-            except Exception:
-                results_by_name[name] = []
-    # Per-site outcome to the SAVED log (status_cb lines only reach the live
-    # status bar) — "why did site X show nothing" becomes answerable later.
-    try:
-        for _line in _probe_summary_lines(order, results_by_name):
-            _log_diag(_line)
-    except Exception:
-        pass
-    if probed is not None:      # accumulate across locks within one session
-        for name in order:
-            probed[name] = probed.get(name, 0) + len(results_by_name[name])
-            if attempts is not None:
-                attempts[name] = attempts.get(name, 0) + 1
-    out, seen = [], set()
-    for name in order:
-        for it in results_by_name[name]:
-            u = it.get("url")
-            if u and u not in seen:
-                seen.add(u)
-                out.append(it)
-    return out
 
 
 # ---------------------------------------------------------- currency → USD
@@ -5402,20 +2061,6 @@ def run_extra_marketplace_probes(lock_name, status_cb, origin="", deep=False,
 RATES_URL = "https://open.er-api.com/v6/latest/USD"
 _rates_cache = {"rates": None, "at": None}
 
-_CUR_CODES = {"USD", "EUR", "GBP", "JPY", "SEK", "DKK", "NOK", "CHF", "PLN",
-              "CZK", "AUD", "CAD", "NZD", "ILS", "RUB", "CNY", "HKD", "HUF",
-              "RON", "BRL", "INR", "MXN", "SGD", "ZAR", "UAH", "ISK", "BGN",
-              "RSD", "TRY", "BYN", "KZT", "UZS"}
-_CUR_SYMBOLS = [  # longest first so "US $" wins over "$"
-    ("US $", "USD"), ("AU $", "AUD"), ("CA $", "CAD"), ("C $", "CAD"),
-    ("A$", "AUD"), ("NZ$", "NZD"), ("HK$", "HKD"), ("R$", "BRL"),
-    ("zł", "PLN"), ("Kč", "CZK"), ("грн", "UAH"), ("₴", "UAH"),
-    ("Ft", "HUF"), ("₺", "TRY"), ("TL", "TRY"), ("лв", "BGN"),
-    ("lei", "RON"), ("дин", "RSD"), ("din", "RSD"), ("руб", "RUB"),
-    ("Fr.", "CHF"), ("円", "JPY"), ("元", "CNY"),
-    ("€", "EUR"), ("£", "GBP"), ("¥", "JPY"),
-    ("₪", "ILS"), ("₽", "RUB"), ("₹", "INR"), ("$", "USD"),
-]
 
 def _parse_price(price, currency=""):
     """Extract (amount, currency_code) from listing price/currency strings.
@@ -5583,16 +2228,6 @@ def _resolve_currency(price, currency, site):
 
 # LPU Lock Bazaar (lpulocks.com) — community marketplace
 BAZAAR_URL = "https://lpulocks.com/#/lockbazaar"
-BAZAAR_DATA_URLS = [
-    # Confirmed live feed (captured from the site's Network tab). This is a
-    # dedicated data subdomain that serves plain JSON, so a normal HTTP client
-    # can fetch it directly. This is the one the bazaar itself loads.
-    "https://data.lpulocks.com/lockbazaar/lockBazaarData.json",
-    # older/fallback guesses, kept in case the path ever changes
-    "https://lpulocks.com/data/lockBazaarData.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lock-trackers/main/src/data/lockBazaarData.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lock-trackers/main/public/data/lockBazaarData.json",
-]
 
 # LPU DATA RULE (v7.0.1): Lock Hunter does not talk to lpubelts.com's database
 # backend at all — LPU asked third-party tools to stop reading it, and every
@@ -5974,38 +2609,6 @@ def _default_location(site, location):
 
 _POSTED_MONTHS = 6           # "older than 6 months" cutoff for the filter
 
-def _norm_posted_at(val):
-    """Normalize a source-supplied posted date to an ISO 'YYYY-MM-DD' prefix
-    (string-comparable), or '' when there's nothing usable. Accepts ISO
-    strings ('2025-08-18T23:50:00', '2025-08-18 23:50'), a bare date, or a
-    unix epoch (int/float/numeric string). Anything unrecognised -> '' so the
-    row is treated as unknown-age and always shown."""
-    if val is None:
-        return ""
-    if isinstance(val, (int, float)):
-        try:
-            return datetime.datetime.utcfromtimestamp(
-                val / 1000 if val > 1e11 else val).date().isoformat()
-        except Exception:
-            return ""
-    s = str(val).strip()
-    if not s:
-        return ""
-    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", s)
-    if m:
-        try:                 # reject impossible dates (e.g. "2025-13-45")
-            datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        except ValueError:
-            return ""        # unparseable age -> treated as unknown -> shown
-        return m.group(0)
-    if re.fullmatch(r"\d{10,13}", s):            # epoch seconds or millis
-        try:
-            n = int(s)
-            return datetime.datetime.utcfromtimestamp(
-                n / 1000 if len(s) >= 13 else n).date().isoformat()
-        except Exception:
-            return ""
-    return ""
 
 def _posted_cutoff_iso(now=None):
     """The ISO date 6 months before `now`. Listings whose posted_at is a real
@@ -7005,245 +3608,12 @@ def fetch_lock_image(page_url, status_cb=lambda s: None):
 
 # ---------------------------------------------------------------- Lock Bazaar
 
-_bazaar_cache = {"data": None, "at": None, "url": None}
-
-def _discover_bazaar_feed():
-    """Find the Lock Bazaar data file URL by scraping lpulocks.com's built JS
-    for a bazaar/*.json (or similar) reference. Returns a list of candidate
-    URLs. Uses a browser User-Agent since the site blocks non-browser agents."""
-    found = []
-    ua = {"User-Agent": _BROWSER_UA,
-          "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
-    try:
-        html = requests.get("https://lpulocks.com", headers=ua, timeout=30).text
-        # Vite build references its JS as /assets/*.js and often src=/src/*.jsx
-        js = re.findall(r'(?:src|href)=[\'"]([^\'"]+\.js)[\'"]', html)
-        js += re.findall(r'[\'"](/assets/[^\'"]+\.js)[\'"]', html)
-        seen = set()
-        for ju in js[:20]:
-            full = ju if ju.startswith("http") else "https://lpulocks.com/" + ju.lstrip("/")
-            if full in seen:
-                continue
-            seen.add(full)
-            try:
-                txt = requests.get(full, headers=ua, timeout=30).text
-            except Exception:
-                continue
-            # any .json path that looks like bazaar/listing data
-            for m in re.finditer(
-                    r'["\']([^"\']*(?:bazaar|listing|marketplace|forsale|data)[^"\']*\.json)["\']',
-                    txt, re.I):
-                path = m.group(1)
-                url = path if path.startswith("http") else "https://lpulocks.com/" + path.lstrip("/")
-                if url not in found:
-                    found.append(url)
-    except Exception:
-        pass
-    return found
-
-def _bazaar_dataset(status_cb):
-    """Download (and briefly cache) the Lock Bazaar dataset. Returns list|None.
-    Tries the known URLs first, then any URL discovered from the live site."""
-    now = datetime.datetime.now()
-    if _bazaar_cache["data"] is not None and _bazaar_cache["at"] and (
-            (now - _bazaar_cache["at"]).total_seconds() < 600):
-        return _bazaar_cache["data"]
-    ua = {"User-Agent": _BROWSER_UA, "Accept": "application/json,*/*;q=0.8"}
-
-    def _try(urls):
-        for url in urls:
-            data = _bazaar_fetch_one(url, ua, status_cb, now)
-            if data is not None:
-                return data
-        return None
-
-    # Known URLs FIRST — the confirmed data.lpulocks.com feed is normally a
-    # single instant request. Only if every known URL fails do we fall back to
-    # _discover_bazaar_feed(), which scrapes the site's JS bundles (~20 extra
-    # HTTP requests). Running discovery eagerly was the reason "Top Bazaar
-    # sellers" felt slow even when the known feed was up.
-    data = _try(BAZAAR_DATA_URLS)
-    if data is not None:
-        return data
-    status_cb("Known Bazaar feed URLs didn't respond — discovering from the site…")
-    return _try(_discover_bazaar_feed())
 
 
-def _bazaar_fetch_one(url, ua, status_cb, now):
-    """Fetch + parse a single Bazaar feed URL. Returns the listing list on
-    success (and fills the module cache), else None. Never raises."""
-    try:
-        status_cb(f"Checking Lock Bazaar feed: {url}")
-        r = requests.get(url, headers=ua, timeout=45)
-        if r.status_code != 200:
-            return None
-        data = r.json()
-        if isinstance(data, dict):
-            # Field names VERIFIED against the lock-trackers generator
-            # (lpulocks-node/src/getLockbazaarListings.js):
-            #   validListings = FLAT per-listing rows carrying
-            #     name (= seller username), sellerId (= LPU profile id),
-            #     make, model, belt, price, url, available, listingType…
-            #   allEntries    = per-LOCK groups whose seller rows sit in a
-            #     nested `listings` list keyed sellerName.
-            # Prefer validListings — it is exactly the flat shape every
-            # matcher here expects. (The old order looked for a
-            # non-existent `listings` key and then flattened allEntries
-            # WITHOUT descending into its nested seller rows, which is
-            # why ★ for-sale sellers never showed up.)
-            if isinstance(data.get("validListings"), list) and data["validListings"]:
-                data = data["validListings"]
-            elif isinstance(data.get("listings"), list) and data["listings"]:
-                data = data["listings"]
-            elif isinstance(data.get("allEntries"), list) and data["allEntries"]:
-                data = _flatten_bazaar_entries(data["allEntries"])
-            else:
-                for k in ("entries", "data", "locks", "lots", "items"):
-                    if isinstance(data.get(k), list):
-                        data = data[k]
-                        break
-        if isinstance(data, list):
-            # non-lock listings (tools, gift certificates) must not be
-            # token-matched against lock names
-            data = [e for e in data
-                    if not (isinstance(e, dict) and
-                            str(e.get("listingType") or "").strip()
-                            in ("Tools", "Gift Certificate"))]
-        if isinstance(data, list) and data:
-            _bazaar_cache.update(data=data, at=now, url=url)
-            try:
-                k0 = sorted((data[0] or {}).keys())[:8]
-                log(f"Bazaar feed loaded: {len(data)} listings from "
-                    f"{url} (row keys: {', '.join(map(str, k0))}...)")
-            except Exception:
-                pass
-            return data
-        return None
-    except Exception:
-        return None
 
-def _flatten_bazaar_entries(entries):
-    """Flatten `allEntries` (per-LOCK groups) into flat per-seller rows.
-    VERIFIED shape: each entry has `belt`, a `makeModels` list, and a nested
-    `listings` list whose rows carry the seller as `sellerName` plus
-    price/url/condition. Older/simpler shapes (seller at entry level) are
-    kept as a fallback."""
-    out = []
-    for e in entries:
-        if not isinstance(e, dict):
-            continue
-        belt = e.get("belt", "")
-        mms = e.get("makeModels") if isinstance(e.get("makeModels"), list) else []
-        nested = e.get("listings")
-        if isinstance(nested, list) and nested:
-            for L in nested:
-                if not isinstance(L, dict):
-                    continue
-                base = {"belt": L.get("belt") or belt,
-                        # carry the lock id so id-based matching
-                        # (bazaar_entries_for_lock_id / _bz_lock_id) still works
-                        # on this fallback feed shape, not just validListings.
-                        "id": L.get("id") or e.get("id", ""),
-                        "lpubeltsName": (L.get("lpubeltsName")
-                                         or e.get("lpubeltsName", "")),
-                        "name": (L.get("sellerName") or L.get("name") or ""),
-                        "sellerId": L.get("sellerId", ""),
-                        "price": L.get("price", ""),
-                        "url": L.get("url", ""),
-                        "condition": L.get("condition", ""),
-                        "country": L.get("country", ""),
-                        "available": L.get("available", ""),
-                        "listingType": L.get("listingType", ""),
-                        "rowNum": L.get("rowNum", "")}
-                if L.get("make") or L.get("model"):
-                    out.append(dict(base, make=L.get("make", ""),
-                                    model=L.get("model", "")))
-                elif mms:
-                    for mm in mms:
-                        if isinstance(mm, dict):
-                            out.append(dict(base, make=mm.get("make", ""),
-                                            model=mm.get("model", "")))
-                else:
-                    out.append(dict(base, make=e.get("make", ""),
-                                    model=e.get("model", "")))
-            continue
-        if mms:
-            for mm in mms:
-                if isinstance(mm, dict):
-                    out.append({"make": mm.get("make", ""),
-                                "model": mm.get("model", ""),
-                                "belt": belt,
-                                "id": e.get("id", ""),
-                                "lpubeltsName": e.get("lpubeltsName", ""),
-                                "url": e.get("url", ""),
-                                "price": e.get("price", ""),
-                                "condition": e.get("condition", ""),
-                                "country": e.get("country", ""),
-                                "sellerId": e.get("sellerId", ""),
-                                "name": (e.get("sellerName")
-                                         or e.get("name", ""))})
-        else:
-            out.append(e)
-    return out
 
-def search_bazaar_direct(lock_name, status_cb, belt=""):
-    """Match a lock against the live LPU Lock Bazaar feed. Returns a list of
-    listing dicts (in the same shape as the AI results), or None if the feed
-    is unreachable.
 
-    Production feed rows (validListings) carry the lock as sheetMake +
-    sheetModel plus the canonical lpubeltsName, the seller as sellerName, the
-    belt as lockBelt, and the LPU lock id inside `id` - all read through the
-    _bz_* helpers.
-    """
-    data = _bazaar_dataset(status_cb)
-    if data is None:
-        return None
-    # tokens from the searched lock name (drop 1-2 char noise)
-    tokens = _lock_tokens(lock_name)
-    belt_l = (belt or "").strip().lower()
-    out = []
-    for e in data:
-        if not isinstance(e, dict):
-            continue
-        make = _bz_make(e)
-        model = _bz_model(e)
-        lock_text = _fold(f"{make} {model} {_bz_lockname(e)}")
-        # every search token must appear in the make+model text
-        if tokens and not _match_tokens(lock_text, tokens):
-            continue
-        # optional belt filter (e.g. "Brown", "Black 2" -> match on "black")
-        if belt_l:
-            entry_belt = _bz_belt(e).lower()
-            base_belt = belt_l.split()[0] if belt_l else belt_l
-            if base_belt and base_belt not in entry_belt:
-                continue
-        title = _bz_lockname(e) or f"{make} {model}".strip() or lock_name
-        price = str(e.get("price") or "").strip()
-        seller = _bz_seller(e)   # validListings: `name`; nested rows: `sellerName`
-        ships = e.get("shipsTo")
-        ships_txt = ", ".join(ships) if isinstance(ships, list) else str(ships or "")
-        cond = str(e.get("condition") or "").strip().lower()
-        cond = "new" if "new" in cond else "used"
-        fmt = str(e.get("format") or "").strip()
-        note_bits = [b for b in (
-            f"seller: {seller}" if seller else "",
-            f"format: {fmt}" if fmt else "",
-            str(e.get("notes") or "").strip(),
-        ) if b]
-        out.append({
-            "title": title,
-            "price": price,
-            "currency": "",   # price string already includes the symbol
-            "condition": cond,
-            "site": "LPU Lock Bazaar",
-            "url": _bz_url(e),
-            "location": str(e.get("country") or ""),
-            "shipping": "yes" if ships_txt else "unknown",
-            "notes": "  ·  ".join(note_bits),
-            "seller": seller,
-        })
-    return out
+
 
 def bazaar_entries_for_lock(lock_name, dbelt, data):
     """All Lock Bazaar entries that match a CATALOG lock. Uses the same
@@ -7273,77 +3643,13 @@ def bazaar_entries_for_lock(lock_name, dbelt, data):
         out.append(e)
     return out
 
-def _bz_seller(e):
-    """Seller username of a Bazaar row. The LIVE feed's validListings rows
-    carry it as `sellerName` (verified from the production data file); older
-    shapes used `name`."""
-    return str(e.get("sellerName") or e.get("name") or "").strip()
 
-def _bz_make(e):
-    return str(e.get("make") or e.get("sheetMake") or "").strip()
 
-def _bz_model(e):
-    return str(e.get("model") or e.get("sheetModel") or "").strip()
 
-def _bz_belt(e):
-    return str(e.get("belt") or e.get("lockBelt") or "").strip()
 
-def _bz_lockname(e):
-    """The canonical LPU catalog name the listing was matched to
-    (`lpubeltsName` in the production feed)."""
-    return str(e.get("lpubeltsName") or "").strip()
 
-def _bz_lock_id(e):
-    """The LPU lock id embedded in a listing's `id` ('cba41cb7-2' ->
-    'cba41cb7'). '' when absent."""
-    s = str(e.get("id") or "").strip()
-    return s.split("-")[0] if s else ""
 
-def _bz_price(e):
-    return str(e.get("price") or "").strip()
 
-def _bz_url(e):
-    """A clickable link for the listing: its own share url when present, else
-    the Bazaar deep-link for the lock.
-
-    The deep-link format and its query-param rules are verified against the
-    live site source (lock-trackers: src/context/FilterContext.jsx and
-    src/lockbazaarContext/DataProviderLB.jsx). The Lock Bazaar view turns every
-    query key into a strict field-equality filter EXCEPT a fixed exempt set it
-    destructures out first: search, id, tab, name, sellerId, sort, image,
-    profileUpdated, add. `id` opens the lock's detail; `name` is cosmetic.
-
-    A `seller=` param is NOT exempt, so the site matches it against a `seller`
-    field the listing rows don't have (their seller lives in `sellerName`) and
-    hides EVERY listing -- "No matching listings were found". That was the bug:
-    an earlier build appended `&seller=<name>` for row-uniqueness on the wrong
-    assumption that the site ignores it.
-
-    `sellerId` IS exempt (destructured out, never used to filter, redirect, or
-    render -- only `viewSeller`/`sellerName` drive seller UI). So we carry the
-    per-seller uniqueness token under `sellerId`: it keeps each seller's row
-    distinct under the listings.url UNIQUE constraint (two sellers of one lock
-    would otherwise build an identical deep-link and INSERT OR IGNORE would
-    silently drop all but the first) while the link still opens the right lock.
-    """
-    u = str(e.get("url") or "").strip()
-    if u:
-        return u
-    lid = _bz_lock_id(e)
-    base = "https://lpulocks.com/#/lockbazaar"
-    if lid:
-        nm = urllib.parse.quote(_bz_lockname(e)
-                                or f"{_bz_make(e)} {_bz_model(e)}".strip())
-        base = f"{base}?id={lid}&name={nm}"
-    # Uniqueness discriminator under the exempt `sellerId` key -- NEVER the
-    # filtering `seller=`. Prefer the real sellerId (present on every live feed
-    # row); fall back to the seller name only so a row without a sellerId still
-    # stays distinct. Either value is inert on the site (sellerId never filters).
-    disc = str(e.get("sellerId") or "").strip() or _bz_seller(e)
-    if disc:
-        sep = "&" if "?" in base else "?"
-        base = f"{base}{sep}sellerId={urllib.parse.quote(disc)}"
-    return base
 
 def bazaar_entries_for_lock_id(lock_id, data):
     """All Bazaar listings for an exact LPU lock id — the precise match,
@@ -7353,18 +3659,6 @@ def bazaar_entries_for_lock_id(lock_id, data):
     return [e for e in (data or [])
             if isinstance(e, dict) and _bz_lock_id(e) == lock_id]
 
-def _bz_profile_url(e, display=None):
-    """LPU profile link for a Bazaar row's seller, built from the feed's
-    sellerId (their LPU profile id). '' when absent."""
-    sid = str(e.get("sellerId") or "").strip()
-    if not sid:
-        return ""
-    # v7.0.3: percent-encode. A display name is member-controlled text, and
-    # unencoded it can carry "&id=<someone-else>" into a URL that
-    # extract_profile_uid then reads back - Compare would open the wrong
-    # member's collection under this seller's name.
-    safe = urllib.parse.quote((display or _bz_seller(e)).replace(" ", "_"), safe="")
-    return f"https://lpubelts.com/#/profile/{sid}?name={safe}&collection=Own"
 
 _BZ_SNAP_VER = 2   # bump when _bazaar_entry_key's format changes, so an old
                    # snapshot is re-baselined silently instead of mis-diffed.
@@ -7830,7 +4124,6 @@ _COUNTRY_META = {
     "New Zealand": ("NZ", ("new zealand", "neuseeland", "nouvelle-zélande")),
     "Japan": ("JP", ("japan", "japon", "japón", "giappone")),
 }
-_SHIPTO = {"name": "", "iso2": "", "aliases": ()}
 
 
 def _set_shipto_country(name):
@@ -7878,52 +4171,6 @@ def _display_location(loc):
     return s
 
 
-def _ebay_ships_to(page_text):
-    """Read an eBay LISTING page and decide whether it ships to the user's
-    country. True = yes, False = explicitly no, None = can't tell (callers
-    must KEEP None — never hide a listing on doubt)."""
-    if not _SHIPTO["name"]:
-        return None
-    low = re.sub(r"\s+", " ", (page_text or "").replace("&nbsp;", " ")).lower()
-    # English markers with WORD BOUNDARIES ("relationships to" must not
-    # anchor the parser); localized markers are multi-word and safe as
-    # substrings. The EARLIEST marker on the page wins — that's the real
-    # shipping module.
-    m = re.search(r"\b(?:ships|shipping)\s+to\b", low)
-    pos = m.start() if m else -1
-    for mk in ("versand nach", "lieferung nach", "livraison vers",
-               "spedizione verso", "envío hacia", "envio hacia",
-               "verzenden naar"):
-        i = low.find(mk)
-        if i != -1 and (pos == -1 or i < pos):
-            pos = i
-    if pos == -1:
-        return None
-    win = low[pos:pos + 3500]
-    aliases = _SHIPTO["aliases"]
-    for ex in ("does not ship to", "doesn't ship to", "no shipping to",
-               "excludes:", "excluded:", "ausgeschlossen",
-               "liefert nicht nach", "versendet nicht nach",
-               "kein versand nach", "n'expédie pas", "no envía a",
-               "non spedisce"):
-        i = win.find(ex)
-        if i != -1 and any(a in win[i:i + 600] for a in aliases):
-            return False
-    for wt in ("worldwide", "weltweit", "monde entier", "tutto il mondo",
-               "todo el mundo", "wereldwijd", "hela världen"):
-        if wt in win:
-            return True
-    if any(a in win for a in aliases):
-        return True
-    if "see details" in win or "siehe details" in win:
-        return None
-    # A NEGATIVE verdict is only safe when the marker is an explicit list
-    # ("Ships to: <countries>"). Prose like "fast shipping to you" anchors
-    # here too, and concluding False from it would wrongly hide listings.
-    if ":" not in win[:30]:
-        return None
-    listed = win.split(":", 1)[1].strip()
-    return False if len(listed) >= 3 else None
 
 
 # ------------------------------------------------- LPU leaderboard / owners
@@ -10597,85 +6844,8 @@ def _scrub_classify(title):
     return "other"
 
 
-def _parse_skelbiu(html):
-    """Skelbiu.lt search results (markup from Ferf's SAVED page,
-    2026-08-13): the WHOLE card lives inside the ad anchor —
-    <a href="/skelbimai/<slug>-<id>.html" class="… standard-list-item">
-    with <div class="title">…</div>, <div class="price">240 000 &euro;</div>
-    (HTML entity, not the € character) and the photo on skelbiu-img.dgn.lt.
-    Collapsed + extended views repeat the same title/price inside one
-    anchor; the first match of each wins."""
-    out, seen = [], set()
-    for m in re.finditer(
-            r'<a[^>]+href="(/skelbimai/[^"]*?-(\d{6,})\.html)[^"]*"'
-            r'[^>]*>(.*?)</a>', html, re.S | re.I):
-        href, iid, inner = m.group(1), m.group(2), m.group(3)
-        if iid in seen:
-            continue
-        tm = re.search(r'class="title"[^>]*>(.*?)</div>', inner, re.S)
-        title = re.sub(r"\s+", " ", re.sub(
-            r"<[^>]+>", " ", tm.group(1) if tm else "")).strip()
-        if not title:
-            continue
-        pm = re.search(r'class="price"[^>]*>(.*?)</div>', inner, re.S)
-        price = ""
-        if pm:
-            price = re.sub(r"\s+", " ", re.sub(
-                r"<[^>]+>", " ",
-                pm.group(1).replace("&euro;", "€"))).strip()
-        im = re.search(r'<img[^>]+src="(https://[^"]+)"', inner)
-        seen.add(iid)
-        out.append((title, price,
-                    "https://www.skelbiu.lt" + href.split("?")[0],
-                    im.group(1) if im else ""))
-        if len(out) >= 60:
-            break
-    return out
 
 
-def _parse_huuto_api(text):
-    """Huuto.net's PUBLIC JSON API (api.huuto.net/1.1/items?words=…&page=N;
-    shape LIVE-VERIFIED 2026-08-13): items[] with title, currentPrice /
-    buyNowPrice (numbers, EUR), links.alternative = the human listing URL,
-    images[].links.medium/.thumbnail. Emits (title, price, url, img) tuples
-    exactly like the HTML parsers, so the scrub pipeline treats the API page
-    as just another site page."""
-    out = []
-    try:
-        data = json.loads(text or "{}")
-    except Exception:
-        return out
-    # v7.0.3: valid JSON is not necessarily an OBJECT. json.loads("null")
-    # returns None and json.loads("[]") returns a list; both then blew up on
-    # .get() with an AttributeError that the try above does not cover, because
-    # it only wraps the parse. Every other parser here answers [] for input it
-    # cannot use, and the harness asserts exactly that ("parser robustness
-    # sweep ... no crashes") - this one was the sole exception.
-    if not isinstance(data, dict):
-        return out
-    for it in (data.get("items") or []):
-        try:
-            title = str(it.get("title") or "").strip()
-            links = it.get("links") or {}
-            url = str(links.get("alternative") or "").strip()
-            if not title or not url.startswith("http"):
-                continue
-            pv = it.get("currentPrice")
-            if pv in (None, "") and it.get("buyNowPrice") is not None:
-                pv = it.get("buyNowPrice")
-            price = f"{pv} €" if pv not in (None, "") else ""
-            img = ""
-            for im in (it.get("images") or []):
-                il = (im or {}).get("links") or {}
-                img = str(il.get("medium") or il.get("thumbnail") or "")
-                if img:
-                    break
-            out.append((title, price, url, img))
-            if len(out) >= 60:
-                break
-        except Exception:
-            continue
-    return out
 
 
 def _scrub_parse(kind, html):

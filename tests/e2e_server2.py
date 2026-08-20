@@ -2,6 +2,7 @@
 lock_hunter.py) with the REAL lock-context filter chain + deterministic FX,
 then drives the REAL patched phone page in Chromium (e2e_phone2.cjs)."""
 import _paths
+import _source
 import re, socket, threading, time, json, urllib.parse, urllib.request
 import concurrent.futures, os, subprocess, sys, http.server, socketserver
 import hmac, hashlib, datetime
@@ -11,23 +12,11 @@ LINES = SRC.split("\n")
 
 
 def grab(name, kind="any"):
-    pat_def = re.compile(r"^(?:def|class) " + re.escape(name) + r"\b")
-    pat_const = re.compile(r"^" + re.escape(name) + r"\s*=")
-    start = None
-    for i, ln in enumerate(LINES):
-        if pat_def.match(ln) or pat_const.match(ln):
-            start = i
-            break
-    assert start is not None, f"not found: {name}"
-    j = start + 1
-    while j < len(LINES):
-        ln = LINES[j]
-        if ln and not ln[0].isspace() and (
-                ln.startswith(("def ", "class ", "@"))
-                or re.match(r"^[A-Za-z_]\w*\s*=", ln)):
-            break
-        j += 1
-    return "\n".join(LINES[start:j])
+    """The source of one top-level def/class/const, from whichever
+    application file holds it. Delegated to tests/_source.py so a name
+    can move between refactor phases without this suite being
+    rewritten first."""
+    return _source.grab(name)
 
 
 # stub search machinery (not exercised) + deterministic FX
