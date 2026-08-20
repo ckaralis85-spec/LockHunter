@@ -65,6 +65,77 @@ def run_entry(args, env=None, cwd=None):
                           env=e, cwd=cwd or _paths.REPO_ROOT)
 
 
+
+def _copy_tree_without(dst, missing):
+    """A copy of what the app needs to START, with one part of the package
+    removed — a zip the user extracted incompletely. Only lock_hunter.py and
+    lockhunter/ are copied; the rest of the repo is test fixtures the app
+    never opens."""
+    os.makedirs(dst)
+    shutil.copy2(_paths.LOCK_HUNTER, os.path.join(dst, "lock_hunter.py"))
+    shutil.copytree(os.path.join(_paths.REPO_ROOT, "lockhunter"),
+                    os.path.join(dst, "lockhunter"),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    victim = os.path.join(dst, *missing.split("/"))
+    (shutil.rmtree if os.path.isdir(victim) else os.remove)(victim)
+    return os.path.join(dst, "lock_hunter.py")
+
+
+print("== a half-extracted package says so, in words ==")
+# The shapes are derived from the filesystem, not typed out, so a sub-package
+# added by a later phase is covered without anyone remembering. Each is booted
+# as a real subprocess with that part deleted.
+_PKG = os.path.join(_paths.REPO_ROOT, "lockhunter")
+_subpkgs = sorted(d for d in os.listdir(_PKG)
+                  if d != "__pycache__" and os.path.isdir(os.path.join(_PKG, d)))
+_shapes = ["lockhunter"] + ["lockhunter/" + f for f in sorted(os.listdir(_PKG))
+                            if f.endswith(".py") and f != "__init__.py"]
+_shapes += ["lockhunter/" + d for d in _subpkgs]
+chk("there is at least one sub-package to check", bool(_subpkgs), str(_subpkgs))
+for _missing in _shapes:
+    _tmp = tempfile.mkdtemp(prefix="lh_partial_")
+    try:
+        _script = _copy_tree_without(os.path.join(_tmp, "tree"), _missing)
+        _e = dict(os.environ)
+        _e.pop("PYTHONPATH", None)
+        # NO DISPLAY on purpose. With one, the guard does what it should for a
+        # real user — opens a Tk message box and waits for a click — and eats
+        # the whole timeout.
+        _e.pop("DISPLAY", None)
+        _r = subprocess.run([sys.executable, _script], capture_output=True,
+                            text=True, timeout=60, env=_e,
+                            cwd=os.path.dirname(_script))
+        _out = (_r.stdout or "") + (_r.stderr or "")
+        chk("missing %s -> the friendly message" % _missing,
+            "Lock Hunter is missing part of itself" in _out,
+            _out.strip().splitlines()[-1] if _out.strip() else "(no output)")
+        chk("missing %s -> exit code 2, not a traceback" % _missing,
+            _r.returncode == 2 and "Traceback" not in _out,
+            "rc=%s" % _r.returncode)
+    finally:
+        shutil.rmtree(_tmp, ignore_errors=True)
+
+print("== both build scripts refuse to start on a half-extracted package ==")
+for _bat in ("DEVELOPER ONLY - Build EXE.bat", "Install LockHunter.bat"):
+    _txt = io.open(os.path.join(_paths.REPO_ROOT, _bat), encoding="utf-8",
+                   errors="replace").read()
+    for _sub in _subpkgs:
+        chk("%s checks for lockhunter\\%s\\" % (_bat, _sub),
+            ("lockhunter\\%s\\" % _sub) in _txt,
+            "no check for the %s sub-package" % _sub)
+    chk("%s is CRLF, as Windows needs" % _bat,
+        b"\r\n" in io.open(os.path.join(_paths.REPO_ROOT, _bat), "rb").read())
+
+# and every sub-package must be reachable through the import guard, so a
+# missing one produces the message rather than a traceback
+_guard = SRC[:SRC.index("except Exception as _e:")]
+chk("the guard catches more than ImportError",
+    "except Exception as _e:" in SRC and "except ImportError as _e:" not in SRC)
+for _sub in _subpkgs:
+    chk("the import guard covers lockhunter.%s" % _sub,
+        ("import lockhunter.%s." % _sub) in _guard,
+        "nothing under lockhunter.%s is imported inside the guard" % _sub)
+
 print("== the version literal package_release.bat scrapes ==")
 starts = [l for l in VSRC.splitlines() if l.startswith("VERSION = ")]
 chk("exactly one line of lockhunter/version.py begins 'VERSION = '",

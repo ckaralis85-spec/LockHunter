@@ -67,6 +67,19 @@ the browser suites, node with playwright. Everything else is standard library.
 `tests/coverage_test.py` is NOT part of the run: it queries about 50 live
 marketplaces for 547 lock names and takes all night.
 
+`tests/differential.py` is not part of the run either, but it is the strongest
+check the refactor has. It checks out a pre-refactor revision into a temporary
+git worktree, runs the same probes in both trees and diffs the answers — 2,326
+calls across the pure text and pricing layers, the 36 marketplace parsers
+driven by the captured pages in `tests/fixtures`, every site adapter end to
+end, and a database round trip. `move_audit` proves the code did not change;
+this proves the behaviour did not.
+
+```
+python tests/differential.py            # against the pre-refactor tree
+python tests/differential.py <git-ref>
+```
+
 ## The three tripwires
 
 These exist to catch what a refactor breaks silently.
@@ -75,6 +88,8 @@ These exist to catch what a refactor breaks silently.
 |---|---|
 | `tests/test_layering.py` | No top-level function in `lock_hunter.py` may reference tkinter or a GUI class — 317 checked, 0 offenders. Nothing outside `lockhunter/gui/` may import tkinter, and nothing in the package may import the root module. |
 | `tests/test_entrypoints.py` | `--write-version-file` and `--extract-icon` produce byte-identical output to the golden files, with and without a GUI toolkit present. The version is declared exactly once and `package_release.bat` scrapes the file it lives in. |
+| `tests/move_audit.py` | Every definition in the package compared, character for character, against the pre-refactor `lock_hunter.py`. 489 moved unchanged, 12 edited on purpose and pinned by content hash, 0 unexplained, 0 lost. |
+| `tests/test_kernel.py` | `resource_path` still finds the shipped `assets/` now that it lives a folder down, and assigning to `lock_hunter.DB_PATH` still reaches the package. |
 | `tests/test_public_surface.py` | All 503 public names still resolve, whether the module is imported normally or loaded by file path. |
 
 ## Things that will bite you

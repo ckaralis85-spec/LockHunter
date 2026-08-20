@@ -17,6 +17,17 @@ REM this script prints SUCCESS, and the .exe dies on launch with no icon
 REM and no version resource. Check for it before doing any work.
 if not exist "%~dp0lockhunter\version.py" goto :not_extracted
 if not exist "%~dp0lockhunter\assets.py" goto :not_extracted
+REM v7.0.4: the package has sub-folders now - check one file in each, so a
+REM half-extracted zip is caught here rather than after a two-minute build.
+if not exist "%~dp0lockhunter\paths.py" goto :not_extracted
+if not exist "%~dp0lockhunter\gui\dialogs.py" goto :not_extracted
+if not exist "%~dp0lockhunter\marketplaces\probes.py" goto :not_extracted
+if not exist "%~dp0lockhunter\net\transport.py" goto :not_extracted
+if not exist "%~dp0lockhunter\phone\server.py" goto :not_extracted
+if not exist "%~dp0lockhunter\search\ai.py" goto :not_extracted
+if not exist "%~dp0lockhunter\services\lpu_profile.py" goto :not_extracted
+if not exist "%~dp0lockhunter\text\normalise.py" goto :not_extracted
+if not exist "%~dp0lockhunter\walled\bridge.py" goto :not_extracted
 
 REM --- Start a build log that can be copy-pasted / sent if anything fails ---
 set "LOG=%~dp0lockhunter_build_log.txt"

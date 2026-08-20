@@ -61,6 +61,21 @@ if not exist "lockhunter\assets.py" (
   pause
   exit /b 1
 )
+REM v7.0.4: the package has SUB-FOLDERS now. A zip extracted with only the
+REM top-level .py files used to get all the way through pip install and a
+REM two-minute PyInstaller run before failing. Written as gotos, not as an
+REM "if ( ... )" block - see the note further down about cmd.exe ending a
+REM block at the first unescaped ")".
+if not exist "lockhunter\paths.py" goto :pkg_incomplete
+if not exist "lockhunter\gui\dialogs.py" goto :pkg_incomplete
+if not exist "lockhunter\marketplaces\probes.py" goto :pkg_incomplete
+if not exist "lockhunter\net\transport.py" goto :pkg_incomplete
+if not exist "lockhunter\phone\server.py" goto :pkg_incomplete
+if not exist "lockhunter\search\ai.py" goto :pkg_incomplete
+if not exist "lockhunter\services\lpu_profile.py" goto :pkg_incomplete
+if not exist "lockhunter\text\normalise.py" goto :pkg_incomplete
+if not exist "lockhunter\walled\bridge.py" goto :pkg_incomplete
+
 
 REM --- Find Python: py launcher first, then python / python3 on PATH, then a
 REM     scan of the usual python.org install folders. ---
@@ -325,6 +340,16 @@ echo.
 choice /c YN /n /m "    Open the Python download page now? [Y/N] "
 if not errorlevel 2 start "" "https://www.python.org/downloads/"
 echo.
+pause
+exit /b 1
+
+:pkg_incomplete
+echo.
+echo   ERROR: the lockhunter folder is incomplete - one of its sub-folders
+echo   is missing. It must contain net, text, marketplaces, phone, walled,
+echo   search, services and gui as well as the .py files at the top level.
+echo   Extract the whole zip / clone, not just part of it.
+>>"%LOG%" echo RESULT: lockhunter package incomplete
 pause
 exit /b 1
 

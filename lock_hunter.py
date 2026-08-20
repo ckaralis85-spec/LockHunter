@@ -36,9 +36,28 @@ if _here not in _sys.path:
     # grow sys.path on every load.
     _sys.path.insert(0, _here)
 
-try:
-    from lockhunter.version import VERSION
-except ImportError as _e:                       # pragma: no cover - see below
+def _incomplete_install(_e):                         # pragma: no cover
+    """Say which part of Lock Hunter is missing or damaged, and stop.
+
+    Called from BOTH import guards — the one around the module imports and the
+    one around the re-exports. Everything here is best-effort: the point is
+    that the user sees a sentence instead of a traceback, and the .exe has no
+    console for a traceback to land in anyway.
+
+    Two different failures reach this. A missing third-party dependency used
+    to have its own handler further down ("Missing dependency: pip install
+    requests"); now that the package imports requests on this path, the
+    packaging message would fire first and send someone whose pip install
+    failed off to re-extract a zip that was never the problem. So say which
+    it is.
+    """
+    _missing = getattr(_e, "name", "") or ""
+    if _missing and _missing.split(".")[0] != "lockhunter":
+        _sys.stderr.write(
+            "Lock Hunter needs a package that is not installed: %s\n\n"
+            "    pip install -r requirements.txt\n\n"
+            "(python: %s)\n" % (_missing, _e))
+        raise SystemExit(2)
     # v7.0.3: lock_hunter.py is no longer self-contained. If the lockhunter\
     # folder is not beside it, say so in words. The bare ModuleNotFoundError
     # this replaces reached a real user as a PyInstaller crash dialog reading
@@ -48,10 +67,17 @@ except ImportError as _e:                       # pragma: no cover - see below
     # covers a frozen exe that was built without it.
     _msg = (
         "Lock Hunter is missing part of itself.\n\n"
-        "The 'lockhunter' folder must sit next to lock_hunter.py:\n\n"
+        "The 'lockhunter' folder must sit next to lock_hunter.py, WITH\n"
+        "all of its sub-folders:\n\n"
         "    lock_hunter.py\n"
         "    lockhunter\\version.py\n"
-        "    lockhunter\\assets.py\n\n"
+        "    lockhunter\\assets.py\n"
+        "    lockhunter\\paths.py, config.py, logging_setup.py, prefs.py,\n"
+        "                pricing.py, errors.py, photo_scrub.py,\n"
+        "                database.py, catalog.py, belts.py, runtime.py\n"
+        "    lockhunter\\net\\   lockhunter\\text\\   lockhunter\\gui\\\n"
+        "    lockhunter\\phone\\ lockhunter\\walled\\ lockhunter\\search\\\n"
+        "    lockhunter\\services\\  lockhunter\\marketplaces\\\n\n"
         "If you unzipped the download, extract ALL of it, not just the .py\n"
         "file. If you are building the .exe, run the build from the folder\n"
         "that contains both - a build without it produces an .exe that\n"
@@ -70,6 +96,57 @@ except ImportError as _e:                       # pragma: no cover - see below
     _sys.stderr.write(_msg + "\n")
     raise SystemExit(2)
 
+
+try:
+    # EVERY part of the package is imported here, not just version, so that
+    # a half-extracted folder is caught by the message below instead of by a
+    # raw ModuleNotFoundError traceback.
+    #
+    # It catches Exception, not ImportError. A file that is present but
+    # CORRUPT — zero bytes from a half-written extraction, or truncated by
+    # an interrupted download — raises SyntaxError, and an ImportError-only
+    # handler let that through as the same raw traceback this guard exists
+    # to replace.
+    from lockhunter.version import VERSION
+    import lockhunter.assets  # noqa: F401
+    import lockhunter.belts  # noqa: F401
+    import lockhunter.catalog  # noqa: F401
+    import lockhunter.config  # noqa: F401
+    import lockhunter.database  # noqa: F401
+    import lockhunter.errors  # noqa: F401
+    import lockhunter.logging_setup  # noqa: F401
+    import lockhunter.paths  # noqa: F401
+    import lockhunter.photo_scrub  # noqa: F401
+    import lockhunter.prefs  # noqa: F401
+    import lockhunter.pricing  # noqa: F401
+    import lockhunter.runtime  # noqa: F401
+    import lockhunter.version  # noqa: F401
+    import lockhunter.walled.bridge  # noqa: F401
+    import lockhunter.net.transport  # noqa: F401
+    import lockhunter.text.html_extract  # noqa: F401
+    import lockhunter.text.location  # noqa: F401
+    import lockhunter.text.lock_filter  # noqa: F401
+    import lockhunter.text.normalise  # noqa: F401
+    import lockhunter.text.search_terms  # noqa: F401
+    import lockhunter.text.urls  # noqa: F401
+    import lockhunter.services.bazaar  # noqa: F401
+    import lockhunter.services.diagnostics  # noqa: F401
+    import lockhunter.services.lpu_profile  # noqa: F401
+    import lockhunter.services.owners  # noqa: F401
+    import lockhunter.services.translation  # noqa: F401
+    import lockhunter.services.updates  # noqa: F401
+    import lockhunter.services.verify  # noqa: F401
+    import lockhunter.services.wishlist_baseline  # noqa: F401
+    import lockhunter.gui.dialogs  # noqa: F401
+    import lockhunter.search.ai  # noqa: F401
+    import lockhunter.marketplaces.probes  # noqa: F401
+    import lockhunter.phone.api  # noqa: F401
+    import lockhunter.phone.mdns  # noqa: F401
+    import lockhunter.phone.search  # noqa: F401
+    import lockhunter.phone.server  # noqa: F401
+except Exception as _e:                         # pragma: no cover
+    _incomplete_install(_e)
+
 import types as _types                             # noqa: E402
 
 # The kernel every other part of the app stands on: where files live, how the
@@ -77,263 +154,273 @@ import types as _types                             # noqa: E402
 # other application code — because module-level statements further down build
 # paths out of APP_DIR, and because the two argv fast paths above run on
 # machines with no Tk and must reach resource_path without pulling in the GUI.
-from lockhunter import assets as _lh_assets          # noqa: E402
-from lockhunter import config as _lh_config          # noqa: E402
-from lockhunter import logging_setup as _lh_logging  # noqa: E402
-from lockhunter import paths as _lh_paths            # noqa: E402
-from lockhunter.net import transport as _lh_transport       # noqa: E402
-from lockhunter.text import html_extract as _lh_html        # noqa: E402
-from lockhunter import prefs as _lh_prefs            # noqa: E402
-from lockhunter import pricing as _lh_pricing        # noqa: E402
-from lockhunter.marketplaces import probes as _lh_probes    # noqa: E402
-from lockhunter.text import normalise as _lh_normalise      # noqa: E402
-from lockhunter.text import lock_filter as _lh_lockfilter  # noqa: E402
-from lockhunter.text import location as _lh_location        # noqa: E402
-from lockhunter.text import urls as _lh_urls                # noqa: E402
-from lockhunter.text import search_terms as _lh_terms       # noqa: E402
-from lockhunter import errors as _lh_errors          # noqa: E402
-from lockhunter import photo_scrub as _lh_scrub      # noqa: E402
-from lockhunter.phone import mdns as _lh_mdns        # noqa: E402
-from lockhunter.phone import search as _lh_psearch   # noqa: E402
-from lockhunter.phone import server as _lh_pserver   # noqa: E402
-from lockhunter.walled import bridge as _lh_walled   # noqa: E402
-from lockhunter import belts as _lhm_0  # noqa: E402
-from lockhunter import catalog as _lhm_1  # noqa: E402
-from lockhunter import database as _lhm_2  # noqa: E402
-from lockhunter.gui import dialogs as _lhm_3  # noqa: E402
-from lockhunter.phone import api as _lhm_4  # noqa: E402
-from lockhunter import runtime as _lhm_5  # noqa: E402
-from lockhunter.search import ai as _lhm_6  # noqa: E402
-from lockhunter.services import bazaar as _lhm_7  # noqa: E402
-from lockhunter.services import diagnostics as _lhm_8  # noqa: E402
-from lockhunter.services import lpu_profile as _lhm_9  # noqa: E402
-from lockhunter.services import owners as _lhm_10  # noqa: E402
-from lockhunter.services import translation as _lhm_11  # noqa: E402
-from lockhunter.services import updates as _lhm_12  # noqa: E402
-from lockhunter.services import verify as _lhm_13  # noqa: E402
-from lockhunter.services import wishlist_baseline as _lhm_14  # noqa: E402
-from lockhunter.paths import (                       # noqa: E402
-    APP_DIR, APP_ROOT, CFG_PATH, CRASH_LOG_PATH, DB_PATH, IMG_DIR, LOG_PATH,
-    _materialize_embedded_asset, ensure_dirs, resource_path,
-)
-from lockhunter.logging_setup import (               # noqa: E402
-    _log_diag, _rotate_log, log, write_crash_log,
-)
-from lockhunter.config import (                      # noqa: E402
-    _CFG_LOCK, _write_json_atomic, load_cfg, save_cfg,
-)
-from lockhunter.prefs import _SHIPTO                  # noqa: E402
-from lockhunter.marketplaces.probes import (           # noqa: E402
-    BAZAAR_DATA_URLS, EBAY_BROWSE_URL, EBAY_OAUTH_URL, EBAY_SCOPE,
-    ORIGIN_EBAY, ORIGIN_EBAY_MKT, _EBAY_GLOBAL, _EBAY_ITM_RE,
-    _EBAY_MKT_GLOBAL, _EBAY_MKT_META, _EBAY_REWRITE_MARKERS,
-    _EBAY_ZERO_COUNT_RE, _FB_CORE, _FB_HEADERS, _FB_MARKETS,
-    _FB_MAX_MARKETS, _FB_MAX_PER_HOUR, _FB_ORIGIN_PREF, _FB_TIMEOUT,
-    _FB_WINDOW_MIN, _LBC_MAX_PAGES, _LBC_PAGE_PAUSE, _LBC_SESS,
-    _NATIVE_LOCK_WORD, _OLX_CUR, _OLX_DOMAINS, _ORIGIN_NATIVE,
-    _PROBE_STATS, _PROBE_STATS_LOCK, _YJP_SESS, _bazaar_cache,
-    _bazaar_dataset, _bazaar_fetch_one, _bz_belt, _bz_lock_id,
-    _bz_lockname, _bz_make, _bz_model, _bz_price, _bz_profile_url,
-    _bz_seller, _bz_url, _canon_ebay_url, _discover_bazaar_feed,
-    _ebay_api_params, _ebay_credentials, _ebay_cut_rewrite, _ebay_get,
-    _ebay_session, _ebay_ships_to, _ebay_token, _ebay_token_cache,
-    _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
-    _fb_session, _fb_walk_listings, _flatten_bazaar_entries,
-    _generic_probe, _lbc_fetch, _lbc_reset_session, _parse_2dehands,
-    _parse_avito, _parse_blocket, _parse_buyee, _parse_catawiki,
-    _parse_delcampe, _parse_ebay_api_items, _parse_ebay_search,
-    _parse_ebay_search_diag, _parse_ebay_search_loose,
-    _parse_ebay_search_strict, _parse_etsy, _parse_finn, _parse_govdeals,
-    _parse_gumtree, _parse_huuto, _parse_huuto_api, _parse_kleinanzeigen,
-    _parse_leboncoin, _parse_liveauctioneers, _parse_maltapark,
-    _parse_marktplaats, _parse_mercari_jp, _parse_milanuncios, _parse_olx,
-    _parse_recommerce, _parse_ricardo, _parse_shopgoodwill,
-    _parse_skelbiu, _parse_subito, _parse_taobao, _parse_tori,
-    _parse_tradera, _parse_wallapop, _parse_willhaben, _parse_yad2,
-    _parse_yahoo_jp, _probe_stats_note, _probe_stats_reset,
-    _probe_summary_lines, _query_variants, _search_bazos,
-    _warm_session_fetch, _yjp_fetch, ebay_api_enabled,
-    run_extra_marketplace_probes, search_2dehands_direct,
-    search_allegro_direct, search_avito_direct, search_bazaar_direct,
-    search_bazaraki_direct, search_bazos_cz_direct,
-    search_bazos_sk_direct, search_bland_direct, search_blocket_direct,
-    search_buyee_direct, search_catawiki_direct, search_dba_direct,
-    search_delcampe_direct, search_donedeal_direct, search_ebay_api,
-    search_ebay_direct, search_etsy_direct, search_facebook_marketplace,
-    search_finn_direct, search_govdeals_direct, search_gumtree_au_direct,
-    search_gumtree_uk_direct, search_huuto_direct, search_jofogas_direct,
-    search_kleinanzeigen_direct, search_kufar_direct,
-    search_kupujem_direct, search_leboncoin_direct,
-    search_liveauctioneers_direct, search_maltapark_direct,
-    search_marktplaats_direct, search_mercadolibre_direct,
-    search_mercari_jp_direct, search_milanuncios_direct,
-    search_njuskalo_direct, search_olx_direct, search_osta_direct,
-    search_ricardo_direct, search_sahibinden_direct,
-    search_shopgoodwill_direct, search_skelbiu_direct,
-    search_sscom_direct, search_subito_direct, search_taobao_direct,
-    search_tori_direct, search_trademe_direct, search_tradera_direct,
-    search_vinted_direct, search_wallapop_direct, search_willhaben_direct,
-    search_yad2_direct, search_yahoo_jp_direct,
-)
-from lockhunter.pricing import (                      # noqa: E402
-    RATES_URL, _AMBIGUOUS_CUR_SYMBOLS, _CUR_CODES, _CUR_SYMBOLS,
-    _DEAL_FACTOR, _DEAL_MIN_POINTS, _EBAY_TLD_CURRENCY, _OLX_TLD_CURRENCY,
-    _SITE_CURRENCY, _median, _parse_price, _parse_price_bound,
-    _rates_cache, _resolve_currency, _site_currency, _usd_estimate,
-    _usd_rates,
-)
-from lockhunter.errors import (                       # noqa: E402
-    ProfileApiError, ProfileKeyRejected,
-)
-from lockhunter.phone.mdns import (                   # noqa: E402
-    _MDNSResponder, _dns_decode_name, _dns_encode_name,
-    _mdns_build_response, _mdns_query_names,
-)
-from lockhunter.phone.search import _run_phone_search  # noqa: E402
-from lockhunter.photo_scrub import (                  # noqa: E402
-    _SCRUB_EXPIRE_DAYS, _SCRUB_JEWELRY_RE, _SCRUB_JUNK_RE, _SCRUB_LOCKANY_RE,
-    _SCRUB_LOCKISH_RE, _SCRUB_PAD_RE, _SCRUB_PAGE_CAP, _SCRUB_QTY_RE,
-    _SCRUB_QUERIES, _SCRUB_SITES, _SCRUB_STOP_STATUSES, _SCRUB_THUMB_CAP,
-    _SCRUB_WITH_RE, _looks_like_image, _scrub_classify, _scrub_conn,
-    _scrub_img_for_link, _scrub_is_accompaniment, _scrub_parse,
-    _scrub_price_for_link, _scrub_prune, _scrub_purge_all, _scrub_rows,
-    _scrub_save_thumb, _scrub_should_purge, _scrub_thumb_name,
-    _valid_scrub_time, run_photo_scrub, scrub_due, write_scrub_gallery,
-)
-from lockhunter.phone.server import _PhoneServer      # noqa: E402
-from lockhunter.walled.bridge import (                # noqa: E402
-    _WALLED_HUNT_CAP, _WALLED_SEARCHES, _WalledBridge, _walled_targets,
-)
-from lockhunter.belts import (                # noqa: E402
-    BELT_RANK, CANONICAL_BELTS, _BELT_COLORS, _UNRANKED_GREY,
-    _belt_bar_color, _belt_rank, _belt_swatch_color, _canonical_belt,
-    _compare_display_row, _disp_belt, _lock_id_from_page, _rarity_stars,
-)
-from lockhunter.catalog import (                # noqa: E402
-    LPU_DATASET_URLS, LPU_OWNERCOUNT_URLS, _CATALOG_PRUNE_FLOOR,
-    _lpu_slug, _sync_from_alllocks_html, _sync_from_lpu_dataset,
-    _upsert_catalog_rows, sync_lpu_catalog,
-)
-from lockhunter.database import (                # noqa: E402
-    CUSTOM_ID_PREFIX, _HEALTH_MIN_FRAC, _HEALTH_MIN_LOCKS, _HEALTH_MIN_OK,
-    _HEALTH_MIN_RATE, _HEALTH_MIN_SITES, _HEALTH_ZERO_STREAK,
-    _POSTED_MONTHS, _insert_listing_row, _posted_cutoff_iso,
-    _prune_image_cache, _prune_listing_history, _row_is_old,
-    _same_name_lock_ids, add_custom_lock, broken_sites,
-    catalog_ids_for_name, clear_hidden, custom_lock_rows, db,
-    hidden_count, hide_listings, init_db, priority_lock_ids,
-    priority_lock_names, purge_junk_price_history, reconcile_custom_locks,
-    record_site_health, remove_custom_locks, set_priority_locks,
-    take_newly_broken_sites,
-)
-from lockhunter.gui.dialogs import (                # noqa: E402
-    _single_instance_notice,
-)
-from lockhunter.phone.api import (                # noqa: E402
-    _phone_collection, _phone_fetch_profile, _phone_hidden_urls,
-    _phone_hide_url, _phone_medians, _phone_priority_list, _phone_rarity,
-    _phone_record_results, _phone_wishlist_list,
-)
-from lockhunter.runtime import (                # noqa: E402
-    _OPEN_LISTINGS_MAX, _SINGLE, _SINGLE_HELLO, _SINGLE_HELLO_V,
-    _SINGLE_OK, _SINGLE_OK_V, _SINGLE_PORT, _SingleInstanceState, _lan_ip,
-    _leave_bundle_dir, _refresh_desktop_shortcuts, _refresh_stable_icons,
-    _single_instance_acquire, _single_instance_serve,
-    _single_instance_signal, _single_knock, _sweep_stale_bundle_dirs,
-    open_url,
-)
-from lockhunter.search.ai import (                # noqa: E402
-    API_URL, API_VERSION, COUNTRY_MARKETS, GLOBAL_MARKET_URLS,
-    MARKET_SEARCH_URLS, MODEL, SECONDHAND_SITES, _LOCK_CONTEXT_FILTER,
-    _looks_like_claude_key, _market_urls, _offer_image,
-    _parse_listings_json, build_prompt, call_claude,
-)
-from lockhunter.services.bazaar import (                # noqa: E402
-    BAZAAR_URL, _BZ_SNAP_VER, _THUMB_CACHE_MAX, _bazaar_entry_key,
-    _lru_put, bazaar_entries_for_lock, bazaar_entries_for_lock_id,
-    fetch_lock_image,
-)
-from lockhunter.services.diagnostics import (                # noqa: E402
-    build_help_report,
-)
-from lockhunter.services.lpu_profile import (                # noqa: E402
-    LPU_APP_TOKEN, LPU_PROFILE_API, _OTHER_PROFILE_CACHE,
-    _OTHER_PROFILE_CACHE_LOCK, _OTHER_PROFILE_CACHE_TTL, _PROFILE_TRIM,
-    _RE_BARE_UID, _RE_ID_PARAM, _RE_PROFILE_PATH, _lpu_api_ids,
-    _lpu_api_payload, _other_profile_cached, _set_shipto_country,
-    canonical_profile_url, extract_profile_uid, fetch_other_profile,
-    fetch_profile_via_api, import_lpu_profile, save_profile,
-)
-from lockhunter.services.owners import (                # noqa: E402
-    LEADERBOARD_URL, _is_no_display_name, _owners_cache_path,
-    fetch_leaderboard, load_owners_cache, load_top_owners,
-    save_owners_cache,
-)
-from lockhunter.services.translation import (                # noqa: E402
-    _COUNTRY_LANG, _TRANSLATE_CACHE, _TRANSLATE_FAILED, _TRANSLATE_TARGET,
-    _TRANSLATE_URL, _extract_gtx, _needs_translation,
-    _set_translate_target, _translate_batch_request,
-    translate_titles_free,
-)
-from lockhunter.services.updates import (                # noqa: E402
-    GITHUB_ISSUES_URL, GITHUB_LATEST_API, GITHUB_RELEASES_PAGE,
-    GITHUB_REPO, LPU_LEADERBOARD_URL, _latest_from_text, _version_tuple,
-    bump_version, find_latest_version,
-)
-from lockhunter.services.verify import (                # noqa: E402
-    _DEAD_MARKERS, _EBAY_LIVE_SIGNALS, _ENDED_MARKERS, _verify_listing,
-    verify_listings,
-)
-from lockhunter.services.wishlist_baseline import (                # noqa: E402
-    _WL_SEEN_VER, _wl_has_baseline, _wl_load_seen, _wl_record_run,
-    _wl_save_seen, _wl_seen_path,
-)
-from lockhunter.text.lock_filter import (             # noqa: E402
-    _KEYBLANK_RAW, _KEYBLANK_TERMS, _KEY_ACCESSORY_PHRASES,
-    _KEY_INCL_PADDED, _KEY_INCL_RAW, _KEY_INCL_SUB, _LOCK_COMPOUND_STEMS,
-    _LOCK_CONTEXT_WORDS, _LOCK_GENERIC_WORDS, _LOCK_JUNK_PHRASES,
-    _LOCK_PREFIX_STEMS, _LOCK_WORDS_CYRILLIC, _MODEL_NAME_RE,
-    _NORDIC_MARKERS, _PARTS_ONLY_TERMS, _PARTS_WITH_LOCK,
-    _SAFE_LOCK_PHRASES, _SEARCH_LOCKWORD_MEMO, _TITLE_GLOSSARY,
-    _TITLE_GLOSSARY_RAW, _WRONG_CATEGORY_STEMS, _WRONG_CATEGORY_TERMS,
-    _glossed_title, _has_lock_context, _is_key_blank, _is_parts_only,
-    _looks_like_lock_listing, _search_has_lock_word,
-    _title_is_the_named_lock, _wrong_product_category,
-)
-from lockhunter.text.location import (                # noqa: E402
-    _COUNTRY_META, _ISO2_DISPLAY, _SITE_DEFAULT_LOCATION,
-    _UK_LOCATION_FORMS, _US_LOCATION_FORMS, _default_location,
-    _display_location,
-)
-from lockhunter.text.urls import (                    # noqa: E402
-    _TRACKING_PARAMS, _canon_listing_url, _pkey,
-)
-from lockhunter.text.search_terms import (            # noqa: E402
-    _CATALOG_OVERRIDES, _broaden_lock_name, _search_terms,
-    _split_catalog_names,
-)
-from lockhunter.text.normalise import (               # noqa: E402
-    _ALIAS_CANON, _ALIAS_INDEX, _BRAND_ALIASES, _COMPACT_FILLER,
-    _COMPACT_FILLER_SET, _COMPACT_LENS, _COMPACT_MAX_WORD, _COMPACT_MEMO,
-    _LOOSE_TOKENS, _SEAM_BOUND_MEMO, _SEAM_PAT_MEMO, _SIZE_DELIM_RE,
-    _SIZE_SEAM, BRAND_ORIGINS, _alias_variants, _canon_aliases,
-    _compact_spelling, _fold, _lock_tokens, _match_tokens, _norm_posted_at,
-    _norm_sizes, _only_in_part_number, _origin_for_lock, _plain_finditer,
-    _seam_bounded, _seam_bounded_spans, _seam_finditer, _seam_pattern,
-    _title_words, _token_occurs,
-)
-from lockhunter.text.html_extract import (            # noqa: E402
-    _ATTR_VAL, _IMG_JUNK, _MP_AMT, _MP_CUR_PRE, _MP_CUR_SUF, _anchor_scan,
-    _attr_val, _clean_img_url, _enrich_prices_from_html,
-    _find_listing_link_pos, _first_image_url, _img_near_link,
-    _jsonld_products, _ld_or_anchor, _mp_price_near, _mp_price_scan,
-    _offer_price, _sanitize_title, _script_json_blobs, _strip_css_junk,
-    _unescape_entities,
-)
-from lockhunter.net.transport import (               # noqa: E402
-    PROBE_TIMEOUT, _BLOCK_PHRASES, _BROWSER_UA, _MP_UA, _SCRAPE_HEADERS,
-    _curl_cffi_active, _looks_blocked, _scrape_get, _scrape_transports,
-)
+# The same guard as above, around the re-exports. Every one of these is a
+# name from a module that has already imported cleanly — but "imported
+# cleanly" is not the same as "is complete". A ZERO-LENGTH file (a
+# half-written extraction, a file an antivirus emptied) imports perfectly
+# and defines nothing, so the failure lands here, on a `from ... import`
+# that cannot find its name. Outside a guard that reached the user as
+# "ImportError: cannot import name ..." over a traceback.
+try:
+    from lockhunter import assets as _lh_assets          # noqa: E402
+    from lockhunter import config as _lh_config          # noqa: E402
+    from lockhunter import logging_setup as _lh_logging  # noqa: E402
+    from lockhunter import paths as _lh_paths            # noqa: E402
+    from lockhunter.net import transport as _lh_transport       # noqa: E402
+    from lockhunter.text import html_extract as _lh_html        # noqa: E402
+    from lockhunter import prefs as _lh_prefs            # noqa: E402
+    from lockhunter import pricing as _lh_pricing        # noqa: E402
+    from lockhunter.marketplaces import probes as _lh_probes    # noqa: E402
+    from lockhunter.text import normalise as _lh_normalise      # noqa: E402
+    from lockhunter.text import lock_filter as _lh_lockfilter  # noqa: E402
+    from lockhunter.text import location as _lh_location        # noqa: E402
+    from lockhunter.text import urls as _lh_urls                # noqa: E402
+    from lockhunter.text import search_terms as _lh_terms       # noqa: E402
+    from lockhunter import errors as _lh_errors          # noqa: E402
+    from lockhunter import photo_scrub as _lh_scrub      # noqa: E402
+    from lockhunter.phone import mdns as _lh_mdns        # noqa: E402
+    from lockhunter.phone import search as _lh_psearch   # noqa: E402
+    from lockhunter.phone import server as _lh_pserver   # noqa: E402
+    from lockhunter.walled import bridge as _lh_walled   # noqa: E402
+    from lockhunter import belts as _lhm_0  # noqa: E402
+    from lockhunter import catalog as _lhm_1  # noqa: E402
+    from lockhunter import database as _lhm_2  # noqa: E402
+    from lockhunter.gui import dialogs as _lhm_3  # noqa: E402
+    from lockhunter.phone import api as _lhm_4  # noqa: E402
+    from lockhunter import runtime as _lhm_5  # noqa: E402
+    from lockhunter.search import ai as _lhm_6  # noqa: E402
+    from lockhunter.services import bazaar as _lhm_7  # noqa: E402
+    from lockhunter.services import diagnostics as _lhm_8  # noqa: E402
+    from lockhunter.services import lpu_profile as _lhm_9  # noqa: E402
+    from lockhunter.services import owners as _lhm_10  # noqa: E402
+    from lockhunter.services import translation as _lhm_11  # noqa: E402
+    from lockhunter.services import updates as _lhm_12  # noqa: E402
+    from lockhunter.services import verify as _lhm_13  # noqa: E402
+    from lockhunter.services import wishlist_baseline as _lhm_14  # noqa: E402
+    from lockhunter.paths import (                       # noqa: E402
+        APP_DIR, APP_ROOT, CFG_PATH, CRASH_LOG_PATH, DB_PATH, IMG_DIR, LOG_PATH,
+        _materialize_embedded_asset, ensure_dirs, resource_path,
+    )
+    from lockhunter.logging_setup import (               # noqa: E402
+        _log_diag, _rotate_log, log, write_crash_log,
+    )
+    from lockhunter.config import (                      # noqa: E402
+        _CFG_LOCK, _write_json_atomic, load_cfg, save_cfg,
+    )
+    from lockhunter.prefs import _SHIPTO                  # noqa: E402
+    from lockhunter.marketplaces.probes import (           # noqa: E402
+        BAZAAR_DATA_URLS, EBAY_BROWSE_URL, EBAY_OAUTH_URL, EBAY_SCOPE,
+        ORIGIN_EBAY, ORIGIN_EBAY_MKT, _EBAY_GLOBAL, _EBAY_ITM_RE,
+        _EBAY_MKT_GLOBAL, _EBAY_MKT_META, _EBAY_REWRITE_MARKERS,
+        _EBAY_ZERO_COUNT_RE, _FB_CORE, _FB_HEADERS, _FB_MARKETS,
+        _FB_MAX_MARKETS, _FB_MAX_PER_HOUR, _FB_ORIGIN_PREF, _FB_TIMEOUT,
+        _FB_WINDOW_MIN, _LBC_MAX_PAGES, _LBC_PAGE_PAUSE, _LBC_SESS,
+        _NATIVE_LOCK_WORD, _OLX_CUR, _OLX_DOMAINS, _ORIGIN_NATIVE,
+        _PROBE_STATS, _PROBE_STATS_LOCK, _YJP_SESS, _bazaar_cache,
+        _bazaar_dataset, _bazaar_fetch_one, _bz_belt, _bz_lock_id,
+        _bz_lockname, _bz_make, _bz_model, _bz_price, _bz_profile_url,
+        _bz_seller, _bz_url, _canon_ebay_url, _discover_bazaar_feed,
+        _ebay_api_params, _ebay_credentials, _ebay_cut_rewrite, _ebay_get,
+        _ebay_session, _ebay_ships_to, _ebay_token, _ebay_token_cache,
+        _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
+        _fb_session, _fb_walk_listings, _flatten_bazaar_entries,
+        _generic_probe, _lbc_fetch, _lbc_reset_session, _parse_2dehands,
+        _parse_avito, _parse_blocket, _parse_buyee, _parse_catawiki,
+        _parse_delcampe, _parse_ebay_api_items, _parse_ebay_search,
+        _parse_ebay_search_diag, _parse_ebay_search_loose,
+        _parse_ebay_search_strict, _parse_etsy, _parse_finn, _parse_govdeals,
+        _parse_gumtree, _parse_huuto, _parse_huuto_api, _parse_kleinanzeigen,
+        _parse_leboncoin, _parse_liveauctioneers, _parse_maltapark,
+        _parse_marktplaats, _parse_mercari_jp, _parse_milanuncios, _parse_olx,
+        _parse_recommerce, _parse_ricardo, _parse_shopgoodwill,
+        _parse_skelbiu, _parse_subito, _parse_taobao, _parse_tori,
+        _parse_tradera, _parse_wallapop, _parse_willhaben, _parse_yad2,
+        _parse_yahoo_jp, _probe_stats_note, _probe_stats_reset,
+        _probe_summary_lines, _query_variants, _search_bazos,
+        _warm_session_fetch, _yjp_fetch, ebay_api_enabled,
+        run_extra_marketplace_probes, search_2dehands_direct,
+        search_allegro_direct, search_avito_direct, search_bazaar_direct,
+        search_bazaraki_direct, search_bazos_cz_direct,
+        search_bazos_sk_direct, search_bland_direct, search_blocket_direct,
+        search_buyee_direct, search_catawiki_direct, search_dba_direct,
+        search_delcampe_direct, search_donedeal_direct, search_ebay_api,
+        search_ebay_direct, search_etsy_direct, search_facebook_marketplace,
+        search_finn_direct, search_govdeals_direct, search_gumtree_au_direct,
+        search_gumtree_uk_direct, search_huuto_direct, search_jofogas_direct,
+        search_kleinanzeigen_direct, search_kufar_direct,
+        search_kupujem_direct, search_leboncoin_direct,
+        search_liveauctioneers_direct, search_maltapark_direct,
+        search_marktplaats_direct, search_mercadolibre_direct,
+        search_mercari_jp_direct, search_milanuncios_direct,
+        search_njuskalo_direct, search_olx_direct, search_osta_direct,
+        search_ricardo_direct, search_sahibinden_direct,
+        search_shopgoodwill_direct, search_skelbiu_direct,
+        search_sscom_direct, search_subito_direct, search_taobao_direct,
+        search_tori_direct, search_trademe_direct, search_tradera_direct,
+        search_vinted_direct, search_wallapop_direct, search_willhaben_direct,
+        search_yad2_direct, search_yahoo_jp_direct,
+    )
+    from lockhunter.pricing import (                      # noqa: E402
+        RATES_URL, _AMBIGUOUS_CUR_SYMBOLS, _CUR_CODES, _CUR_SYMBOLS,
+        _DEAL_FACTOR, _DEAL_MIN_POINTS, _EBAY_TLD_CURRENCY, _OLX_TLD_CURRENCY,
+        _SITE_CURRENCY, _median, _parse_price, _parse_price_bound,
+        _rates_cache, _resolve_currency, _site_currency, _usd_estimate,
+        _usd_rates,
+    )
+    from lockhunter.errors import (                       # noqa: E402
+        ProfileApiError, ProfileKeyRejected,
+    )
+    from lockhunter.phone.mdns import (                   # noqa: E402
+        _MDNSResponder, _dns_decode_name, _dns_encode_name,
+        _mdns_build_response, _mdns_query_names,
+    )
+    from lockhunter.phone.search import _run_phone_search  # noqa: E402
+    from lockhunter.photo_scrub import (                  # noqa: E402
+        _SCRUB_EXPIRE_DAYS, _SCRUB_JEWELRY_RE, _SCRUB_JUNK_RE, _SCRUB_LOCKANY_RE,
+        _SCRUB_LOCKISH_RE, _SCRUB_PAD_RE, _SCRUB_PAGE_CAP, _SCRUB_QTY_RE,
+        _SCRUB_QUERIES, _SCRUB_SITES, _SCRUB_STOP_STATUSES, _SCRUB_THUMB_CAP,
+        _SCRUB_WITH_RE, _looks_like_image, _scrub_classify, _scrub_conn,
+        _scrub_img_for_link, _scrub_is_accompaniment, _scrub_parse,
+        _scrub_price_for_link, _scrub_prune, _scrub_purge_all, _scrub_rows,
+        _scrub_save_thumb, _scrub_should_purge, _scrub_thumb_name,
+        _valid_scrub_time, run_photo_scrub, scrub_due, write_scrub_gallery,
+    )
+    from lockhunter.phone.server import _PhoneServer      # noqa: E402
+    from lockhunter.walled.bridge import (                # noqa: E402
+        _WALLED_HUNT_CAP, _WALLED_SEARCHES, _WalledBridge, _walled_targets,
+    )
+    from lockhunter.belts import (                # noqa: E402
+        BELT_RANK, CANONICAL_BELTS, _BELT_COLORS, _UNRANKED_GREY,
+        _belt_bar_color, _belt_rank, _belt_swatch_color, _canonical_belt,
+        _compare_display_row, _disp_belt, _lock_id_from_page, _rarity_stars,
+    )
+    from lockhunter.catalog import (                # noqa: E402
+        LPU_DATASET_URLS, LPU_OWNERCOUNT_URLS, _CATALOG_PRUNE_FLOOR,
+        _lpu_slug, _sync_from_alllocks_html, _sync_from_lpu_dataset,
+        _upsert_catalog_rows, sync_lpu_catalog,
+    )
+    from lockhunter.database import (                # noqa: E402
+        CUSTOM_ID_PREFIX, _HEALTH_MIN_FRAC, _HEALTH_MIN_LOCKS, _HEALTH_MIN_OK,
+        _HEALTH_MIN_RATE, _HEALTH_MIN_SITES, _HEALTH_ZERO_STREAK,
+        _POSTED_MONTHS, _insert_listing_row, _posted_cutoff_iso,
+        _prune_image_cache, _prune_listing_history, _row_is_old,
+        _same_name_lock_ids, add_custom_lock, broken_sites,
+        catalog_ids_for_name, clear_hidden, custom_lock_rows, db,
+        hidden_count, hide_listings, init_db, priority_lock_ids,
+        priority_lock_names, purge_junk_price_history, reconcile_custom_locks,
+        record_site_health, remove_custom_locks, set_priority_locks,
+        take_newly_broken_sites,
+    )
+    from lockhunter.gui.dialogs import (                # noqa: E402
+        _single_instance_notice,
+    )
+    from lockhunter.phone.api import (                # noqa: E402
+        _phone_collection, _phone_fetch_profile, _phone_hidden_urls,
+        _phone_hide_url, _phone_medians, _phone_priority_list, _phone_rarity,
+        _phone_record_results, _phone_wishlist_list,
+    )
+    from lockhunter.runtime import (                # noqa: E402
+        _OPEN_LISTINGS_MAX, _SINGLE, _SINGLE_HELLO, _SINGLE_HELLO_V,
+        _SINGLE_OK, _SINGLE_OK_V, _SINGLE_PORT, _SingleInstanceState, _lan_ip,
+        _leave_bundle_dir, _refresh_desktop_shortcuts, _refresh_stable_icons,
+        _single_instance_acquire, _single_instance_serve,
+        _single_instance_signal, _single_knock, _sweep_stale_bundle_dirs,
+        open_url,
+    )
+    from lockhunter.search.ai import (                # noqa: E402
+        API_URL, API_VERSION, COUNTRY_MARKETS, GLOBAL_MARKET_URLS,
+        MARKET_SEARCH_URLS, MODEL, SECONDHAND_SITES, _LOCK_CONTEXT_FILTER,
+        _looks_like_claude_key, _market_urls, _offer_image,
+        _parse_listings_json, build_prompt, call_claude,
+    )
+    from lockhunter.services.bazaar import (                # noqa: E402
+        BAZAAR_URL, _BZ_SNAP_VER, _THUMB_CACHE_MAX, _bazaar_entry_key,
+        _lru_put, bazaar_entries_for_lock, bazaar_entries_for_lock_id,
+        fetch_lock_image,
+    )
+    from lockhunter.services.diagnostics import (                # noqa: E402
+        build_help_report,
+    )
+    from lockhunter.services.lpu_profile import (                # noqa: E402
+        LPU_APP_TOKEN, LPU_PROFILE_API, _OTHER_PROFILE_CACHE,
+        _OTHER_PROFILE_CACHE_LOCK, _OTHER_PROFILE_CACHE_TTL, _PROFILE_TRIM,
+        _RE_BARE_UID, _RE_ID_PARAM, _RE_PROFILE_PATH, _lpu_api_ids,
+        _lpu_api_payload, _other_profile_cached, _set_shipto_country,
+        canonical_profile_url, extract_profile_uid, fetch_other_profile,
+        fetch_profile_via_api, import_lpu_profile, save_profile,
+    )
+    from lockhunter.services.owners import (                # noqa: E402
+        LEADERBOARD_URL, _is_no_display_name, _owners_cache_path,
+        fetch_leaderboard, load_owners_cache, load_top_owners,
+        save_owners_cache,
+    )
+    from lockhunter.services.translation import (                # noqa: E402
+        _COUNTRY_LANG, _TRANSLATE_CACHE, _TRANSLATE_FAILED, _TRANSLATE_TARGET,
+        _TRANSLATE_URL, _extract_gtx, _needs_translation,
+        _set_translate_target, _translate_batch_request,
+        translate_titles_free,
+    )
+    from lockhunter.services.updates import (                # noqa: E402
+        GITHUB_ISSUES_URL, GITHUB_LATEST_API, GITHUB_RELEASES_PAGE,
+        GITHUB_REPO, LPU_LEADERBOARD_URL, _latest_from_text, _version_tuple,
+        bump_version, find_latest_version,
+    )
+    from lockhunter.services.verify import (                # noqa: E402
+        _DEAD_MARKERS, _EBAY_LIVE_SIGNALS, _ENDED_MARKERS, _verify_listing,
+        verify_listings,
+    )
+    from lockhunter.services.wishlist_baseline import (                # noqa: E402
+        _WL_SEEN_VER, _wl_has_baseline, _wl_load_seen, _wl_record_run,
+        _wl_save_seen, _wl_seen_path,
+    )
+    from lockhunter.text.lock_filter import (             # noqa: E402
+        _KEYBLANK_RAW, _KEYBLANK_TERMS, _KEY_ACCESSORY_PHRASES,
+        _KEY_INCL_PADDED, _KEY_INCL_RAW, _KEY_INCL_SUB, _LOCK_COMPOUND_STEMS,
+        _LOCK_CONTEXT_WORDS, _LOCK_GENERIC_WORDS, _LOCK_JUNK_PHRASES,
+        _LOCK_PREFIX_STEMS, _LOCK_WORDS_CYRILLIC, _MODEL_NAME_RE,
+        _NORDIC_MARKERS, _PARTS_ONLY_TERMS, _PARTS_WITH_LOCK,
+        _SAFE_LOCK_PHRASES, _SEARCH_LOCKWORD_MEMO, _TITLE_GLOSSARY,
+        _TITLE_GLOSSARY_RAW, _WRONG_CATEGORY_STEMS, _WRONG_CATEGORY_TERMS,
+        _glossed_title, _has_lock_context, _is_key_blank, _is_parts_only,
+        _looks_like_lock_listing, _search_has_lock_word,
+        _title_is_the_named_lock, _wrong_product_category,
+    )
+    from lockhunter.text.location import (                # noqa: E402
+        _COUNTRY_META, _ISO2_DISPLAY, _SITE_DEFAULT_LOCATION,
+        _UK_LOCATION_FORMS, _US_LOCATION_FORMS, _default_location,
+        _display_location,
+    )
+    from lockhunter.text.urls import (                    # noqa: E402
+        _TRACKING_PARAMS, _canon_listing_url, _pkey,
+    )
+    from lockhunter.text.search_terms import (            # noqa: E402
+        _CATALOG_OVERRIDES, _broaden_lock_name, _search_terms,
+        _split_catalog_names,
+    )
+    from lockhunter.text.normalise import (               # noqa: E402
+        _ALIAS_CANON, _ALIAS_INDEX, _BRAND_ALIASES, _COMPACT_FILLER,
+        _COMPACT_FILLER_SET, _COMPACT_LENS, _COMPACT_MAX_WORD, _COMPACT_MEMO,
+        _LOOSE_TOKENS, _SEAM_BOUND_MEMO, _SEAM_PAT_MEMO, _SIZE_DELIM_RE,
+        _SIZE_SEAM, BRAND_ORIGINS, _alias_variants, _canon_aliases,
+        _compact_spelling, _fold, _lock_tokens, _match_tokens, _norm_posted_at,
+        _norm_sizes, _only_in_part_number, _origin_for_lock, _plain_finditer,
+        _seam_bounded, _seam_bounded_spans, _seam_finditer, _seam_pattern,
+        _title_words, _token_occurs,
+    )
+    from lockhunter.text.html_extract import (            # noqa: E402
+        _ATTR_VAL, _IMG_JUNK, _MP_AMT, _MP_CUR_PRE, _MP_CUR_SUF, _anchor_scan,
+        _attr_val, _clean_img_url, _enrich_prices_from_html,
+        _find_listing_link_pos, _first_image_url, _img_near_link,
+        _jsonld_products, _ld_or_anchor, _mp_price_near, _mp_price_scan,
+        _offer_price, _sanitize_title, _script_json_blobs, _strip_css_junk,
+        _unescape_entities,
+    )
+    from lockhunter.net.transport import (               # noqa: E402
+        PROBE_TIMEOUT, _BLOCK_PHRASES, _BROWSER_UA, _MP_UA, _SCRAPE_HEADERS,
+        _curl_cffi_active, _looks_blocked, _scrape_get, _scrape_transports,
+    )
+except Exception as _e:                              # pragma: no cover
+    _incomplete_install(_e)
 
 # --- the façade ------------------------------------------------------------
 #
@@ -10294,8 +10381,18 @@ class LockHunter(tk.Tk):
 # lines of base64 sitting in the middle of this file. The names are re-exported
 # here because the test estate and any other caller still expect them.
 # ---------------------------------------------------------------------------
-from lockhunter.assets import _ICO_B64, _PNG256_B64
-from lockhunter.assets import EMBEDDED_ASSETS as _EMBEDDED_ASSETS
+# The same guard as above, around the re-exports. Every one of these is a
+# name from a module that has already imported cleanly — but "imported
+# cleanly" is not the same as "is complete". A ZERO-LENGTH file (a
+# half-written extraction, a file an antivirus emptied) imports perfectly
+# and defines nothing, so the failure lands here, on a `from ... import`
+# that cannot find its name. Outside a guard that reached the user as
+# "ImportError: cannot import name ..." over a traceback.
+try:
+    from lockhunter.assets import _ICO_B64, _PNG256_B64
+    from lockhunter.assets import EMBEDDED_ASSETS as _EMBEDDED_ASSETS
+except Exception as _e:                              # pragma: no cover
+    _incomplete_install(_e)
 
 
 

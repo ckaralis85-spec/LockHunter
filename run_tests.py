@@ -58,6 +58,7 @@ SUITES = [
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
+    ("move_audit",          "tests/move_audit.py",         False, "tripwire"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
     ("test_db_policy",      "tests/test_db_policy.py",     False, "policy"),
@@ -169,7 +170,7 @@ def parse_result(out, rc):
         if rc != 0 and f == 0:
             f = 1                      # printed green but exited non-zero
         return p, f, m.group(0)
-    return (0, 0, "no RESULT line") if rc == 0 else (0, 1, "no RESULT line, rc=%d" % rc)
+    return (0, 1, "no RESULT line — a suite that says nothing is not a pass") if rc == 0 else (0, 1, "no RESULT line, rc=%d" % rc)
 
 
 def main():
@@ -238,7 +239,15 @@ def main():
             skipped.append((name, "slow")); continue
         path = os.path.join(REPO, rel)
         if not os.path.exists(path):
-            skipped.append((name, "missing")); continue
+            # A suite file that is not there is a BROKEN estate, not a
+            # prerequisite the machine happens to lack. Reported as a skip it
+            # silently subtracted its checks from the headline and left the
+            # run green.
+            print("  %-20s %-34s %6s %s"
+                  % (name, "the suite file is not there", "", "  <-- FAILED"))
+            tot_f += 1; ran += 1
+            failed.append(name)
+            continue
         is_node = rel.endswith((".cjs", ".mjs"))
         if is_node and not node:
             skipped.append((name, "needs node")); continue
