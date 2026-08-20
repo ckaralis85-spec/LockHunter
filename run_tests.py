@@ -59,6 +59,7 @@ SUITES = [
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
+    ("test_batch_latch",  "tests/test_batch_latch.py",    False, "tripwire"),
     ("differential",     "tests/differential.py",       False, "tripwire slow git"),
     ("origin_audit",     "tests/origin_audit.py",       False, "tripwire git"),
     ("move_audit",          "tests/move_audit.py",         False, "tripwire git"),

@@ -651,6 +651,93 @@ _PROBE_STATS_LOCK = threading.Lock()
 
 _PROBE_STATS = {}
 
+# --------------------------------------------------- batch-hunt block latch
+# A batch hunt searches every site for every lock. When a site is refusing us
+# outright — 403, 429 — it will refuse for the next 184 locks too, and each
+# refusal still costs a DNS lookup, a TLS handshake and a timeout. Once a site
+# has proven it is blocking, stop asking it for the rest of THAT batch.
+#
+# Only these statuses latch. They are the unambiguous "go away" answers and
+# none of them depends on what was searched for:
+#
+#   401/403/407  refused / needs auth        429  rate limited
+#   451          blocked for legal reasons   0    no response at all
+#
+# 404 deliberately does NOT latch: several sites answer a no-results search
+# with 404, and Yahoo Auctions JP alternates between 404 and real results
+# inside one batch. 5xx does not latch either — that is usually the site
+# having a bad minute, not blocking us.
+#
+# Two strikes, not one, so a single blip does not cost a site the whole run.
+# The latch is armed only for the duration of a batch hunt; a single search
+# always tries everything, because that is often the user retrying on purpose.
+_BATCH_BLOCK_STATUSES = (0, 401, 403, 407, 429, 451)
+_BATCH_BLOCK_STRIKES = 2
+_BATCH_BLOCK_LOCK = threading.Lock()
+_BATCH_BLOCK = {"armed": False, "strikes": {}, "dropped": {}, "saved": 0}
+
+
+def batch_block_arm():
+    """Start latching. Called when a batch hunt begins."""
+    with _BATCH_BLOCK_LOCK:
+        _BATCH_BLOCK["armed"] = True
+        _BATCH_BLOCK["strikes"] = {}
+        _BATCH_BLOCK["dropped"] = {}
+        _BATCH_BLOCK["saved"] = 0
+
+
+def batch_block_disarm():
+    """Stop latching and report. Returns (dropped, saved) where dropped is
+    {site: status} and saved is how many probes were skipped."""
+    with _BATCH_BLOCK_LOCK:
+        dropped = dict(_BATCH_BLOCK["dropped"])
+        saved = int(_BATCH_BLOCK["saved"])
+        _BATCH_BLOCK["armed"] = False
+        _BATCH_BLOCK["strikes"] = {}
+        _BATCH_BLOCK["dropped"] = {}
+        _BATCH_BLOCK["saved"] = 0
+    return dropped, saved
+
+
+def batch_block_dropped():
+    """{site: status} for the sites latched off so far in this batch."""
+    with _BATCH_BLOCK_LOCK:
+        return dict(_BATCH_BLOCK["dropped"])
+
+
+def _batch_block_note(site, http):
+    """One probe outcome. Returns the message to log if this call is what
+    latched the site, else ""."""
+    if not site:
+        return ""
+    st = 0 if http in (None, 0) else int(http)
+    with _BATCH_BLOCK_LOCK:
+        if not _BATCH_BLOCK["armed"]:
+            return ""
+        if site in _BATCH_BLOCK["dropped"]:
+            return ""
+        if st not in _BATCH_BLOCK_STATUSES:
+            _BATCH_BLOCK["strikes"].pop(site, None)   # it answered; forgive
+            return ""
+        n = _BATCH_BLOCK["strikes"].get(site, 0) + 1
+        _BATCH_BLOCK["strikes"][site] = n
+        if n < _BATCH_BLOCK_STRIKES:
+            return ""
+        _BATCH_BLOCK["dropped"][site] = st
+    return ("Batch hunt: dropping %s for the rest of this batch — "
+            "%s %d times in a row." %
+            (site, ("no response" if st == 0 else "HTTP %d" % st), n))
+
+
+def _batch_block_skip(site):
+    """True if this site is latched off; counts the probe we did not make."""
+    with _BATCH_BLOCK_LOCK:
+        if not _BATCH_BLOCK["armed"] or site not in _BATCH_BLOCK["dropped"]:
+            return False
+        _BATCH_BLOCK["saved"] += 1
+        return True
+
+
 def _probe_stats_reset():
     with _PROBE_STATS_LOCK:
         _PROBE_STATS.clear()
@@ -673,6 +760,14 @@ def _probe_stats_note(site, http=None, parsed=0, matched=0, error="",
         else:
             _PROBE_STATS[site] = {"http": http, "parsed": int(parsed),
                                   "matched": int(matched), "error": error}
+    # Outside the stats lock: every probe that learns an HTTP status reports
+    # it here, which makes this the one place the latch has to watch.
+    msg = _batch_block_note(site, http)
+    if msg:
+        try:
+            _log_diag(msg)
+        except Exception:
+            pass
 
 def _probe_summary_lines(order, results_by_name):
     """Compact per-sweep log lines. Line 1: sites that produced candidates.
@@ -708,6 +803,10 @@ def _probe_summary_lines(order, results_by_name):
         bits.append("parsed but all filtered: " + ", ".join(filtered))
     if boring:
         bits.append(f"nothing parsed: {boring} site(s)")
+    dropped = batch_block_dropped()
+    if dropped:
+        bits.append("%d dropped earlier in this batch: %s"
+                    % (len(dropped), ", ".join(sorted(dropped))))
     if bits:
         lines.append("Probe zeros — " + "; ".join(bits))
     return lines
@@ -2079,7 +2178,15 @@ def search_jofogas_direct(lock_name, status_cb, deep=False):
 # ---- Njuškalo (Croatia/Slovenia) ------------------------------------------
 def search_njuskalo_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.njuskalo.hr/?trazi={q}"
+    # The site's own search form is GET /search/?keywords= — confirmed by
+    # reading the form on the page. The old "/?trazi=" was the HOMEPAGE
+    # with an ignored query parameter: it answered every search with the
+    # same 43 promoted ads, which the token filter then rejected, so
+    # Njuškalo scored "43 parsed / 0 matched" on all 185 locks of a batch
+    # hunt and could never return a hit. /search/?keywords=abloy returns
+    # real ASSA ABLOY listings under the same -oglas-<id> hrefs this
+    # parser already reads.
+    url = f"https://www.njuskalo.hr/search/?keywords={q}"
     return _generic_probe(
         "Njuškalo (HR)", url,
         lambda h: _ld_or_anchor(h, "https://www.njuskalo.hr",
@@ -2561,6 +2668,10 @@ def run_extra_marketplace_probes(lock_name, status_cb, origin="", deep=False,
         "www.olx.", "") + ")"
 
     def _run(name):
+        # Latched off earlier in this batch hunt: no thread, no socket, no
+        # timeout. This is where the time actually comes back.
+        if _batch_block_skip(name):
+            return []
         if name.startswith("OLX"):
             return search_olx_direct(lock_name, status_cb, deep=deep,
                                      origin=origin)

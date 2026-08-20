@@ -345,6 +345,7 @@ try:
         _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
         _fb_session, _fb_walk_listings, _flatten_bazaar_entries,
         _generic_probe, _lbc_fetch, _lbc_reset_session, _parse_2dehands,
+        batch_block_arm, batch_block_disarm, batch_block_dropped,
         _parse_avito, _parse_blocket, _parse_buyee, _parse_catawiki,
         _parse_delcampe, _parse_ebay_api_items, _parse_ebay_search,
         _parse_ebay_search_diag, _parse_ebay_search_loose,
@@ -7839,6 +7840,12 @@ class LockHunter(tk.Tk):
         # (capped — a real browser navigates one page at a time). No-op unless
         # the extension is ticked and connected.
         self._dispatch_walled(names[:_WALLED_HUNT_CAP])
+        # A site that answers 403 or 429 twice running will answer the same way
+        # for the remaining locks, and each refusal still costs a DNS lookup, a
+        # handshake and a timeout. Latch those off for the rest of THIS hunt.
+        # Armed here rather than globally so a single search still tries every
+        # site — that is usually the user retrying on purpose.
+        batch_block_arm()
         try:
             for i, lock_name in enumerate(names, 1):
                 if getattr(self, "_wishlist_hunt_cancel", False):
@@ -8004,6 +8011,21 @@ class LockHunter(tk.Tk):
         except Exception as ex:
             self.q.put(("status", log(f"{status_tag} hunt FAILED: {ex}")))
         finally:
+            # Stop latching, and say what it cost the sweep. Reported even on a
+            # cancelled or failed hunt, so "why did site X stop appearing?" is
+            # answerable from the log alone.
+            try:
+                _dropped, _saved = batch_block_disarm()
+                if _dropped:
+                    log("Batch hunt: %d site(s) dropped after refusing twice "
+                        "— %s. That skipped %d probe(s)."
+                        % (len(_dropped),
+                           ", ".join("%s (%s)" % (
+                               _s, "no response" if _st == 0 else "HTTP %d" % _st)
+                               for _s, _st in sorted(_dropped.items())),
+                           _saved))
+            except Exception:
+                pass
             # Cap the price history ONCE for the whole sweep. Running it per
             # lock cost two full scans of the table 250 times a hunt.
             try:

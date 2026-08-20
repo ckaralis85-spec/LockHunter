@@ -833,6 +833,25 @@ v8.0.1 (desktop) + phone page v1.9.0 - 2026-08-20
   open. The major version number changed because the
   program's shape did, not because the features did.
 
+  Two things a live 185-lock batch hunt turned up.
+  * Njuskalo (Croatia) was never actually searching.
+    Lock Hunter was asking the site's front page with the
+    search word tacked on, which Njuskalo ignores - so it
+    answered every single search with the same 43 promoted
+    ads, and none of them ever matched. It now uses the
+    site's real search page.
+  * Sites that block us no longer slow the whole run down.
+    A dozen marketplaces refuse Lock Hunter outright, and
+    a batch hunt was politely asking each of them again for
+    every lock in the list - 185 times each, every one of
+    them costing a connection and a timeout. Now, when a
+    site refuses twice in a row, it is dropped for the rest
+    of THAT batch and the log says which ones and how many
+    lookups it saved. A single search still tries every
+    site, so nothing is hidden from you permanently, and a
+    site that simply has nothing this time is never
+    dropped - only ones actively turning us away.
+
   Two search faults found in a live batch hunt.
   * Brand nicknames were being matched INSIDE other words.
     "Dekaba Guard" contains the letters k-a-b-a, so Lock

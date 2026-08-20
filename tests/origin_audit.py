@@ -53,6 +53,16 @@ def show(ref, path):
 # --- definitions that legitimately differ from the shipped file -------------
 # name -> (why, sha1[:12] of the text it is expected to have now)
 ORIGIN_EDITS = {
+    "search_njuskalo_direct": ("asks /search/?keywords= — the old /?trazi= was the homepage and ignored the query",
+                              "cb8ce4de3c26"),
+    "run_extra_marketplace_probes": ("skips sites latched off earlier in a batch hunt",
+                                    "148ef40ee66b"),
+    "LockHunter": ("the batch hunt arms and disarms the block latch",
+                  "1fcdb5a9629d"),
+    "_probe_stats_note": ("feeds the batch-hunt block latch",
+                         "b466da917c8b"),
+    "_probe_summary_lines": ("names the sites dropped earlier in the batch",
+                            "e413548bbcb7"),
     "VERSION": ("the version number was bumped to 8.0.1",
                "c6e0ecefa4f7"),
     "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter",

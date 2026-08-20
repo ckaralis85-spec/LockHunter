@@ -32,6 +32,11 @@ BASELINE = sys.argv[1] if len(sys.argv) > 1 else "f0daeee"
 # future change to those functions, which is exactly what a whitelist must
 # never be. A dead entry is now a failure.
 EXPECTED_EDITS = {
+    "search_njuskalo_direct": "asks /search/?keywords= — the old /?trazi= was the homepage and ignored the query",
+    "run_extra_marketplace_probes": "skips sites latched off earlier in a batch hunt",
+    "LockHunter": "the batch hunt arms and disarms the block latch",
+    "_probe_stats_note": "feeds the batch-hunt block latch",
+    "_probe_summary_lines": "names the sites dropped earlier in the batch",
     "resource_path": "APP_ROOT replaces dirname(__file__) — the package sits a folder down; the package's own folder is NOT a search base",
     "_materialize_embedded_asset": "imports EMBEDDED_ASSETS lazily instead of using a module global; still writes to the literal ~/.lockhunter/assets, NOT APP_DIR",
     "log": "reads paths.LOG_PATH at call time so the estate's redirect still lands",
@@ -51,6 +56,11 @@ EXPECTED_EDITS = {
 # LATER change to the same definition. Regenerate a line deliberately, from
 # this suite's own output, when you mean to.
 PINNED_EDITS = {
+    "search_njuskalo_direct": "cb8ce4de3c26",
+    "run_extra_marketplace_probes": "148ef40ee66b",
+    "LockHunter": "1fcdb5a9629d",
+    "_probe_stats_note": "b466da917c8b",
+    "_probe_summary_lines": "e413548bbcb7",
     "_materialize_embedded_asset": "de651e0ebee9",
     "_rotate_log": "85f8f50c22da",
     "_scrub_conn": "87a643f66198",
