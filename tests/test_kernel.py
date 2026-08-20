@@ -24,6 +24,7 @@ import io
 import json
 import os
 import sys
+import shutil
 import tempfile
 import types as _types
 
@@ -51,11 +52,24 @@ ROOT = os.path.dirname(os.path.abspath(_paths.LOCK_HUNTER))
 chk("APP_ROOT is the folder lock_hunter.py lives in",
     os.path.normcase(lhpaths.APP_ROOT) == os.path.normcase(ROOT),
     "%r vs %r" % (lhpaths.APP_ROOT, ROOT))
-ico = lh.resource_path("assets", "lpu_icon.ico")
-chk("resource_path resolves the shipped icon, not the embedded fallback",
+# From ANOTHER directory. os.getcwd() is the 4th search base and the estate
+# always runs from the repo root, so this check used to pass on the cwd alone:
+# breaking APP_ROOT outright left it green.
+_cwd = os.getcwd()
+_elsewhere = tempfile.mkdtemp(prefix="lh_cwd_")
+try:
+    os.chdir(_elsewhere)
+    ico = lh.resource_path("assets", "lpu_icon.ico")
+finally:
+    os.chdir(_cwd)
+    shutil.rmtree(_elsewhere, ignore_errors=True)
+chk("resource_path resolves the shipped icon from another working directory",
     os.path.normcase(ico) == os.path.normcase(
         os.path.join(ROOT, "assets", "lpu_icon.ico")) and os.path.exists(ico),
     ico)
+chk("…and the package's own folder is not a search base",
+    not os.path.exists(lh.resource_path("paths.py")),
+    lh.resource_path("paths.py"))
 chk("resource_path returns a stable guess for something that does not exist",
     lh.resource_path("assets", "no_such_file.png").endswith("no_such_file.png"))
 
@@ -154,18 +168,42 @@ for _root, _dirs, _files in os.walk(os.path.join(_paths.REPO_ROOT, "lockhunter")
         if _f.endswith(".py") and _f != "__init__.py":
             _rel = os.path.relpath(os.path.join(_root, _f), _paths.REPO_ROOT)
             _PKG_MODULES.append(_rel[:-3].replace(os.sep, "."))
-_home = lh._package_home()
-_uncovered = []
+# This used to compare lh._package_home() against a filesystem walk using the
+# SAME predicate the map is built from, which cannot fail: breaking the
+# write-through for one module (or for 42 of the 45) left it green. So do the
+# thing instead of describing it — assign a sentinel to every shared name and
+# look for it in every module that was holding the old object.
+_holders = {}
 for _mn in _PKG_MODULES:
     _m = importlib.import_module(_mn)
     for _n, _v in vars(_m).items():
         if _n.startswith("__") or isinstance(_v, _types.ModuleType):
             continue                     # stdlib module objects are not app names
-        if hasattr(lh, _n) and getattr(lh, _n) is _v and _n not in _home:
-            _uncovered.append("%s (%s)" % (_n, _mn))
-chk("every re-exported package name is write-through", not _uncovered,
-    "%d uncovered: %s" % (len(_uncovered), _uncovered[:6]))
-chk("the map is not trivially empty", len(_home) > 10, str(len(_home)))
+        if hasattr(lh, _n) and getattr(lh, _n) is _v:
+            _holders.setdefault(_n, []).append(_m)
+
+_stale, _unrestored = [], []
+for _n, _mods in sorted(_holders.items()):
+    _orig = getattr(lh, _n)
+    _sent = object()
+    setattr(lh, _n, _sent)
+    for _m in _mods:
+        if vars(_m).get(_n, None) is not _sent:
+            _stale.append("%s (%s)" % (_n, _m.__name__))
+    setattr(lh, _n, _orig)
+    for _m in _mods:
+        if vars(_m).get(_n, None) is not _orig:
+            _unrestored.append("%s (%s)" % (_n, _m.__name__))
+
+chk("assigning lock_hunter.X reaches all %d modules holding X (%d names)"
+    % (len(_PKG_MODULES), len(_holders)), not _stale,
+    "%d did not see it: %s" % (len(_stale), _stale[:6]))
+chk("…and assigning the original back restores every one of them",
+    not _unrestored, "%d left patched: %s" % (len(_unrestored), _unrestored[:6]))
+chk("the shared-name set is not trivially small", len(_holders) > 100,
+    str(len(_holders)))
+chk("every module on disk was reached", len(_PKG_MODULES) >= 36,
+    str(len(_PKG_MODULES)))
 
 print("== the constants are restored ==")
 chk("APP_DIR is back under the home directory",

@@ -86,18 +86,34 @@ print("== rule 1: the service layer cannot see a widget ==")
 # allowed to draw.
 SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
 tree = ast.parse(SRC)
+# Every function, not only the top-level ones. Iterating tree.body skipped
+# every method of every class, so a widget call inside a service class was
+# exempt — and the GUI split still ahead will add more classes, not fewer.
 top, offenders = [], []
 for _p in _source.sources():
     if os.sep + "gui" + os.sep in _p:
         continue
-    for f in ast.parse(io.open(_p, encoding="utf-8").read()).body:
+    _base = os.path.basename(_p)
+    _tree = ast.parse(io.open(_p, encoding="utf-8").read())
+    # The GUI classes have not moved out of lock_hunter.py yet, and they are
+    # allowed to draw. Skip their bodies — everything else in the file, and
+    # every method of every OTHER class, is in scope.
+    _nodes = []
+    for _n in ast.iter_child_nodes(_tree):
+        if isinstance(_n, ast.ClassDef) and _n.name in GUI_CLASSES:
+            continue
+        _nodes.extend(ast.walk(_n))
+    for f in _nodes:
         if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
             top.append(f)
             hits = gui_refs(f)
             if hits:
-                offenders.append(("%s::%s" % (os.path.basename(_p), f.name), hits))
-chk("no top-level function references tkinter or a GUI class (%d checked)" % len(top),
+                offenders.append(("%s::%s" % (_base, f.name), hits))
+chk("no function anywhere references tkinter or a GUI class (%d checked)" % len(top),
     not offenders, str(offenders[:4]))
+chk("…and that is far more functions than the top-level-only walk saw",
+    len(top) > 380,
+    "%d functions" % len(top))
 
 print("== rule 2: the headless servers stay headless ==")
 # They moved into lockhunter/phone/ and lockhunter/walled/ in Phase 4, so look
@@ -210,14 +226,50 @@ else:
                          + ([n.module] if isinstance(n, ast.ImportFrom) and n.module else []))
                 for nm in names:
                     head = (nm or "").split(".")[0]
-                    if head in ("tkinter", "PIL") and not in_gui and head == "tkinter":
+                    # This read `if head in ("tkinter", "PIL") and not in_gui
+                    # and head == "tkinter"` — the trailing clause made the
+                    # PIL half unreachable, so the tuple was decoration. PIL
+                    # itself is fine outside the GUI (photo_scrub makes
+                    # thumbnails headlessly); PIL.ImageTk is not, because it
+                    # imports Tk. Name the real rule instead of a dead one.
+                    if not in_gui and (head == "tkinter"
+                                       or (nm or "").startswith("PIL.ImageTk")
+                                       or nm == "ImageTk"):
                         bad_tk.append("%s imports %s" % (rel, nm))
                     if head == "lock_hunter":
                         bad_cycle.append("%s imports the root shim" % rel)
-    chk("no module outside lockhunter/gui/ imports tkinter (%d modules)" % len(mods),
+    chk("no module outside lockhunter/gui/ imports tkinter or PIL.ImageTk (%d modules)"
+        % len(mods),
         not bad_tk, str(bad_tk[:4]))
     chk("nothing inside the package imports the root shim (no cycle)",
         not bad_cycle, str(bad_cycle[:4]))
+
+    # lockhunter/text/ is the pure-text layer: no network, no database, no
+    # probes. It stopped being one when urls.py imported
+    # lockhunter.marketplaces.probes for _canon_ebay_url, which made
+    # lockhunter/database.py - an importer of text.urls - unloadable without
+    # requests installed.
+    LEAF = "lockhunter/text/"
+    ALLOWED = ("lockhunter.text", "lockhunter.paths", "lockhunter.config",
+               "lockhunter.errors", "lockhunter.version")
+    bad_leaf = []
+    for path in mods:
+        rel = os.path.relpath(path, _paths.REPO_ROOT).replace(os.sep, "/")
+        if not rel.startswith(LEAF):
+            continue
+        for n in ast.walk(ast.parse(io.open(path, encoding="utf-8").read())):
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                names = ([a.name for a in n.names]
+                         + ([n.module] if isinstance(n, ast.ImportFrom)
+                            and n.module else []))
+                for nm in names:
+                    if not (nm or "").startswith("lockhunter"):
+                        continue
+                    if not any(nm == a or nm.startswith(a + ".")
+                               for a in ALLOWED):
+                        bad_leaf.append("%s imports %s" % (rel, nm))
+    chk("lockhunter/text/ imports nothing above itself", not bad_leaf,
+        str(sorted(set(bad_leaf))[:4]))
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))

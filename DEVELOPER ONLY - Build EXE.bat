@@ -117,6 +117,18 @@ echo Installing curl_cffi (browser-TLS for reliable searches)...
 pip install curl_cffi >>"%LOG%" 2>&1 && set "CURLCFFI_OK=1"
 if not defined CURLCFFI_OK echo   NOTE: curl_cffi did not install - searches will hit bot walls more often.
 
+REM --- v7.0.4: the preflight above proves each part of the package EXISTS;
+REM     it cannot tell that one of them is DAMAGED. A zero-byte module (an
+REM     antivirus emptied it, an extraction was interrupted) imports fine as
+REM     far as PyInstaller is concerned: rc stays 0, the warn- file says
+REM     nothing, this script prints SUCCESS, and the .exe dies on launch with
+REM     "Lock Hunter is missing part of itself". So import the app for real,
+REM     once, before spending two minutes freezing it. Importing is
+REM     side-effect free - it defines the GUI class but does not start it.
+echo Checking the app imports before building...
+python -c "import lock_hunter" >>"%LOG%" 2>&1
+if errorlevel 1 goto :import_failed
+
 echo Cleaning previous build output...
 if exist build rmdir /s /q build
 if exist dist rmdir /s /q dist
@@ -350,6 +362,17 @@ echo   is missing. It must contain net, text, marketplaces, phone, walled,
 echo   search, services and gui as well as the .py files at the top level.
 echo   Extract the whole zip / clone, not just part of it.
 >>"%LOG%" echo RESULT: lockhunter package incomplete
+pause
+exit /b 1
+
+:import_failed
+echo.
+echo   ERROR: the app does not import, so freezing it would produce an .exe
+echo   that cannot start. Every part of the lockhunter folder is present but
+echo   at least one of them is damaged, or a dependency did not install.
+echo   The log has been opened - its last lines say which.
+>>"%LOG%" echo RESULT: import lock_hunter failed - not building
+start "" "%LOG%"
 pause
 exit /b 1
 

@@ -9,8 +9,28 @@ if every route produces the same string.
 import re
 import urllib.parse
 
-from lockhunter.marketplaces.probes import _canon_ebay_url
 
+
+# Moved here from lockhunter/marketplaces/probes.py: canonicalising a URL
+# is text work, and the probe module imports requests. With the import the
+# other way round, lockhunter/text/ was not a leaf and lockhunter/database.py
+# - which imports this module - could not be loaded without requests
+# installed. tests/test_layering.py now enforces the direction.
+_EBAY_ITM_RE = re.compile(r"^https?://[^/]*\bebay\.[a-z.]+/itm/(?:[^/?]+/)?(\d+)",
+                          re.I)
+
+def _canon_ebay_url(url):
+    """One canonical URL per eBay item id.
+
+    The Browse API returns the marketplace host (www.ebay.de/itm/335284991123)
+    while the page scrape always writes www.ebay.com — so the SAME listing was
+    stored twice whenever API credentials were set, and counted twice in the
+    price history that drives the deal median. `listings.url` is UNIQUE, so
+    agreeing on one form is all it takes."""
+    m = _EBAY_ITM_RE.match(str(url or ""))
+    if m:
+        return f"https://www.ebay.com/itm/{m.group(1)}"
+    return str(url or "").split("?")[0]
 
 _TRACKING_PARAMS = re.compile(
     r"^(utm_.*|gclid|fbclid|msclkid|srsltid|ref|referrer|source|src|from|"

@@ -79,6 +79,18 @@ REM without --collect-all the exe can silently fall back to plain TLS.
 set "CURL_OPT="
 if defined CURLCFFI_OK set CURL_OPT=--collect-all curl_cffi
 
+REM --- v7.0.4: the preflight above proves each part of the package EXISTS;
+REM     it cannot tell that one of them is DAMAGED. A zero-byte module (an
+REM     antivirus emptied it, an extraction was interrupted) imports fine as
+REM     far as PyInstaller is concerned: rc stays 0, the warn- file says
+REM     nothing, this script prints SUCCESS, and the .exe dies on launch with
+REM     "Lock Hunter is missing part of itself". So import the app for real,
+REM     once, before spending two minutes freezing it. Importing is
+REM     side-effect free - it defines the GUI class but does not start it.
+echo Checking the app imports before building...
+python -c "import lock_hunter" >>"%LOG%" 2>&1
+if errorlevel 1 goto :import_failed
+
 echo Cleaning previous build output...
 REM Remove old build artifacts so each build is fresh and no stale exe lingers.
 if exist build rmdir /s /q build
@@ -263,6 +275,17 @@ echo         Extract.
 echo      4. Open the NEW folder that was created (not the zip).
 echo      5. Double-click  %~nx0  from inside that extracted folder.
 echo.
+pause
+exit /b 1
+
+:import_failed
+echo.
+echo   ERROR: the app does not import, so freezing it would produce an .exe
+echo   that cannot start. Every part of the lockhunter folder is present but
+echo   at least one of them is damaged, or a dependency did not install.
+echo   The log has been opened - its last lines say which.
+>>"%LOG%" echo RESULT: import lock_hunter failed - not building
+start "" "%LOG%"
 pause
 exit /b 1
 

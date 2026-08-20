@@ -47,6 +47,7 @@ from lockhunter.text.html_extract import (
     _jsonld_products, _ld_or_anchor, _mp_price_near, _mp_price_scan,
     _offer_price, _sanitize_title, _script_json_blobs,
 )
+from lockhunter.text.urls import _EBAY_ITM_RE, _canon_ebay_url
 from lockhunter.text.normalise import (
     _alias_variants, _fold, _lock_tokens, _match_tokens, _norm_posted_at,
     _norm_sizes, _origin_for_lock,
@@ -219,22 +220,6 @@ def _parse_ebay_search_loose(html):
         if len(out) >= 120:
             break
     return out
-
-_EBAY_ITM_RE = re.compile(r"^https?://[^/]*\bebay\.[a-z.]+/itm/(?:[^/?]+/)?(\d+)",
-                          re.I)
-
-def _canon_ebay_url(url):
-    """One canonical URL per eBay item id.
-
-    The Browse API returns the marketplace host (www.ebay.de/itm/335284991123)
-    while the page scrape always writes www.ebay.com — so the SAME listing was
-    stored twice whenever API credentials were set, and counted twice in the
-    price history that drives the deal median. `listings.url` is UNIQUE, so
-    agreeing on one form is all it takes."""
-    m = _EBAY_ITM_RE.match(str(url or ""))
-    if m:
-        return f"https://www.ebay.com/itm/{m.group(1)}"
-    return str(url or "").split("?")[0]
 
 def _parse_ebay_search_strict(html):
     """Classic 's-item' card markup: per-item chunks so fields can't bleed

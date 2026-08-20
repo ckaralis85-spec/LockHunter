@@ -66,7 +66,15 @@ def _materialize_embedded_asset(*parts):
     try:
         import base64
         import zlib
-        out_dir = os.path.join(APP_DIR, "assets")
+        # The literal home path, NOT APP_DIR. Baseline wrote here, and two
+        # other places still hard-code it: _refresh_stable_icons() in
+        # lockhunter/runtime.py and the icon refresh in lock_hunter.py.
+        # Using APP_DIR here made the three disagree the moment a test
+        # redirected APP_DIR — this one followed the redirect and the
+        # other two did not, so the icon was written to one place and
+        # read from another.
+        out_dir = os.path.join(os.path.expanduser("~"), ".lockhunter",
+                               "assets")
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, name)
         if not os.path.exists(out) or os.path.getsize(out) == 0:
@@ -85,9 +93,15 @@ def resource_path(*parts):
       1. sys._MEIPASS         (PyInstaller onefile temp-extract dir)
       2. dir of the .exe      (sys.executable, when frozen)
       3. the application root (the folder holding lock_hunter.py and assets/)
-      4. this package's own folder
-      5. current working dir
-      6. ~/.lockhunter/assets  (materialized from embedded data — always works)
+      4. current working dir
+      5. ~/.lockhunter/assets  (materialized from embedded data — always works)
+
+    Base 3 is what the pre-refactor file reached as
+    os.path.dirname(os.path.abspath(__file__)) — the same folder, because
+    lock_hunter.py sits at the application root. This package's OWN folder is
+    deliberately NOT a base: adding it made resource_path("assets.py") and
+    resource_path("gui", "dialogs.py") start resolving to source files that
+    the baseline never found.
     Returns the first path that exists; if none do, returns the best guess so
     callers' os.path.exists() checks still behave sensibly."""
     bases = []
@@ -97,7 +111,6 @@ def resource_path(*parts):
     if getattr(sys, "frozen", False):
         bases.append(os.path.dirname(os.path.abspath(sys.executable)))
     bases.append(APP_ROOT)
-    bases.append(_PKG_DIR)
     bases.append(os.getcwd())
     tried = []
     for base in bases:

@@ -50,14 +50,37 @@ def _incomplete_install(_e):                         # pragma: no cover
     packaging message would fire first and send someone whose pip install
     failed off to re-extract a zip that was never the problem. So say which
     it is.
+
+    BOTH messages go through _say(). A PyInstaller --windowed build has no
+    console, and on Windows that means sys.stderr is None, not a sink: an
+    unguarded sys.stderr.write() there raises AttributeError from inside the
+    handler and the user gets the crash dialog this function exists to
+    prevent, with exit code 1 instead of 2. So the dialog is tried first and
+    the stderr write is guarded.
     """
+    def _say(_text, _title):
+        try:
+            import tkinter as _tk_err
+            from tkinter import messagebox as _mb_err
+            _r = _tk_err.Tk()
+            _r.withdraw()
+            _mb_err.showerror(_title, _text)
+            _r.destroy()
+        except Exception:
+            pass
+        try:
+            if _sys.stderr is not None:
+                _sys.stderr.write(_text + "\n")
+        except Exception:
+            pass
+        raise SystemExit(2)
+
     _missing = getattr(_e, "name", "") or ""
     if _missing and _missing.split(".")[0] != "lockhunter":
-        _sys.stderr.write(
-            "Lock Hunter needs a package that is not installed: %s\n\n"
-            "    pip install -r requirements.txt\n\n"
-            "(python: %s)\n" % (_missing, _e))
-        raise SystemExit(2)
+        _say("Lock Hunter needs a package that is not installed: %s\n\n"
+             "    pip install -r requirements.txt\n\n"
+             "(python: %s)" % (_missing, _e),
+             "Lock Hunter - missing dependency")
     # v7.0.3: lock_hunter.py is no longer self-contained. If the lockhunter\
     # folder is not beside it, say so in words. The bare ModuleNotFoundError
     # this replaces reached a real user as a PyInstaller crash dialog reading
@@ -84,17 +107,7 @@ def _incomplete_install(_e):                         # pragma: no cover
         "cannot start and carries no version information.\n\n"
         "(python: %s)" % _e
     )
-    try:
-        import tkinter as _tk_err
-        from tkinter import messagebox as _mb_err
-        _r = _tk_err.Tk()
-        _r.withdraw()
-        _mb_err.showerror("Lock Hunter - incomplete installation", _msg)
-        _r.destroy()
-    except Exception:
-        pass
-    _sys.stderr.write(_msg + "\n")
-    raise SystemExit(2)
+    _say(_msg, "Lock Hunter - incomplete installation")
 
 
 # The version number, and NOTHING else. This import is deliberately narrow and
@@ -308,7 +321,7 @@ try:
     from lockhunter.prefs import _SHIPTO                  # noqa: E402
     from lockhunter.marketplaces.probes import (           # noqa: E402
         BAZAAR_DATA_URLS, EBAY_BROWSE_URL, EBAY_OAUTH_URL, EBAY_SCOPE,
-        ORIGIN_EBAY, ORIGIN_EBAY_MKT, _EBAY_GLOBAL, _EBAY_ITM_RE,
+        ORIGIN_EBAY, ORIGIN_EBAY_MKT, _EBAY_GLOBAL,
         _EBAY_MKT_GLOBAL, _EBAY_MKT_META, _EBAY_REWRITE_MARKERS,
         _EBAY_ZERO_COUNT_RE, _FB_CORE, _FB_HEADERS, _FB_MARKETS,
         _FB_MAX_MARKETS, _FB_MAX_PER_HOUR, _FB_ORIGIN_PREF, _FB_TIMEOUT,
@@ -317,7 +330,7 @@ try:
         _PROBE_STATS, _PROBE_STATS_LOCK, _YJP_SESS, _bazaar_cache,
         _bazaar_dataset, _bazaar_fetch_one, _bz_belt, _bz_lock_id,
         _bz_lockname, _bz_make, _bz_model, _bz_price, _bz_profile_url,
-        _bz_seller, _bz_url, _canon_ebay_url, _discover_bazaar_feed,
+        _bz_seller, _bz_url, _discover_bazaar_feed,
         _ebay_api_params, _ebay_credentials, _ebay_cut_rewrite, _ebay_get,
         _ebay_session, _ebay_ships_to, _ebay_token, _ebay_token_cache,
         _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
@@ -489,7 +502,8 @@ try:
         _display_location,
     )
     from lockhunter.text.urls import (                    # noqa: E402
-        _TRACKING_PARAMS, _canon_listing_url, _pkey,
+        _EBAY_ITM_RE, _TRACKING_PARAMS, _canon_ebay_url, _canon_listing_url,
+        _pkey,
     )
     from lockhunter.text.search_terms import (            # noqa: E402
         _CATALOG_OVERRIDES, _broaden_lock_name, _search_terms,

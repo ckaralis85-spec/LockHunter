@@ -26,6 +26,7 @@ Exit code is 0 only if nothing failed. Skips do not fail the run, but they
 are counted and listed, so "green" never quietly means "nothing ran".
 """
 import argparse
+import io
 import os
 import re
 import shutil
@@ -145,6 +146,7 @@ def ensure_display():
 
 
 OK_RE = re.compile(r"^\s*(?:\[ok\]|ok\s)", re.M)
+FAIL_RE = re.compile(r"^\s*(?:\[FAIL\]|FAIL\b|ok?FAIL)", re.M)
 
 
 def parse_result(out, rc):
@@ -169,8 +171,31 @@ def parse_result(out, rc):
             p, f = int(m.group("cases")), int(m.group("mm"))
         if rc != 0 and f == 0:
             f = 1                      # printed green but exited non-zero
+        # A suite that claims to pass while printing [FAIL] lines is lying, and
+        # a suite reduced to a single `print("RESULT: ALL PASS")` contributes
+        # zero checks. Both used to be counted green.
+        n_fail_lines = len(FAIL_RE.findall(out))
+        if f == 0 and n_fail_lines:
+            f = n_fail_lines
+            return p, f, "%s  (but printed %d [FAIL] line(s))" % (m.group(0),
+                                                                 n_fail_lines)
+        if p == 0 and f == 0:
+            return 0, 1, "claimed to pass but reported 0 checks"
         return p, f, m.group(0)
     return (0, 1, "no RESULT line — a suite that says nothing is not a pass") if rc == 0 else (0, 1, "no RESULT line, rc=%d" % rc)
+
+
+def stub_capable(path):
+    """True if the suite pulls in tests/_bootstrap, which supplies a stub
+    tkinter. Such a suite runs perfectly well on an interpreter with no Tk —
+    and every refactor tripwire (move_audit, test_entrypoints, test_layering,
+    test_public_surface, test_kernel) is one of them. A blanket "no tkinter ->
+    skip" gate took all of them out on such a machine and still exited 0, so
+    the estate could report a clean green having checked nothing."""
+    try:
+        return "_bootstrap" in io.open(path, encoding="utf-8").read()
+    except Exception:
+        return False
 
 
 def main():
@@ -257,8 +282,8 @@ def main():
             skipped.append((name, "needs playwright")); continue
         if needs_disp and not disp:
             skipped.append((name, "needs a display")); continue
-        if not is_node and not has_tk:
-            skipped.append((name, "needs tkinter")); continue
+        if not is_node and not has_tk and not stub_capable(path):
+            skipped.append((name, "needs real tkinter")); continue
 
         cmd = [node, path] if is_node else [py, path]
         cwd = PHONE if rel.startswith("phonepage/") else REPO
