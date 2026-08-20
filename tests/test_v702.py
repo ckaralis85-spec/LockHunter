@@ -333,6 +333,14 @@ chk("B26: README.txt no longer calls onedir 'the recommended path'", "This is th
 hi = open(os.path.join(_paths.RELEASE_DIR, "HOW-TO-INSTALL.md"), encoding="utf-8").read()
 chk("B26: HOW-TO-INSTALL no longer tells exe users to ignore the zips outright", "Ignore those" not in hi and "chrome-extension" in hi)
 chk("B26: setup dialog says where the folder comes from", "If you only downloaded LockHunter.exe" in src)
-chk("VERSION 7.0.3", lh.VERSION == "7.0.3")
+# Pinned to a literal until v7.0.4, which meant every release bumped a test
+# that was never about the number: this suite covers the v7.0.2 changes, so
+# what it actually wants to know is that we are at or past them — and that
+# the version has exactly one home.
+import lockhunter.version as _lhver
+chk("VERSION comes from lockhunter/version.py", lh.VERSION == _lhver.VERSION,
+    f"{lh.VERSION!r} vs {_lhver.VERSION!r}")
+chk("VERSION is at or past the 7.0.2 this suite covers",
+    tuple(int(x) for x in lh.VERSION.split(".")) >= (7, 0, 2), lh.VERSION)
 print(f"\nRESULT: {P} passed, {F} failed")
 sys.exit(1 if F else 0)

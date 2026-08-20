@@ -157,6 +157,101 @@ for alias, canon_expected in [("Mul-T-Lock C10", "mtl"), ("MTL C10", "mtl")]:
     chk(f"alias canon {alias}", canon_expected in toks, f"got {toks}")
 chk("alias variants MTL", any("mtl" in v or "mult" in v for v in lh._alias_variants("Mul-T-Lock C10")))
 
+# An alias only counts when it stands alone. Every case below was generated
+# for real by a live batch hunt before v7.0.4: 'kaba' matched inside 'Dekaba'
+# and the app searched eBay for "dedormakaba guard"; the two-letter 'zi'
+# (Zeiss Ikon) matched inside any name containing those letters.
+for name, forbidden in [
+        ("Dekaba Guard", "dormakaba"),
+        ("Mauer Red Line G / Dekaba Guard", "dormakaba"),
+        ("Zieher 5", "zeiss"),
+        ("Ezio", "zeiss"),
+        ("Vizio Bar", "zeiss"),
+        ("Passa 100", "assaabloy"),
+        ("Burglar Buster", "wachter"),
+        ("Protec 20", "abloy"),          # 'protec 2' must not match 'protec 20'
+]:
+    got = lh._alias_variants(name)
+    chk(f"alias needs a word boundary: {name}",
+        not any(forbidden in v for v in got), f"got {got}")
+
+# the real brands still expand
+for name, wanted in [("Kaba 8", "dormakaba"), ("S&G 8077", "sargent greenleaf"),
+                     ("CAWI 2870", "wittkopp"), ("ASSA 600", "assa abloy"),
+                     ("Burg-Wachter 500", "waechter"),
+                     ("Zeiss Ikon N", "zi ikon")]:
+    got = lh._alias_variants(name)
+    chk(f"alias still expands: {name}", any(wanted in v for v in got), f"got {got}")
+
+# _ALIAS_INDEX is built from sets, so an unsorted walk gives a different four
+# variants every launch. The s&g group has 6 members and the burg group 7,
+# both over the cap of 4 — so that is the group that actually drifted.
+chk("alias variants are deterministic",
+    all(lh._alias_variants("S&G 8077") == lh._alias_variants("S&G 8077")
+        for _ in range(3)))
+chk("alias variants keep the long spellings when the group overflows",
+    lh._alias_variants("S&G 8077")[0].startswith("sargent"),
+    f"got {lh._alias_variants('S&G 8077')}")
+
+# --------------------------------------------- eBay's no-result substitute grid
+# eBay never returns an empty search page: a query it cannot match comes back
+# as a full grid of substitutes under a "0 results" / "results matching fewer
+# words" banner, every one with a real /itm/ link. Parsing those was the source
+# of parsed=120 on locks eBay does not stock, and of the junk that buried the
+# short-name searches ('Bond', 'Eclipse', 'Segal') in the live logs.
+def _ebay_card(iid, title, price="US $10.00"):
+    return ('<li class="s-item s-item__pl-on-bottom">'
+            '<a href="https://www.ebay.com/itm/%s">'
+            '<div class="s-item__title">%s</div>'
+            '<span class="s-item__price">%s</span></a></li>' % (iid, title, price))
+
+_real = _ebay_card("111111111111", "Abloy PL 350 padlock")
+_subs = "".join(_ebay_card("22222222222%d" % i, "Unrelated brass padlock %d" % i)
+                for i in range(9))
+
+# 1. a page whose count heading says zero: everything on it is a substitute
+for heading in ('<h1 class="srp-controls__count-heading">'
+                '<span class="BOLD">0</span> results for lock</h1>',
+                '<h1 class="srp-controls__count-heading">0 Ergebnisse</h1>',
+                '<h1 class="srp-controls__count-heading">&nbsp;0 r\u00e9sultats</h1>'):
+    page = "<html>" + heading + _subs + "</html>"
+    chk("eBay zero-result page parses to nothing (%s)" % heading[42:60],
+        lh._parse_ebay_search(page) == [], "got %d" % len(lh._parse_ebay_search(page)))
+    chk("eBay zero-result reason is logged (%s)" % heading[42:60],
+        lh._parse_ebay_search_diag(page)[1] == "zero-results")
+
+# a real count must never be read as zero
+for heading in ('<h1 class="srp-controls__count-heading">10 results</h1>',
+                '<h1 class="srp-controls__count-heading">1.234 Ergebnisse</h1>',
+                '<h1 class="srp-controls__count-heading">0.0 nonsense</h1>'):
+    chk("eBay real count is not zero (%s)" % heading[42:58],
+        not lh._ebay_zero_results("<html>" + heading + _subs + "</html>"))
+
+# 2. genuine hits ABOVE the marker survive; the substitute grid below is cut
+for marker in ('<div class="srp-river-answer srp-river-answer--REWRITE_START">',
+               '<div class="srp-river-answer srp-river-answer--NULL_SEARCH">',
+               '<div class="srp-save-null-search__heading">'):
+    page = "<html>" + _real + marker + _subs + "</html>"
+    got = lh._parse_ebay_search(page)
+    chk("eBay substitute grid cut at %s" % marker[38:60],
+        len(got) == 1 and got[0][0] == "Abloy PL 350 padlock", "got %r" % (got,))
+    chk("eBay cut is reported at %s" % marker[38:60],
+        lh._parse_ebay_search_diag(page)[1].startswith("cut@"),
+        lh._parse_ebay_search_diag(page)[1])
+
+# 3. a healthy page is untouched — the cut must not cost a single real listing
+_healthy = "<html>" + _real + _subs + "</html>"
+chk("eBay healthy page keeps every card",
+    len(lh._parse_ebay_search(_healthy)) == 10,
+    "got %d" % len(lh._parse_ebay_search(_healthy)))
+chk("eBay healthy page reports no cut",
+    lh._parse_ebay_search_diag(_healthy)[1] == "")
+chk("eBay cut helper is a no-op without a marker",
+    lh._ebay_cut_rewrite(_healthy) == (_healthy, ""))
+chk("eBay parsers survive empty input",
+    lh._parse_ebay_search("") == [] and lh._parse_ebay_search(None) == []
+    and lh._ebay_zero_results(None) is False)
+
 # ---------------------------------------------------------------- price parsing
 price_cases = [
     ("8,5", "EUR", 8.5), ("12,5", "EUR", 12.5), ("10,50", "EUR", 10.5),

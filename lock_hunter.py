@@ -936,13 +936,77 @@ ORIGIN_EBAY = {
 }
 _EBAY_GLOBAL = ["www.ebay.com", "www.ebay.co.uk", "www.ebay.de"]
 
+# eBay's zero-result pages are NOT empty. When a query matches nothing, the
+# page comes back as a full grid of SUBSTITUTES under a "0 results found" /
+# "Results matching fewer words" banner, and every substitute carries a real
+# /itm/ link — so the parser happily reads 120 of them. A live batch hunt
+# logged parsed=120 for 'Elzett X11', 'Hori Trident', 'JPM Quartz UP' and
+# 'Mindy AF 8-50 smiley dimple padlock', none of which eBay had at all. For a
+# distinctive name the token filter absorbs it; for a short or dictionary-word
+# lock name ('Bond', 'Eclipse', 'Segal', 'Norman') enough of the substitute
+# grid survives the filter to bury the real finds — this is where the hundreds
+# of junk rows on those searches came from.
+#
+# eBay marks the boundary with a CSS CLASS, not with prose, so both checks
+# below are locale-proof: the same markers appear on .com, .de, .co.uk, .fr.
+# Both fail SAFE — an unrecognised layout simply means no cut and the old
+# behaviour, never a lost real listing.
+_EBAY_REWRITE_MARKERS = ("REWRITE_START", "srp-save-null-search",
+                         "NULL_SEARCH")
+# "0 results" in the count heading. The negative lookahead keeps a real count
+# that merely starts with a zero-ish run ("0" is only a zero when nothing
+# numeric follows it) from being read as none.
+_EBAY_ZERO_COUNT_RE = re.compile(
+    r'srp-controls__count-heading[^>]*>(?:\s|&nbsp;|&#160;|<[^>]+>)*'
+    r'0(?![\d.,\u00a0])', re.I)
+
+
+def _ebay_zero_results(html):
+    """True when eBay's own count heading says this search found nothing.
+    Everything with an /itm/ link on such a page is a substitute."""
+    return bool(_EBAY_ZERO_COUNT_RE.search(html or ""))
+
+
+def _ebay_cut_rewrite(html):
+    """(html, marker) truncated at eBay's substitute-grid marker.
+
+    Real results sit ABOVE the marker and are kept, which is what makes this
+    safe on a page that found two genuine hits and then padded the rest —
+    those two still parse. `marker` is "" when nothing was cut."""
+    text = html or ""
+    best, hit = None, ""
+    for mark in _EBAY_REWRITE_MARKERS:
+        i = text.find(mark)
+        if i != -1 and (best is None or i < best):
+            best, hit = i, mark
+    if best is None:
+        return text, ""
+    return text[:best], hit
+
+
+def _parse_ebay_search_diag(html):
+    """_parse_ebay_search plus a short reason string for the saved log.
+
+    Reason is "" on a normal page, "zero-results" when eBay said it found
+    nothing, or "cut@<marker>" when the substitute grid was trimmed off."""
+    if _ebay_zero_results(html):
+        return [], "zero-results"
+    text, marker = _ebay_cut_rewrite(html)
+    items = _parse_ebay_search_strict(text)
+    if not items:
+        items = _parse_ebay_search_loose(text)
+    return items, ("cut@" + marker if marker else "")
+
+
 def _parse_ebay_search(html):
     """Extract (title, price, item_url) tuples from an eBay search-results
     page. Tries the classic 's-item' card markup first; if that yields
     nothing (eBay ships newer layouts too), falls back to a looser pass that
-    keys off /itm/ links directly."""
-    items = _parse_ebay_search_strict(html)
-    return items if items else _parse_ebay_search_loose(html)
+    keys off /itm/ links directly.
+
+    eBay's no-result substitute grid is dropped before either parser runs —
+    see _ebay_cut_rewrite."""
+    return _parse_ebay_search_diag(html)[0]
 
 def _parse_ebay_search_loose(html):
     """Layout-robust fallback. eBay ships several search-result card designs
@@ -1277,16 +1341,21 @@ def search_ebay_direct(lock_name, status_cb, deep=False, origin=""):
                 status_cb(f"  {dom}: HTTP {st or 'no response'} "
                           "on search page")
                 continue
-            items = _parse_ebay_search(text)
+            items, why = _parse_ebay_search_diag(text)
             n_img = sum(1 for it in items if len(it) > 3 and it[3])
             n_price = sum(1 for it in items if it[1])
             _log_diag(diag + f", parsed={len(items)}, imgs={n_img}"
-                             f", prices={n_price}")
+                             f", prices={n_price}"
+                           + (f", {why}" if why else ""))
             # If eBay served listings (itm_links=yes) but the parser got no
             # titles — OR got titles but no photos — dump a cleaned sample of
             # the card markup around the first /itm/ link so the exact
             # structure (and image tag) is visible in the saved log.
-            if has_itm and (not items or n_img == 0):
+            # `why` means the emptiness is already explained (eBay found
+            # nothing and padded the page with substitutes), so no sample:
+            # otherwise every no-result query would dump 1.6KB of eBay's
+            # fallback grid into the log, which is most queries.
+            if has_itm and not why and (not items or n_img == 0):
                 _im = re.search(r'/itm/\d{9,}', text)
                 if _im:
                     _s = text[max(0, _im.start() - 200): _im.start() + 1700]
@@ -1912,19 +1981,45 @@ def _alias_variants(term):
     """Yield query variants of a term where a recognized brand alias is
     swapped for its siblings (e.g. 'Mul-T-Lock C10' -> 'MTL C10'). The longest
     matching alias phrase wins so multi-word brands substitute cleanly. Capped
-    to keep request counts sane."""
+    to keep request counts sane.
+
+    BOUNDARY-GUARDED, exactly like _canon_aliases: an alias only counts when
+    it stands alone as a word. Until v7.0.4 this matched bare substrings, so
+    'kaba' fired inside 'Dekaba Guard' and the app really did search for
+    'dedormakaba guard'; the two-letter 'zi' (Zeiss Ikon) matched inside any
+    name containing those letters, turning 'Zieher 5' into 'zeisseher 5'.
+    Both were seen in a live batch hunt.
+
+    Deterministic: aliases are ranked longest-first with an alphabetical tie
+    break, and siblings are substituted in sorted order, so the capped list
+    is the SAME in every process. _ALIAS_INDEX is built from sets, whose
+    iteration order is not stable across runs — the same reason _ALIAS_CANON
+    sorts. Without this the s&g (6) and burg (7) groups overflow the cap of 4
+    and a different subset got searched each launch.
+
+    Siblings are ordered LONGEST FIRST because that is also the better search:
+    the expanded spellings ('sargent greenleaf') are what sellers type and are
+    distinctive, while the short ones ('sng', 'zi', 'burg') are the initialisms
+    that drag in unrelated listings. When a group overflows the cap it is the
+    junk-generating end that gets dropped."""
     low = _fold(term)
     out = []
-    for alias in sorted(_ALIAS_INDEX, key=len, reverse=True):
-        if alias and alias in low:
-            for sib in _ALIAS_INDEX[alias]:
-                if sib == alias:
-                    continue
-                variant = re.sub(re.escape(alias), sib, low, count=1)
-                variant = re.sub(r"\s+", " ", variant).strip()
-                if variant and variant not in out:
-                    out.append(variant)
-            break
+    for alias in sorted(_ALIAS_INDEX, key=lambda a: (-len(a), a)):
+        if not alias:
+            continue
+        pat = r"(?<![a-z0-9])" + re.escape(alias) + r"(?![a-z0-9])"
+        if not re.search(pat, low):
+            continue
+        for sib in sorted(_ALIAS_INDEX[alias], key=lambda s: (-len(s), s)):
+            if sib == alias:
+                continue
+            # replacement via a lambda so a sibling containing \ or & is
+            # never read as a backreference
+            variant = re.sub(pat, lambda _m, _s=sib: _s, low, count=1)
+            variant = re.sub(r"\s+", " ", variant).strip()
+            if variant and variant not in out:
+                out.append(variant)
+        break
     return out[:4]
 
 

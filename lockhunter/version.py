@@ -12,4 +12,4 @@ PATCH and MINOR only run 1-9, so the sequence rolls over like this:
 i.e. after x.N.9 go to x.(N+1).1, and after x.9.9 go to (x+1).1.1.
 """
 
-VERSION = "7.0.3"
+VERSION = "7.0.4"

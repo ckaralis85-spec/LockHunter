@@ -2,7 +2,7 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v7.0.3         (lock_hunter.py)
+ Desktop app  : Lock Hunter v7.0.4         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
  Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
  This README  : 2026-08-19
@@ -770,7 +770,7 @@ touches your collection.
 (End users can ignore this section.)
 
 RUN FROM SOURCE - see section 2 B. The program is
-lock_hunter.py PLUS the lockhunter\ folder beside it (v7.0.3
+lock_hunter.py PLUS the lockhunter\ folder beside it (v7.0.4
 moved the version number and the embedded icon data there, and
 more will follow) - keep them together, the .py alone will not
 run. lockhunter_phone.html is the phone page it serves;
@@ -815,6 +815,27 @@ label unique - the site-health tracking keys on it.
 ------------------------------------------------------------
  15. WHAT'S NEW
 ------------------------------------------------------------
+
+v7.0.4 (desktop) + phone page v1.9.0 - 2026-08-19
+
+  Two search faults found in a live batch hunt.
+  * Brand nicknames were being matched INSIDE other words.
+    "Dekaba Guard" contains the letters k-a-b-a, so Lock
+    Hunter helpfully searched for "dedormakaba guard"; the
+    two-letter Zeiss Ikon nickname turned "Zieher 5" into
+    "zeisseher 5". A nickname now only counts when it stands
+    on its own. The real swaps (Kaba to dormakaba, CAWI to
+    Wittkopp, S&G to Sargent & Greenleaf) are unchanged, and
+    when a brand has more spellings than there is room for,
+    the full ones are kept instead of the initials.
+  * eBay never returns an empty page. When it has nothing for
+    your lock it fills the page with OTHER items under a
+    "0 results - here are some suggestions" banner, and Lock
+    Hunter was reading all 120 of them as if they were finds.
+    Harmless for a lock with a distinctive name; for a lock
+    called "Bond" or "Eclipse" it was most of what you saw.
+    Those suggestion grids are now ignored. Real results on a
+    page that has some are still kept.
 
 v7.0.3 (desktop) + phone page v1.9.0 - 2026-08-19
 
