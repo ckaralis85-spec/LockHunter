@@ -22,6 +22,7 @@ Nothing tested these before, and both are load-bearing:
 
 Run: python tests/test_entrypoints.py
 """
+import ast
 import hashlib
 import io
 import os
@@ -126,15 +127,48 @@ for _bat in ("DEVELOPER ONLY - Build EXE.bat", "Install LockHunter.bat"):
     chk("%s is CRLF, as Windows needs" % _bat,
         b"\r\n" in io.open(os.path.join(_paths.REPO_ROOT, _bat), "rb").read())
 
-# and every sub-package must be reachable through the import guard, so a
-# missing one produces the message rather than a traceback
-_guard = SRC[:SRC.index("except Exception as _e:")]
-chk("the guard catches more than ImportError",
+# and every sub-package must be reachable through an import guard, so a
+# missing one produces the message rather than a traceback.
+#
+# This used to slice the source at the first "except Exception as _e:" and
+# look for the imports in the text before it. That silently stopped testing
+# anything the moment the guards were split in two (the version number is now
+# imported by itself, first, so the argv fast paths can run before the rest of
+# the package is touched) — the slice landed on the narrow guard and every
+# sub-package "failed". Walk the syntax tree instead: find EVERY top-level
+# try/except that calls _incomplete_install, and collect what it imports.
+def _guarded_imports(src):
+    """Module names imported inside a top-level guard that ends in
+    _incomplete_install(). Returns (names, guard_count)."""
+    names, guards = set(), 0
+    for node in ast.parse(src).body:
+        if not isinstance(node, ast.Try):
+            continue
+        calls = {getattr(c.func, "id", None)
+                 for h in node.handlers for c in ast.walk(h)
+                 if isinstance(c, ast.Call)}
+        if "_incomplete_install" not in calls:
+            continue
+        guards += 1
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Import):
+                names.update(a.name for a in sub.names)
+            elif isinstance(sub, ast.ImportFrom) and sub.module:
+                names.update("%s.%s" % (sub.module, a.name) for a in sub.names)
+                names.add(sub.module)
+    return names, guards
+
+
+_guarded, _nguards = _guarded_imports(SRC)
+chk("there is more than one import guard", _nguards >= 2, "%d found" % _nguards)
+chk("the guards catch more than ImportError",
     "except Exception as _e:" in SRC and "except ImportError as _e:" not in SRC)
+chk("the version number is imported inside a guard",
+    "lockhunter.version.VERSION" in _guarded or "lockhunter.version" in _guarded)
 for _sub in _subpkgs:
     chk("the import guard covers lockhunter.%s" % _sub,
-        ("import lockhunter.%s." % _sub) in _guard,
-        "nothing under lockhunter.%s is imported inside the guard" % _sub)
+        any(n.startswith("lockhunter.%s." % _sub) for n in _guarded),
+        "nothing under lockhunter.%s is imported inside a guard" % _sub)
 
 print("== the version literal package_release.bat scrapes ==")
 starts = [l for l in VSRC.splitlines() if l.startswith("VERSION = ")]
@@ -218,6 +252,69 @@ if r2.returncode == 0:
 r3 = subprocess.run([sys.executable, "-c", "import tkinter"],
                     capture_output=True, env=dict(os.environ, PYTHONPATH=shadow))
 chk("(control) the shadow does block a real tkinter import", r3.returncode != 0)
+
+print("== both helpers run with NO third-party package installed at all ==")
+# The property this pins is stronger than "no Tk", and it is the one that
+# actually broke: the build .bat runs these two helpers BEFORE the .exe
+# exists, on whatever interpreter is on PATH. A refactor that moved the wide
+# `import lockhunter.<everything>` block above the argv fast paths made both
+# of them import requests/curl_cffi/PIL, so a machine with none of them
+# installed got "missing a required library" and exit 2 — from a helper whose
+# whole job is to write a text file. Nothing in the estate noticed, because
+# every machine that runs the estate HAS the dependencies.
+#
+# The shadow list is derived from requirements.txt, so adding a dependency
+# without thinking about the build helpers fails here rather than on a user's
+# build machine.
+_DIST_TO_IMPORT = {"requests": "requests", "pillow": "PIL",
+                   "openpyxl": "openpyxl", "curl_cffi": "curl_cffi",
+                   "pystray": "pystray"}
+_reqs = []
+for _ln in io.open(os.path.join(_paths.REPO_ROOT, "requirements.txt"),
+                   encoding="utf-8"):
+    _ln = _ln.split("#")[0].strip()
+    if _ln:
+        _reqs.append(re.split(r"[<>=!\[]", _ln)[0].strip().lower())
+_unmapped = sorted(d for d in _reqs if d not in _DIST_TO_IMPORT)
+chk("every requirements.txt entry is in the shadow map", not _unmapped,
+    "unmapped: %s — add it to _DIST_TO_IMPORT" % _unmapped)
+
+nodeps = os.path.join(tmp, "nodeps")
+os.makedirs(nodeps, exist_ok=True)
+_shadowed = sorted({_DIST_TO_IMPORT[d] for d in _reqs if d in _DIST_TO_IMPORT}
+                   | {"tkinter"})
+for _mod in _shadowed:
+    io.open(os.path.join(nodeps, _mod + ".py"), "w").write(
+        "raise ImportError('%s deliberately unavailable in this test')\n" % _mod)
+env2 = {"PYTHONPATH": nodeps}
+chk("shadowing %d modules" % len(_shadowed), bool(_shadowed), str(_shadowed))
+
+r4 = run_entry(["--write-version-file", os.path.join(tmp, "v3.txt")], env=env2)
+chk("--write-version-file works with no third-party packages",
+    r4.returncode == 0, "exit %s: %s" % (r4.returncode, (r4.stdout + r4.stderr)[-300:]))
+if r4.returncode == 0:
+    chk("…and the version file is still byte-identical",
+        io.open(os.path.join(tmp, "v3.txt"), "rb").read() ==
+        io.open(os.path.join(tmp, "v2.txt"), "rb").read())
+
+r5 = run_entry(["--extract-icon", os.path.join(tmp, "i3.ico")], env=env2)
+chk("--extract-icon works with no third-party packages",
+    r5.returncode == 0, "exit %s: %s" % (r5.returncode, (r5.stdout + r5.stderr)[-300:]))
+if r5.returncode == 0:
+    chk("…and the icon is still byte-identical",
+        io.open(os.path.join(tmp, "i3.ico"), "rb").read() ==
+        io.open(os.path.join(GOLDEN, "extracted_icon.expected.ico"), "rb").read())
+
+# and prove each shadow really would have bitten
+_bit = []
+for _mod in _shadowed:
+    _r = subprocess.run([sys.executable, "-c", "import " + _mod],
+                        capture_output=True,
+                        env=dict(os.environ, PYTHONPATH=nodeps))
+    if _r.returncode == 0:
+        _bit.append(_mod)
+chk("(control) every shadow blocks its real module", not _bit,
+    "these imported anyway: %s" % _bit)
 
 print("== the project's GitHub identity is stated once and consistently ==")
 # GITHUB_REPO drives the daily update check, the Help links and the issues

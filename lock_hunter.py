@@ -97,8 +97,107 @@ def _incomplete_install(_e):                         # pragma: no cover
     raise SystemExit(2)
 
 
+# The version number, and NOTHING else. This import is deliberately narrow and
+# deliberately first, because the two argv fast paths below it are build
+# helpers that run BEFORE the .exe exists, on a machine that may have no
+# third-party packages installed at all. "DEVELOPER ONLY - Build EXE.bat" calls
+#
+#     python lock_hunter.py --write-version-file "version_info.txt"
+#     python lock_hunter.py --extract-icon "_built_icon.ico"
+#
+# and both must succeed with nothing but the standard library. Importing the
+# whole package up here instead dragged requests / curl_cffi / PIL in with it,
+# so a machine that only needed to write a text file got "missing a required
+# library" and exit 2, and the build stopped on a message about a broken
+# install. lockhunter.version, lockhunter.assets and lockhunter.config are
+# stdlib-only by design; tests/test_entrypoints.py runs both fast paths with
+# every third-party import blocked, so this cannot quietly regress again.
 try:
-    # EVERY part of the package is imported here, not just version, so that
+    from lockhunter.version import VERSION
+except Exception as _e:                         # pragma: no cover
+    _incomplete_install(_e)
+
+
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import sqlite3
+import sys
+import threading
+import time
+import traceback
+import queue
+import datetime
+import webbrowser
+import urllib.parse
+import concurrent.futures
+
+# Headless build helper: `python lock_hunter.py --write-version-file [out.txt]`
+# emits a PyInstaller VSVersionInfo file so the built .exe carries proper
+# Windows version metadata (CompanyName / ProductName / FileVersion). Bare
+# PyInstaller onefile exes with NO version resource are a classic antivirus /
+# Safe-Browsing heuristic trigger; embedding real metadata (plus code signing)
+# is one of the main mitigations.
+if __name__ == "__main__" and len(sys.argv) > 1 \
+        and sys.argv[1] == "--write-version-file":
+    _out = sys.argv[2] if len(sys.argv) > 2 else "version_info.txt"
+    _p = (VERSION.split(".") + ["0", "0", "0"])[:3]
+    _t = "({0}, {1}, {2}, 0)".format(*(int(x or 0) for x in _p))
+    _vi = (
+        "VSVersionInfo(\n"
+        "  ffi=FixedFileInfo(\n"
+        "    filevers=" + _t + ", prodvers=" + _t + ",\n"
+        "    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,\n"
+        "    subtype=0x0, date=(0, 0)),\n"
+        "  kids=[\n"
+        "    StringFileInfo([StringTable('040904B0', [\n"
+        "      StringStruct('CompanyName', 'Lock Hunter (open source)'),\n"
+        "      StringStruct('FileDescription',\n"
+        "                   'Lock Hunter - LPU lock marketplace search'),\n"
+        "      StringStruct('FileVersion', '" + VERSION + "'),\n"
+        "      StringStruct('InternalName', 'LockHunter'),\n"
+        "      StringStruct('OriginalFilename', 'LockHunter.exe'),\n"
+        "      StringStruct('ProductName', 'Lock Hunter'),\n"
+        "      StringStruct('ProductVersion', '" + VERSION + "'),\n"
+        "      StringStruct('LegalCopyright',\n"
+        "                   'MIT License - "
+        "github.com/ckaralis85-spec/LockHunter')])]),\n"
+        "    VarFileInfo([VarStruct('Translation', [1033, 1200])])])\n")
+    with open(_out, "w", encoding="ascii") as _f:
+        _f.write(_vi)
+    sys.exit(0)
+
+# Headless build helper: `python lock_hunter.py --extract-icon [out.ico]` writes
+# the embedded LPU icon to a file and exits, WITHOUT importing tkinter or
+# starting the GUI. "Install LockHunter.bat" uses this so the built .exe gets the
+# proper file icon even when no external assets folder is present.
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--extract-icon":
+    # v7.0.3: ask the module that owns the data. This used to open its OWN
+    # source file and regex-scrape `_ICO_B64 = (...)` out of it, which meant
+    # that moving the constant anywhere broke the build SILENTLY: the regex
+    # matched nothing, this handler exited 1, and "Install LockHunter.bat"
+    # carried on and produced an .exe with no icon. tests/test_entrypoints.py
+    # now compares the output against a golden file byte for byte.
+    _out = sys.argv[2] if len(sys.argv) > 2 else "_built_icon.ico"
+    try:
+        from lockhunter.assets import asset_bytes as _asset_bytes
+        _data = _asset_bytes("lpu_icon.ico")
+        if not _data:
+            raise RuntimeError("no embedded lpu_icon.ico")
+        with open(_out, "wb") as _f:
+            _f.write(_data)
+        sys.exit(0)
+    except Exception as _ex:
+        sys.stderr.write(f"icon extract failed: {_ex}\n")
+        sys.exit(1)
+
+
+try:
+    # EVERY OTHER part of the package is imported here — not just the version
+    # number above — so that
     # a half-extracted folder is caught by the message below instead of by a
     # raw ModuleNotFoundError traceback.
     #
@@ -107,7 +206,6 @@ try:
     # an interrupted download — raises SyntaxError, and an ImportError-only
     # handler let that through as the same raw traceback this guard exists
     # to replace.
-    from lockhunter.version import VERSION
     import lockhunter.assets  # noqa: F401
     import lockhunter.belts  # noqa: F401
     import lockhunter.catalog  # noqa: F401
@@ -499,88 +597,6 @@ class _FacadeModule(_types.ModuleType):
 _self = _sys.modules.get(__name__)
 if _self is not None:
     _self.__class__ = _FacadeModule
-
-
-
-
-
-
-
-import json
-import os
-import platform
-import re
-import shutil
-import socket
-import sqlite3
-import sys
-import threading
-import time
-import traceback
-import queue
-import datetime
-import webbrowser
-import urllib.parse
-import concurrent.futures
-
-# Headless build helper: `python lock_hunter.py --write-version-file [out.txt]`
-# emits a PyInstaller VSVersionInfo file so the built .exe carries proper
-# Windows version metadata (CompanyName / ProductName / FileVersion). Bare
-# PyInstaller onefile exes with NO version resource are a classic antivirus /
-# Safe-Browsing heuristic trigger; embedding real metadata (plus code signing)
-# is one of the main mitigations.
-if __name__ == "__main__" and len(sys.argv) > 1 \
-        and sys.argv[1] == "--write-version-file":
-    _out = sys.argv[2] if len(sys.argv) > 2 else "version_info.txt"
-    _p = (VERSION.split(".") + ["0", "0", "0"])[:3]
-    _t = "({0}, {1}, {2}, 0)".format(*(int(x or 0) for x in _p))
-    _vi = (
-        "VSVersionInfo(\n"
-        "  ffi=FixedFileInfo(\n"
-        "    filevers=" + _t + ", prodvers=" + _t + ",\n"
-        "    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1,\n"
-        "    subtype=0x0, date=(0, 0)),\n"
-        "  kids=[\n"
-        "    StringFileInfo([StringTable('040904B0', [\n"
-        "      StringStruct('CompanyName', 'Lock Hunter (open source)'),\n"
-        "      StringStruct('FileDescription',\n"
-        "                   'Lock Hunter - LPU lock marketplace search'),\n"
-        "      StringStruct('FileVersion', '" + VERSION + "'),\n"
-        "      StringStruct('InternalName', 'LockHunter'),\n"
-        "      StringStruct('OriginalFilename', 'LockHunter.exe'),\n"
-        "      StringStruct('ProductName', 'Lock Hunter'),\n"
-        "      StringStruct('ProductVersion', '" + VERSION + "'),\n"
-        "      StringStruct('LegalCopyright',\n"
-        "                   'MIT License - "
-        "github.com/ckaralis85-spec/LockHunter')])]),\n"
-        "    VarFileInfo([VarStruct('Translation', [1033, 1200])])])\n")
-    with open(_out, "w", encoding="ascii") as _f:
-        _f.write(_vi)
-    sys.exit(0)
-
-# Headless build helper: `python lock_hunter.py --extract-icon [out.ico]` writes
-# the embedded LPU icon to a file and exits, WITHOUT importing tkinter or
-# starting the GUI. "Install LockHunter.bat" uses this so the built .exe gets the
-# proper file icon even when no external assets folder is present.
-if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--extract-icon":
-    # v7.0.3: ask the module that owns the data. This used to open its OWN
-    # source file and regex-scrape `_ICO_B64 = (...)` out of it, which meant
-    # that moving the constant anywhere broke the build SILENTLY: the regex
-    # matched nothing, this handler exited 1, and "Install LockHunter.bat"
-    # carried on and produced an .exe with no icon. tests/test_entrypoints.py
-    # now compares the output against a golden file byte for byte.
-    _out = sys.argv[2] if len(sys.argv) > 2 else "_built_icon.ico"
-    try:
-        from lockhunter.assets import asset_bytes as _asset_bytes
-        _data = _asset_bytes("lpu_icon.ico")
-        if not _data:
-            raise RuntimeError("no embedded lpu_icon.ico")
-        with open(_out, "wb") as _f:
-            _f.write(_data)
-        sys.exit(0)
-    except Exception as _ex:
-        sys.stderr.write(f"icon extract failed: {_ex}\n")
-        sys.exit(1)
 
 try:
     import tkinter as tk
