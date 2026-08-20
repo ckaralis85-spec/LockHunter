@@ -3,6 +3,7 @@ This proves the JS port answers EXACTLY like the desktop's fetch_profile_via_api
 for every response shape, and that the page's wiring is what it claims to be.
 python3.12; needs node."""
 import _paths
+import _source
 import os, sys, types, json, tempfile, importlib.util, subprocess, threading
 import http.server, socketserver
 
@@ -13,7 +14,10 @@ sys.modules["pystray"] = types.SimpleNamespace(Icon=object, Menu=lambda *a: a,
 spec = importlib.util.spec_from_file_location("lh", _paths.LOCK_HUNTER)
 lh = importlib.util.module_from_spec(spec); sys.modules["lh"] = lh; spec.loader.exec_module(lh)
 PAGE = open(_paths.PHONE_SRC, encoding="utf-8").read()
-SRC = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+# every application source — the phone server moved into
+# lockhunter/phone/server.py in Phase 4 (see tests/_source.py)
+SRC = "\n".join(open(_q, encoding="utf-8").read()
+                for _q in _source.sources())
 
 P = F = 0
 def chk(name, cond, extra=""):

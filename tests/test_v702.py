@@ -1,6 +1,7 @@
 """v7.0.2 bug-update regression checks (A1 A2 A3 A4 A6 A7 B6 B11 B19 B22 B26).
 Runs headless with python3.12; every check drives the REAL functions."""
 import _paths
+import _source
 import os, sys, types, tempfile, importlib.util, json, queue, sqlite3, threading, time, datetime, io, re
 os.environ["HOME"] = tempfile.mkdtemp(); sys.argv = ["lock_hunter.py"]
 sys.modules["pystray"] = types.SimpleNamespace(Icon=object, Menu=lambda *a: a, MenuItem=lambda *a, **k: None)
@@ -168,7 +169,10 @@ rows, st, msgs = run_worker(ai_ok=True, ai_reply=[], walled_row=True)
 urls = [r[0] for r in rows]
 chk("A1: a walled row already in the table from an earlier search survives the swap too (found_at refreshed)",
     "https://www.leboncoin.fr/ad/9" in urls, urls)
-src_bridge = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+# every application source — the walled bridge, the probes and the
+# photo scrub all live in the package now (see tests/_source.py)
+src_bridge = "\n".join(open(_q, encoding="utf-8").read()
+                for _q in _source.sources())
 chk("A1: _bridge_results touches found_at on a re-sighting", "UPDATE listings SET found_at=? WHERE url=?" in src_bridge)
 
 print("== A2 bundle sweep")
@@ -184,7 +188,10 @@ finally:
     del lh.sys._MEIPASS
 chk("A2: old folder removed via rename+rmtree", n == 1 and not os.path.exists(old) and not os.path.exists(old + ".stale"), (n, os.listdir(tmpd)))
 chk("A2: fresh folder and own folder untouched", os.path.isdir(fresh) and os.path.isdir(mine))
-src = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+# every application source — the walled bridge, the probes and the
+# photo scrub all live in the package now (see tests/_source.py)
+src = "\n".join(open(_q, encoding="utf-8").read()
+                for _q in _source.sources())
 main = src[src.index('if __name__ == "__main__":'):]
 chk("A2: __main__ sweeps only after the single-instance lock is won", main.index("_single_instance_acquire()") < main.index("_sweep_stale_bundle_dirs()") and main.index("_single_instance_serve") < main.index("_sweep_stale_bundle_dirs()"))
 chk("A2: no unconditional rmtree(ignore_errors) on an un-renamed folder", "os.rename(path, stale)" in src and "shutil.rmtree(stale, ignore_errors=True)" in src)
@@ -232,7 +239,11 @@ chk("B11: scrub_last_date is stamped at START (in _scrub_now)", 'self.cfg["scrub
 src_run = src[src.index("    def _scrub_worker_run"):src.index("    def _scrub_timer_poll")]
 chk("B11: …and no longer at the finish", 'self.cfg["scrub_last_date"]' not in src_run)
 chk("B11: _scrub_now re-checks _scrub_running after the modal chooser", "The nightly photo scrub started while" in src_now)
-chk("B11: gallery temp name carries the thread id", 'tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"' in src)
+# scoped to the gallery: config.py's atomic writer uses the identical line,
+# so against every source this would pass with the gallery's copy deleted
+chk("B11: gallery temp name carries the thread id",
+    'tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"'
+    in _source.text_of("lockhunter/photo_scrub.py"))
 chk("B11: gallery rewrite sits in a finally around run_photo_scrub", "finally:\n                # v7.0.2 (B11): the gallery is rewritten even when the engine" in src_run)
 
 print("== B6 phone currency")

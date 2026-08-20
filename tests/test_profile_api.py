@@ -2,26 +2,18 @@
 drives it against a local server that returns LPU's exact documented shape."""
 import os
 import _paths
+import _source
 import re, json, threading, http.server, socketserver, sys, urllib.parse
 import requests
 
 SRC = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
 L = SRC.split("\n")
 def grab(name):
-    pd = re.compile(r"^(?:def|class) " + re.escape(name) + r"\b")
-    pc = re.compile(r"^" + re.escape(name) + r"\s*=")
-    start = None
-    for i, ln in enumerate(L):
-        if pd.match(ln) or pc.match(ln): start = i; break
-    assert start is not None, name
-    j = start + 1
-    while j < len(L):
-        ln = L[j]
-        if ln and not ln[0].isspace() and (ln.startswith(("def ","class ","@"))
-                or re.match(r"^[A-Za-z_]\w*\s*=", ln)): break
-        j += 1
-    return "\n".join(L[start:j])
-
+    """The source of one top-level def/class/const, from whichever
+    application file holds it. Delegated to tests/_source.py so a name
+    can move between refactor phases without this suite being
+    rewritten."""
+    return _source.grab(name)
 ns = {"re": re, "requests": requests, "VERSION": "7.0.1"}
 for n in ("LPU_PROFILE_API", "LPU_APP_TOKEN", "ProfileApiError", "ProfileKeyRejected", "_lpu_api_payload",
           "_lpu_api_ids", "fetch_profile_via_api"):

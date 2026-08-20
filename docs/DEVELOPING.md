@@ -15,7 +15,15 @@ lockhunter/           the package the application is moving into
   net/transport.py    the hardened GET every scrape goes through
   text/normalise.py   folding, size seams, brand aliases, token matching
   text/html_extract.py  reading listings out of a marketplace's HTML
+  errors.py           the exceptions more than one layer catches by name
+  photo_scrub.py      the image-first sweep — its own db, thumbs, expiry
+  text/lock_filter.py is this listing a LOCK, or a title with the word
+  text/location.py    where a listing is, said one way
+  text/search_terms.py  one catalogue entry -> the queries to run
+  text/urls.py        one canonical URL per listing
   marketplaces/       the 48-site probe layer (probes.py)
+  phone/              the LAN server, its search path, and mDNS
+  walled/             the localhost bridge the Chrome extension posts to
 lockhunter_phone.html the phone page the desktop serves over the LAN
 phonepage/index.html  the same page's source, also published to GitHub Pages
 assets/               real icon files (primary source; lockhunter/assets.py is the fallback)

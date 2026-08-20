@@ -1,6 +1,7 @@
 """v7.0.2 round-2 checks: roadmap C2 C3 C4 C12 C13 C14 C16 + feature F24.
 python3.12; the Tk parts need Xvfb on :99."""
 import _paths
+import _source
 import os, sys, types, tempfile, importlib.util, json, sqlite3, datetime, re
 os.environ.setdefault("DISPLAY", ":99")
 os.environ["HOME"] = tempfile.mkdtemp(); sys.argv = ["lock_hunter.py"]
@@ -9,7 +10,10 @@ spec = importlib.util.spec_from_file_location("lh", _paths.LOCK_HUNTER)
 lh = importlib.util.module_from_spec(spec); sys.modules["lh"] = lh; spec.loader.exec_module(lh)
 lh.APP_DIR = os.environ["HOME"]; lh.DB_PATH = os.path.join(lh.APP_DIR, "lh.db"); lh.CFG_PATH = os.path.join(lh.APP_DIR, "c.json")
 lh.init_db()
-SRC = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+# every application source — the phone server moved into
+# lockhunter/phone/server.py in Phase 4 (see tests/_source.py)
+SRC = "\n".join(open(_q, encoding="utf-8").read()
+                for _q in _source.sources())
 PAGE = open(_paths.PHONE_SRC, encoding="utf-8").read()
 P = F = 0
 def chk(name, cond, extra=""):
@@ -36,7 +40,13 @@ dneg = srv._job_snapshot("j1", -4)
 chk("negative since -> treated as 0", len(dneg["results"]) == 5 and dneg["since"] == 0)
 chk("batch fields still carried on a delta", d3.get("batch") == "wishlist" and d3.get("total") == 3 and d3.get("done_locks") == 1)
 chk("unknown job still 404s (None)", srv._job_snapshot("nope", 0) is None)
-chk("handler parses ?since and falls back to None", 'params.get("since", [""])[0]' in SRC and "except (TypeError, ValueError):" in SRC)
+# scoped to the phone server: "except (TypeError, ValueError):" appears in
+# lock_hunter.py too, so against every source this conjunction would be
+# satisfied with the server's own try/except deleted
+_PS = _source.text_of("lockhunter/phone/server.py")
+chk("handler parses ?since and falls back to None",
+    'params.get("since", [""])[0]' in _PS
+    and "except (TypeError, ValueError):" in _PS)
 chk("results are only ever appended (batch worker extends, search assigns once)",
     SRC.count('j["results"].extend(fresh)') == 1 and SRC.count('j["results"] = results') == 1)
 

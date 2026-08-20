@@ -1,0 +1,54 @@
+"""One canonical URL per listing, so the same item found twice is one row.
+
+The same listing reaches the app by several routes - the AI, a direct probe,
+the eBay API, the Chrome bridge - each with its own tracking parameters,
+locale prefixes and trailing slashes. Dedupe, 'never show again' and the
+new-since-last-run baseline all key off the canonical form, so they only work
+if every route produces the same string.
+"""
+import re
+import urllib.parse
+
+from lockhunter.marketplaces.probes import _canon_ebay_url
+
+
+_TRACKING_PARAMS = re.compile(
+    r"^(utm_.*|gclid|fbclid|msclkid|srsltid|ref|referrer|source|src|from|"
+    r"campaign|sort|order|page|pos|position|_trksid|_trkparms|hash|epid|"
+    r"var|mkevt|mkcid|mkrid|campid|customid|toolid|spm|scm|pvid|impression|"
+    r"tracking|trk|share|sharer|utm|si|s_kwcid)$", re.I)
+
+def _canon_listing_url(url):
+    """One stable URL per listing, so `listings.url` (UNIQUE) really does
+    dedupe. Two shapes broke it: eBay's API and page scrape disagreed on the
+    host, and sites whose listing id lives in the query string (Finn's
+    ?finnkode=, Taobao's ?id=) came back with different tracking parameters
+    on every run, so the same lock was stored — and price-histor-counted —
+    again and again. Tracking junk is dropped; real parameters are kept and
+    ordered, so the link still opens the right page."""
+    u = str(url or "").strip()
+    if not u:
+        return u
+    if re.search(r"\bebay\.[a-z.]+/itm/", u, re.I):
+        return _canon_ebay_url(u)
+    base, _, query = u.partition("?")
+    if not query:
+        return base
+    keep = []
+    for part in query.split("&"):
+        if not part:
+            continue
+        name = part.split("=", 1)[0]
+        if not _TRACKING_PARAMS.match(name):
+            keep.append(part)
+    return base + ("?" + "&".join(sorted(keep)) if keep else "")
+
+def _pkey(s):
+    """Identity key for a lock NAME, safe for every script.
+
+    _fold() exists for fuzzy MATCHING of listing titles, so it flattens
+    everything to ASCII — which turns '南京錠' and 'МЕДЕКО' into the empty
+    string and collides 'アブロイ 341' with 'Аблой 341'. That is fine for
+    title matching and useless as an identity, so names are keyed on a plain
+    case-folded, whitespace-collapsed form instead."""
+    return " ".join(str(s or "").casefold().split())

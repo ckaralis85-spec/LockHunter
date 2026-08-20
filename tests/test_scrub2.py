@@ -62,6 +62,17 @@ ns = {"re": re, "os": os, "json": json, "time": time, "threading": threading,
       "_lbc_fetch": lambda u, cb: (404, ""),
       "_scrape_get": lambda u, cb, label="", headers=None: (404, ""),
       "APP_DIR": _paths.scratch("scrubtest2_app"), "DB_PATH": _paths.scratch("scrubtest2_app", "db.sqlite")}
+# The scrub code reads its locations as paths.APP_DIR / paths.DB_PATH now
+# (Phase 6 moved it into the package, where a from-import would freeze the
+# value and break every suite's redirect). The bare APP_DIR/DB_PATH above
+# stopped being read at that point, so the default-path branches would raise
+# NameError instead of using the scratch dir. Give the namespace the module
+# the code actually asks for.
+import types as _types
+ns["paths"] = _types.SimpleNamespace(
+    APP_DIR=ns["APP_DIR"], DB_PATH=ns["DB_PATH"],
+    IMG_DIR=_paths.scratch("scrubtest2_app", "img"),
+    ensure_dirs=lambda: os.makedirs(ns["APP_DIR"], exist_ok=True))
 os.makedirs(_paths.scratch("scrubtest2_app"), exist_ok=True)
 code = "\n\n".join(grab_block(n) for n in NAMES)
 exec(compile(code, "extracted", "exec"), ns)

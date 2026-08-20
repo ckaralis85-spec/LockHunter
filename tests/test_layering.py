@@ -26,6 +26,7 @@ import os
 import sys
 
 import _paths
+import _source
 
 FAILS = []
 
@@ -78,16 +79,35 @@ def gui_refs(fn):
 
 
 print("== rule 1: the service layer cannot see a widget ==")
+# Checked across EVERY application source. Reading lock_hunter.py alone was
+# the whole app once; as the refactor empties that file the rule would
+# quietly go from checking 317 functions to checking a handful — still
+# green, and no longer a guard. lockhunter/gui/ is exempt: that is the layer
+# allowed to draw.
 SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
 tree = ast.parse(SRC)
-top = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-offenders = [(f.name, gui_refs(f)) for f in top]
-offenders = [(n, h) for n, h in offenders if h]
+top, offenders = [], []
+for _p in _source.sources():
+    if os.sep + "gui" + os.sep in _p:
+        continue
+    for f in ast.parse(io.open(_p, encoding="utf-8").read()).body:
+        if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            top.append(f)
+            hits = gui_refs(f)
+            if hits:
+                offenders.append(("%s::%s" % (os.path.basename(_p), f.name), hits))
 chk("no top-level function references tkinter or a GUI class (%d checked)" % len(top),
     not offenders, str(offenders[:4]))
 
 print("== rule 2: the headless servers stay headless ==")
-classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
+# They moved into lockhunter/phone/ and lockhunter/walled/ in Phase 4, so look
+# for them wherever they are now rather than only in lock_hunter.py. The rule
+# is about the classes, not about which file holds them.
+classes = {}
+for _p in _source.sources():
+    for n in ast.parse(io.open(_p, encoding="utf-8").read()).body:
+        if isinstance(n, ast.ClassDef) and n.name not in classes:
+            classes[n.name] = n
 for cname in ("_PhoneServer", "_WalledBridge", "_MDNSResponder"):
     c = classes.get(cname)
     if c is None:
