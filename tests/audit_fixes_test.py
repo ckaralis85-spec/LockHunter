@@ -264,11 +264,25 @@ print("=== links open without handing over the working directory ===")
 import inspect  # noqa: E402
 # across the WHOLE app, not just lock_hunter.py — open_url moved into
 # lockhunter/runtime.py (see tests/_source.py)
-src = "\n".join(open(_q, encoding="utf-8").read() for _q in _source.sources())
-chk("every link goes through open_url",
-    src.count("webbrowser.open(") == 1, "raw webbrowser.open calls remain")
+# Counting occurrences across the concatenated sources was satisfied by the
+# WRONG file: deleting the call from open_url and adding a raw one elsewhere
+# kept the count at 1 and the check green. Locate them per file instead, and
+# require the single one to be inside open_url.
+_open_url_src = inspect.getsource(lh.open_url)
+_raw = []
+for _q in _source.sources():
+    _txt = open(_q, encoding="utf-8").read()
+    for _i, _line in enumerate(_txt.split("\n"), 1):
+        if "webbrowser.open(" not in _line:
+            continue
+        if _line in _open_url_src.split("\n"):
+            continue
+        _raw.append("%s:%d" % (os.path.basename(_q), _i))
+chk("open_url is the only place that opens a browser", not _raw, str(_raw[:4]))
+chk("…and open_url really does open one",
+    "webbrowser.open(" in _open_url_src)
 chk("open_url steps out of the bundle first",
-    "_leave_bundle_dir()" in inspect.getsource(lh.open_url))
+    "_leave_bundle_dir()" in _open_url_src)
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else f"{len(FAILS)} FAILURES: {FAILS}")

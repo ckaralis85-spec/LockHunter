@@ -170,6 +170,24 @@ for _sub in _subpkgs:
         any(n.startswith("lockhunter.%s." % _sub) for n in _guarded),
         "nothing under lockhunter.%s is imported inside a guard" % _sub)
 
+print("== both build scripts import the app before freezing it ==")
+# The preflight above proves each part of the package EXISTS. It cannot tell
+# that one of them is DAMAGED: a zero-byte module produced rc 0 from
+# PyInstaller, an empty warn- file, a SUCCESS message and an .exe that died on
+# launch. Importing the app once, first, is what catches that.
+for _bat in ("DEVELOPER ONLY - Build EXE.bat", "Install LockHunter.bat"):
+    _txt = io.open(os.path.join(_paths.REPO_ROOT, _bat), "rb").read().decode("utf-8")
+    chk("%s imports lock_hunter before building" % _bat,
+        'python -c "import lock_hunter"' in _txt)
+    chk("%s stops when that import fails" % _bat,
+        "goto :import_failed" in _txt and "\n:import_failed" in _txt)
+    _i = _txt.find('python -c "import lock_hunter"')
+    _j = _txt.lower().find("pyinstaller --onefile")
+    if _j < 0:
+        _j = _txt.lower().find("pyinstaller %pkg_opt%")
+    chk("…and it does so BEFORE pyinstaller runs", 0 <= _i < _j,
+        "import at %d, pyinstaller at %d" % (_i, _j))
+
 print("== the version literal package_release.bat scrapes ==")
 starts = [l for l in VSRC.splitlines() if l.startswith("VERSION = ")]
 chk("exactly one line of lockhunter/version.py begins 'VERSION = '",
@@ -229,8 +247,23 @@ chk("…and the source-scraping regex is gone from the handler",
     'search(r"_ICO_B64' not in SRC and "re.search(r\"_ICO_B64" not in SRC)
 chk("…and it asks the module that owns the data instead",
     "from lockhunter.assets import asset_bytes" in SRC)
-chk("the icon data is not in lock_hunter.py at all",
-    len(SRC) < 1_000_000, "%d bytes" % len(SRC))
+# A byte ceiling of 1,000,000 on a 493KB file could not fail for what it
+# names: pasting the whole 68KB icon payload back in under a different name
+# left it green. Look for the payload itself — a long run of base64 in a
+# string literal is what a re-inlined blob looks like, whatever it is called.
+_blobs = []
+for _n in ast.walk(ast.parse(SRC)):
+    if isinstance(_n, ast.Constant) and isinstance(_n.value, str):
+        _v = "".join(_n.value.split())
+        if len(_v) > 4096 and re.fullmatch(r"[A-Za-z0-9+/=]+", _v):
+            _blobs.append("line %d, %d chars" % (_n.lineno, len(_v)))
+    elif isinstance(_n, (ast.Tuple, ast.List)):
+        _j = "".join("".join(str(e.value).split()) for e in _n.elts
+                     if isinstance(e, ast.Constant) and isinstance(e.value, str))
+        if len(_j) > 4096 and re.fullmatch(r"[A-Za-z0-9+/=]+", _j or "x"):
+            _blobs.append("line %d, %d chars (joined)" % (_n.lineno, len(_j)))
+chk("no base64 blob of any name is inlined in lock_hunter.py", not _blobs,
+    str(_blobs[:3]))
 
 print("== both helpers run with NO GUI toolkit available ==")
 # Shadow tkinter with a module that raises, then check the helpers still work.

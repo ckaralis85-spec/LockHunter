@@ -28,6 +28,10 @@ Quick check, in a Command Prompt:
     dir lockhunter
     python run_tests.py
 
-If  dir lockhunter  shows version.py and assets.py, the build will work.
+The lockhunter folder now has sub-folders. `dir lockhunter` must show
+version.py, assets.py and paths.py AND the folders net, text,
+marketplaces, phone, walled, search, services and gui. Both build
+scripts check for one file in each of them, then import the app once,
+before building.
 The build scripts now refuse to run without them rather than producing an
 .exe that cannot start.

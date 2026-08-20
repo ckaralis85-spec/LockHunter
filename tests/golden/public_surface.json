@@ -1,4 +1,14 @@
 {
+ "added_since": [
+  "_FacadeModule",
+  "_MISSING",
+  "_here",
+  "_incomplete_install",
+  "_package_home",
+  "_package_modules",
+  "_self"
+ ],
+ "added_since_note": "Names that lock_hunter.py defines today and the pre-refactor baseline did not. Every one is refactor machinery, not new public API. tests/test_public_surface.py fails on anything not listed.",
  "count": 503,
  "names": [
   "API_URL",

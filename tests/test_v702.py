@@ -171,9 +171,14 @@ chk("A1: a walled row already in the table from an earlier search survives the s
     "https://www.leboncoin.fr/ad/9" in urls, urls)
 # every application source — the walled bridge, the probes and the
 # photo scrub all live in the package now (see tests/_source.py)
-src_bridge = "\n".join(open(_q, encoding="utf-8").read()
-                for _q in _source.sources())
-chk("A1: _bridge_results touches found_at on a re-sighting", "UPDATE listings SET found_at=? WHERE url=?" in src_bridge)
+# Grepping the concatenated sources was satisfied by any file at all — a
+# COMMENT in an unrelated module kept it green while the real statement was
+# deleted. Read the function that owns the behaviour.
+import inspect as _inspect
+_bridge_src = _inspect.getsource(lh.LockHunter._bridge_results)
+chk("A1: _bridge_results touches found_at on a re-sighting",
+    "UPDATE listings SET found_at=? WHERE url=?" in _bridge_src,
+    "not in _bridge_results itself")
 
 print("== A2 bundle sweep")
 tmpd = tempfile.mkdtemp()

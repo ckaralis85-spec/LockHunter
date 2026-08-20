@@ -59,6 +59,8 @@ SUITES = [
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
+    ("differential",     "tests/differential.py",       False, "tripwire slow"),
+    ("origin_audit",     "tests/origin_audit.py",       False, "tripwire"),
     ("move_audit",          "tests/move_audit.py",         False, "tripwire"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
@@ -90,7 +92,10 @@ SUITES = [
 #                             "an overnight-sized job." Run it by hand.
 #   tests/gen_expected.py   — regenerates the phone parity fixture; a
 #                             generator, not a test.
-MANUAL = ["tests/coverage_test.py", "tests/gen_expected.py"]
+MANUAL = ["tests/coverage_test.py", "tests/gen_expected.py",
+          # driven by tests/differential.py, which runs them in both trees
+          "tests/ab_probe.py", "tests/fuzz_probe.py",
+          "tests/parse_probe.py"]
 
 RESULT_RE = re.compile(
     r"RESULT:\s*(?:(?P<p>\d+)\s+passed,\s*(?P<f>\d+)\s+failed"

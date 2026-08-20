@@ -3,7 +3,8 @@
 ## Layout
 
 ```
-lock_hunter.py        the application. 20,716 lines, being split into lockhunter/
+lock_hunter.py        the entry point and the Tk GUI. 10539 lines; the rest of
+                      the application is the 45 modules under lockhunter/
 lockhunter/           the package the application is moving into
   version.py          the ONLY place the version number appears
   assets.py           the embedded LPU icon data (base64), moved out of the monolith
@@ -45,7 +46,7 @@ docs/                 this file, the refactor plan, and historical notes
 ## Running the tests
 
 ```
-python run_tests.py            # everything — 2,121 checks, ~4 minutes
+python run_tests.py            # everything — ~2,900 checks, ~5 minutes
 python run_tests.py --quick    # skip the browser suites, ~70 seconds
 python run_tests.py --list     # every suite and what it needs
 python run_tests.py --only profile
@@ -130,20 +131,37 @@ import with no display. Suites that drive a real window call
 `docs/refactor-plan.md` is the full inspection and phased plan.
 
 Done: baseline imported and tagged `v7.0.3-monolith`; the estate repaired and
-made machine-independent; three tripwires; Phase 0 (package + version);
-Phase 1 (embedded assets, −1,180 lines).
+made machine-independent; the tripwires; Phase 0 (package + version); Phase 1
+(embedded assets); Phase 2 (paths/config/logging); Phase 3 (transport, text,
+`marketplaces/`); Phases 4-6 (the three headless servers, the pure leaves, the
+photo scrub); Phases 7-8 (the database, the services, the AI pass).
 
-Next: Phase 2 (paths/config/logging), Phase 3 (`marketplaces/`, ~1,714 lines
-behind 16 external symbols), Phase 4 (the three headless servers).
+Next: Phases 9-11, the GUI. `LockHunter`, `FlatButton` and `Tooltip` are still
+in lock_hunter.py and are byte-identical to the shipped v7.0.3.
 
-Every phase ends with the full estate green and the two build helpers still
-byte-identical to their golden files.
+Every phase ends with the full estate green, the two build helpers still
+byte-identical to their golden files, and `tests/move_audit.py` +
+`tests/origin_audit.py` showing nothing changed that is not on a list with a
+reason and a hash.
+
+## What proves the moves
+
+- `tests/origin_audit.py` — against `03d7f95`, Lock Hunter v7.0.3 exactly as
+  shipped: no file deleted, no definition lost, no module-level statement
+  gone, and every difference named. 482 of 503 definitions are byte-identical
+  to the shipped file.
+- `tests/move_audit.py` — against `f0daeee`: every definition in the package,
+  and every definition still in lock_hunter.py, compared character for
+  character. Deliberate edits are whitelisted AND pinned by hash, so the
+  whitelist cannot excuse a later change; an unpinned or dead entry fails.
+- `tests/differential.py` — runs three probes in a worktree of the baseline
+  and in this tree and diffs the output: ~2,300 calls.
 
 ## Not verified in this environment
 
-PyInstaller is not installed here and the build targets Windows, so no build
-in this repository has been produced or checked. That `--onefile` still picks
-up the `lockhunter/` package and the three hidden imports needs one real
-Windows build before Phase 2 is accepted. `curl_cffi` and `pystray` also do
-not import in the development sandbox, so the preferred scrape transport and
-all tray code are unexercised by the numbers above.
+The build targets Windows, and no Windows build of this tree has been produced
+or run. PyInstaller builds have been made and booted here on Linux (all
+modules bundled, the frozen binary starts and syncs the catalogue), which is
+evidence but not the same thing. `curl_cffi` and `pystray` do not import in
+the development sandbox, so the preferred scrape transport and all tray code
+are unexercised by the numbers above.

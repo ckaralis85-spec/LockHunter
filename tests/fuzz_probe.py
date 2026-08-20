@@ -40,6 +40,7 @@ PINNED = ['_alias_variants', '_attr_val', '_belt_bar_color', '_belt_rank',
  '_strip_css_junk', '_title_words', '_token_occurs', '_unescape_entities',
  '_version_tuple', '_wrong_product_category']
 
+CALLED, SKIPPED = [], []
 WANT = [n for n in PINNED if hasattr(lh, n)]
 assert len(WANT) == len(PINNED), sorted(set(PINNED) - set(WANT))
 out = []
@@ -51,9 +52,12 @@ for n in WANT:
                   if p.default is inspect.Parameter.empty
                   and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD))
     except (TypeError, ValueError):
+        SKIPPED.append((n, "no signature"))
         continue
     if req > 2:
+        SKIPPED.append((n, "%d required positionals" % req))
         continue
+    CALLED.append(n)
     for a in CORPUS:
         args = (a,) if req <= 1 else (a, a)
         try:
@@ -70,5 +74,14 @@ for n in WANT:
         except Exception as e:
             r = "%s" % type(e).__name__
         out.append("%-26s %-46r -> %s" % (n, a, r[:160]))
-print("functions probed: %d" % len(WANT))
+# `assert len(WANT) == len(PINNED)` only checked the names EXIST. One of them
+# (_token_occurs, four required positionals) was silently dropped by the filter
+# below and never called once, while the header claimed 50. Say what actually
+# ran, so the probe cannot quietly shrink.
+print("functions pinned: %d" % len(PINNED))
+print("functions called: %d" % len(CALLED))
+if SKIPPED:
+    print("functions SKIPPED (pinned but never called): %d" % len(SKIPPED))
+    for _n, _why in sorted(SKIPPED):
+        print("   - %s: %s" % (_n, _why))
 print("\n".join(out))

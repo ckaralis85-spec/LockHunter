@@ -95,11 +95,20 @@ for n in tree.body:
         for t in n.targets:
             if isinstance(t, ast.Name):
                 now.add(t.id)
+# This printed `added` as a note and then re-asserted `missing`, which line 53
+# had already asserted — so the section headed "the surface only ever grows on
+# purpose" contained no guard on growth at all, and a brand-new public name
+# slipped in silently.
+KNOWN_NEW = set(want.get("added_since", []))
 added = sorted(now - WANT)
-if added:
-    print("      note: %d name(s) added since the baseline: %s"
-          % (len(added), added[:8]))
-chk("nothing from the baseline has been dropped", not missing)
+surprise = sorted(n for n in added if n not in KNOWN_NEW)
+chk("every name added since the baseline is listed in the golden file",
+    not surprise,
+    "%d new: %s — add them to golden/public_surface.json 'added_since' "
+    "if they are meant to be public" % (len(surprise), surprise[:8]))
+stale_new = sorted(n for n in KNOWN_NEW if n not in now)
+chk("…and the golden file lists nothing that is gone", not stale_new,
+    str(stale_new[:6]))
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))

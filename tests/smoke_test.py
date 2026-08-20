@@ -36,9 +36,13 @@ os.environ.setdefault("DISPLAY", ":99")
 try:
     import tkinter                       # noqa: F401
 except Exception as ex:
+    # No RESULT line, and a non-zero exit. Printing "RESULT: ALL PASS" here
+    # meant a machine where the import failed reported this suite green while
+    # contributing zero of its ten checks — and the runner's own tkinter probe
+    # runs in a different environment from the suite, so the two can disagree.
+    # ui_test already skips this way and is correctly reported as a failure.
     print("  SKIP: no tkinter available (%s)" % ex)
-    print("\nRESULT: ALL PASS")
-    sys.exit(0)
+    sys.exit(1)
 
 import lock_hunter as lh                 # noqa: E402
 
