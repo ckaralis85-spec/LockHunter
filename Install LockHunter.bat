@@ -17,7 +17,7 @@ REM this script prints SUCCESS, and the .exe dies on launch with no icon
 REM and no version resource. Check for it before doing any work.
 if not exist "%~dp0lockhunter\version.py" goto :not_extracted
 if not exist "%~dp0lockhunter\assets.py" goto :not_extracted
-REM v7.0.4: the package has sub-folders now - check one file in each, so a
+REM v8.0.1: the package has sub-folders now - check one file in each, so a
 REM half-extracted zip is caught here rather than after a two-minute build.
 if not exist "%~dp0lockhunter\paths.py" goto :not_extracted
 if not exist "%~dp0lockhunter\gui\dialogs.py" goto :not_extracted
@@ -85,7 +85,7 @@ REM without --collect-all the exe can silently fall back to plain TLS.
 set "CURL_OPT="
 if defined CURLCFFI_OK set CURL_OPT=--collect-all curl_cffi
 
-REM --- v7.0.4: the preflight above proves each part of the package EXISTS;
+REM --- v8.0.1: the preflight above proves each part of the package EXISTS;
 REM     it cannot tell that one of them is DAMAGED. A zero-byte module (an
 REM     antivirus emptied it, an extraction was interrupted) imports fine as
 REM     far as PyInstaller is concerned: rc stays 0, the warn- file says

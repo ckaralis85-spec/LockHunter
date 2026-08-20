@@ -61,7 +61,7 @@ if not exist "lockhunter\assets.py" (
   pause
   exit /b 1
 )
-REM v7.0.4: the package has SUB-FOLDERS now. A zip extracted with only the
+REM v8.0.1: the package has SUB-FOLDERS now. A zip extracted with only the
 REM top-level .py files used to get all the way through pip install and a
 REM two-minute PyInstaller run before failing. Written as gotos, not as an
 REM "if ( ... )" block - see the note further down about cmd.exe ending a
@@ -123,7 +123,7 @@ echo Installing curl_cffi (browser-TLS for reliable searches)...
 pip install curl_cffi >>"%LOG%" 2>&1 && set "CURLCFFI_OK=1"
 if not defined CURLCFFI_OK echo   NOTE: curl_cffi did not install - searches will hit bot walls more often.
 
-REM --- v7.0.4: the preflight above proves each part of the package EXISTS;
+REM --- v8.0.1: the preflight above proves each part of the package EXISTS;
 REM     it cannot tell that one of them is DAMAGED. A zero-byte module (an
 REM     antivirus emptied it, an extraction was interrupted) imports fine as
 REM     far as PyInstaller is concerned: rc stays 0, the warn- file says

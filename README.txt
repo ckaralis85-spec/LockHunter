@@ -2,10 +2,10 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v7.0.4         (lock_hunter.py)
+ Desktop app  : Lock Hunter v8.0.1         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
  Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
- This README  : 2026-08-19
+ This README  : 2026-08-20
  Source + releases: https://github.com/ckaralis85-spec/LockHunter
 
  Other documents in this zip (both the source zip and the
@@ -770,10 +770,10 @@ touches your collection.
 (End users can ignore this section.)
 
 RUN FROM SOURCE - see section 2 B. The program is
-lock_hunter.py PLUS the lockhunter\ folder beside it (v7.0.4
-moved the version number and the embedded icon data there, and
-more will follow) - keep them together, the .py alone will not
-run. lockhunter_phone.html is the phone page it serves;
+lock_hunter.py PLUS the lockhunter\ folder beside it, WITH all
+of its sub-folders (v8.0.1 moved most of the program in there;
+lock_hunter.py is now the window and the entry point) - keep
+them together, the .py alone will not run. lockhunter_phone.html is the phone page it serves;
 assets\ holds the icons; chrome-extension\ is the Chrome
 add-on.
 
@@ -816,7 +816,22 @@ label unique - the site-health tracking keys on it.
  15. WHAT'S NEW
 ------------------------------------------------------------
 
-v7.0.4 (desktop) + phone page v1.9.0 - 2026-08-19
+v8.0.1 (desktop) + phone page v1.9.0 - 2026-08-20
+
+  The program was reorganised. Everything it does now
+  lives in the lockhunter\ folder next to lock_hunter.py,
+  which keeps the window and the start-up. Nothing about
+  using Lock Hunter changes, and your saved locks, wish
+  list, settings and API key are untouched - they live in
+  your user folder, not in the program. Two things to know:
+  extract the WHOLE zip, not just the .py file, and if you
+  build the .exe yourself, run the build from the folder
+  that has both. Both build scripts now refuse to start
+  without the folder and check the program loads before
+  spending two minutes building it, so a half-extracted
+  copy says so instead of producing an .exe that will not
+  open. The major version number changed because the
+  program's shape did, not because the features did.
 
   Two search faults found in a live batch hunt.
   * Brand nicknames were being matched INSIDE other words.

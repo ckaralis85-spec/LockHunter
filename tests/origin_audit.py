@@ -53,8 +53,8 @@ def show(ref, path):
 # --- definitions that legitimately differ from the shipped file -------------
 # name -> (why, sha1[:12] of the text it is expected to have now)
 ORIGIN_EDITS = {
-    "VERSION": ("the version number was bumped to 7.0.4",
-               "b782654bb34d"),
+    "VERSION": ("the version number was bumped to 8.0.1",
+               "c6e0ecefa4f7"),
     "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter",
                    "4610371ffedc"),
     # crash fixes made before the split
