@@ -57,6 +57,7 @@ SUITES = [
     ("test_layering",       "tests/test_layering.py",      False, "tripwire"),
     ("test_entrypoints",    "tests/test_entrypoints.py",   False, "tripwire,release"),
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
+    ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
     ("test_db_policy",      "tests/test_db_policy.py",     False, "policy"),

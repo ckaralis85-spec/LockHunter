@@ -142,6 +142,7 @@ class Tree:
     def heading(s, c, text=None, **k):
         if text is not None: s.heads[c] = text
 saved = {}
+_REAL_SAVE_CFG = lh.save_cfg                  # restored at the end
 lh.save_cfg = lambda cfg: saved.update(cfg)   # capture, no disk
 s = types.SimpleNamespace()
 s.cfg = {"results_sort_col": "price", "results_sort_rev": True}
@@ -210,17 +211,27 @@ chk("close flushes final geometry then destroys",
 
 print("=== save_cfg atomic write ===")
 lh.CFG_PATH = os.path.join(tmp, "cfg.json")
-import json as _json, importlib
-importlib.reload  # no-op; keep import explicit
-# restore the real save_cfg (it was monkeypatched above) by re-reading source
-del sys.modules["lock_hunter"]
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lock_hunter as lh2
+import json as _json
+# Restore the real save_cfg. This used to be done by dropping lock_hunter from
+# sys.modules and re-importing it, which worked while save_cfg was DEFINED in
+# lock_hunter.py. It lives in lockhunter/config.py now and lock_hunter is a
+# façade that writes an assignment through to the package — so neither the
+# re-import nor reading it back off lockhunter.config returns the original.
+# Keep the reference from before the patch instead, which is what a suite
+# should have been doing all along.
+lh.save_cfg = _REAL_SAVE_CFG
+lh2 = lh
 lh2.APP_DIR = tmp; lh2.CFG_PATH = os.path.join(tmp, "cfg.json")
 lh2.save_cfg({"a": 1, "results_sort_col": None})
 chk("cfg written and valid JSON",
     _json.load(open(lh2.CFG_PATH, encoding="utf-8")) == {"a": 1, "results_sort_col": None})
-chk("no temp file left behind", not os.path.exists(lh2.CFG_PATH + ".tmp"))
+# save_cfg writes "{CFG_PATH}.{pid}.{tid}.tmp", never "{CFG_PATH}.tmp", so
+# the old form of this check looked for a name that could not exist and
+# passed even when a real temp file was left behind. Read the folder.
+_leftovers = [f for f in os.listdir(os.path.dirname(lh2.CFG_PATH))
+              if f.startswith(os.path.basename(lh2.CFG_PATH))
+              and f.endswith(".tmp")]
+chk("no temp file left behind", not _leftovers, str(_leftovers))
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else f"{len(FAILS)} FAILURES: {FAILS}")

@@ -7,6 +7,9 @@ lock_hunter.py        the application. 20,716 lines, being split into lockhunter
 lockhunter/           the package the application is moving into
   version.py          the ONLY place the version number appears
   assets.py           the embedded LPU icon data (base64), moved out of the monolith
+  paths.py            where files live: APP_DIR, DB_PATH, ... and resource_path
+  config.py           load_cfg / save_cfg and the atomic side-file writer
+  logging_setup.py    log(), _log_diag, _rotate_log, write_crash_log
 lockhunter_phone.html the phone page the desktop serves over the LAN
 phonepage/index.html  the same page's source, also published to GitHub Pages
 assets/               real icon files (primary source; lockhunter/assets.py is the fallback)
@@ -58,6 +61,19 @@ These exist to catch what a refactor breaks silently.
 lines of `lock_hunter.py` and exit the process. They must keep working on a
 machine with no Tk, because the build calls them. Any test that imports the
 module sets `sys.argv = ["lock_hunter.py"]` first for the same reason.
+
+**`lock_hunter` is a live façade, not a copy.** Assigning to a re-exported
+name — `lh.DB_PATH = tmp/t.db`, `lh._scrape_get = fake` — is a load-bearing
+seam: it is how nineteen suites get a scratch database and how every probe
+suite fakes the network. While the app was one module those assignments simply
+worked. Now `lock_hunter.py` gives its module a `__setattr__` that writes each
+name through to **every** package module holding that same object, walked at
+assignment time so a module imported later is covered automatically.
+
+The one thing the façade cannot preserve is restoring a patched function by
+`del sys.modules["lock_hunter"]` and re-importing — the patch reached the
+package, which the re-import does not reload. Keep the reference from before
+the patch (`housekeeping_test` does).
 
 **The version is scraped by the build.** `package_release.bat` reads it with
 `findstr /b /c:"VERSION = " lockhunter\version.py`. Exactly one line may begin

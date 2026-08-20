@@ -70,6 +70,106 @@ except ImportError as _e:                       # pragma: no cover - see below
     _sys.stderr.write(_msg + "\n")
     raise SystemExit(2)
 
+import types as _types                             # noqa: E402
+
+# The kernel every other part of the app stands on: where files live, how the
+# log is written, how config is read and saved. Imported here — before any
+# other application code — because module-level statements further down build
+# paths out of APP_DIR, and because the two argv fast paths above run on
+# machines with no Tk and must reach resource_path without pulling in the GUI.
+from lockhunter import assets as _lh_assets          # noqa: E402
+from lockhunter import config as _lh_config          # noqa: E402
+from lockhunter import logging_setup as _lh_logging  # noqa: E402
+from lockhunter import paths as _lh_paths            # noqa: E402
+from lockhunter.paths import (                       # noqa: E402
+    APP_DIR, APP_ROOT, CFG_PATH, CRASH_LOG_PATH, DB_PATH, IMG_DIR, LOG_PATH,
+    _materialize_embedded_asset, ensure_dirs, resource_path,
+)
+from lockhunter.logging_setup import (               # noqa: E402
+    _log_diag, _rotate_log, log, write_crash_log,
+)
+from lockhunter.config import (                      # noqa: E402
+    _CFG_LOCK, _write_json_atomic, load_cfg, save_cfg,
+)
+
+# --- the façade ------------------------------------------------------------
+#
+# Everything above is re-exported: the application and 27 test suites refer to
+# these names as lock_hunter.log, lock_hunter.DB_PATH and so on, and
+# tests/test_public_surface.py holds that contract.
+#
+# Re-exporting by value is not enough, because assigning to one of these names
+# is a load-bearing seam. `lh.DB_PATH = tmp/t.db` is how nineteen suites get a
+# scratch database instead of the developer's real ~/.lockhunter, and
+# `lh._scrape_get = fake` is how every probe suite fakes the network. While
+# all of this lived in one module those assignments simply worked: one
+# namespace, one copy of each name. Split across a package, an assignment
+# updates lock_hunter's copy and nothing else — the app goes on using the real
+# database and the real network, the test still passes its own assertions
+# about the value it just set, and the estate quietly stops testing anything.
+#
+# So an assignment here is written through to every package module that is
+# currently holding the SAME object under that name. Matching on identity is
+# what makes it precise: a module that has its own unrelated `_fold` is left
+# alone, and a module imported later is picked up automatically, because the
+# walk happens at assignment time rather than once at import.
+#
+# Module objects are skipped: rebinding `lh.os` across the package is never
+# what anyone means.
+#
+# The one thing this cannot preserve is the trick of restoring a patched
+# function by `del sys.modules["lock_hunter"]` and re-importing: the patch now
+# reaches the package, which the re-import does not reload. Keep the reference
+# from before the patch instead.
+_MISSING = object()
+
+
+def _package_modules():
+    """Every lockhunter.* module currently imported."""
+    return [m for n, m in list(_sys.modules.items())
+            if m is not None
+            and (n == "lockhunter" or n.startswith("lockhunter."))]
+
+
+def _package_home():
+    """{name: [modules holding the same object this module does]} — the
+    write-through map, computed on demand. tests/test_kernel.py asserts it
+    covers everything, which is how a name that stopped being reachable would
+    be noticed."""
+    home = {}
+    for m in _package_modules():
+        for n, v in list(vars(m).items()):
+            if n.startswith("__") or isinstance(v, _types.ModuleType):
+                continue
+            if globals().get(n, _MISSING) is v:
+                home.setdefault(n, []).append(m)
+    return home
+
+
+class _FacadeModule(_types.ModuleType):
+    """lock_hunter.X = v also sets X on every package module holding that X.
+
+    Reads inside this file stay ordinary global lookups — fast, and they work
+    from inside functions, which a module-level __getattr__ would not."""
+
+    def __setattr__(self, name, value):
+        old = self.__dict__.get(name, _MISSING)
+        if old is not _MISSING and not isinstance(old, _types.ModuleType):
+            for m in _package_modules():
+                if m.__dict__.get(name, _MISSING) is old:
+                    setattr(m, name, value)
+        object.__setattr__(self, name, value)
+
+
+# Loaded normally this module is always registered. Loaded by
+# spec_from_file_location WITHOUT being put in sys.modules first — which the
+# stdlib allows — it is not, and indexing sys.modules raised KeyError while
+# the module was still executing. Degrade to a plain module: every name is
+# still re-exported and readable, only the write-through seam is absent.
+_self = _sys.modules.get(__name__)
+if _self is not None:
+    _self.__class__ = _FacadeModule
+
 
 
 
@@ -385,61 +485,7 @@ def open_url(url):
         return False
 
 
-def resource_path(*parts):
-    """Path to a bundled resource. Tries several locations so it works whether
-    the app is run from source, frozen by PyInstaller (--onefile unpacks data
-    to sys._MEIPASS), or the assets sit next to the .exe / script:
-      1. sys._MEIPASS         (PyInstaller onefile temp-extract dir)
-      2. dir of the .exe      (sys.executable, when frozen)
-      3. dir of this .py file (running from source)
-      4. current working dir
-      5. ~/.lockhunter/assets  (materialized from embedded data — always works)
-    Returns the first path that exists; if none do, returns the best guess so
-    callers' os.path.exists() checks still behave sensibly."""
-    bases = []
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        bases.append(meipass)
-    if getattr(sys, "frozen", False):
-        bases.append(os.path.dirname(os.path.abspath(sys.executable)))
-    bases.append(os.path.dirname(os.path.abspath(__file__)))
-    bases.append(os.getcwd())
-    tried = []
-    for base in bases:
-        cand = os.path.join(base, *parts)
-        tried.append(cand)
-        if os.path.exists(cand):
-            return cand
-    # Last resort: materialize the icon from data embedded in this file, so the
-    # window/header icon works even with NO assets folder present anywhere.
-    embedded = _materialize_embedded_asset(*parts)
-    if embedded and os.path.exists(embedded):
-        return embedded
-    # nothing existed — return the first candidate (stable default)
-    return tried[0] if tried else os.path.join(*parts)
 
-def _materialize_embedded_asset(*parts):
-    """If the requested asset is one we carry embedded (base64+zlib at the end
-    of this file), write it once into ~/.lockhunter/assets/ and return its path.
-    Returns None for assets we don't embed."""
-    if not parts:
-        return None
-    name = parts[-1]
-    blob = _EMBEDDED_ASSETS.get(name)
-    if not blob:
-        return None
-    try:
-        import base64, zlib
-        out_dir = os.path.join(os.path.expanduser("~"), ".lockhunter", "assets")
-        os.makedirs(out_dir, exist_ok=True)
-        out = os.path.join(out_dir, name)
-        if not os.path.exists(out) or os.path.getsize(out) == 0:
-            data = zlib.decompress(base64.b64decode(blob))
-            with open(out, "wb") as f:
-                f.write(data)
-        return out
-    except Exception:
-        return None
 
 def _refresh_stable_icons():
     """Keep the STABLE icon copies under ~/.lockhunter/assets in sync with the
@@ -547,11 +593,6 @@ def _refresh_desktop_shortcuts(icon_path=None):
     kept as a harmless stub so any residual caller stays safe."""
     return
 
-APP_DIR = os.path.join(os.path.expanduser("~"), ".lockhunter")
-DB_PATH = os.path.join(APP_DIR, "lockhunter.db")
-LOG_PATH = os.path.join(APP_DIR, "lockhunter.log")
-CFG_PATH = os.path.join(APP_DIR, "config.json")
-IMG_DIR = os.path.join(APP_DIR, "images")
 
 API_URL = "https://api.anthropic.com/v1/messages"
 
@@ -1208,14 +1249,6 @@ def _pkey(s):
     return " ".join(str(s or "").casefold().split())
 
 
-def _log_diag(msg):
-    """Persist a scrape diagnostic to the saved log (lockhunter.log) so a
-    zero-result eBay/marketplace probe can be diagnosed after the fact —
-    per-probe status_cb messages only reach the live status bar, not the file."""
-    try:
-        log(msg)
-    except Exception:
-        pass
 
 
 def _ebay_session():
@@ -5570,9 +5603,6 @@ BAZAAR_DATA_URLS = [
 
 # ---------------------------------------------------------------- storage
 
-def ensure_dirs():
-    os.makedirs(APP_DIR, exist_ok=True)
-    os.makedirs(IMG_DIR, exist_ok=True)
 
 def db():
     """Open a connection with the concurrency pragmas set. Schema creation and
@@ -5821,19 +5851,6 @@ def init_db():
     finally:
         conn.close()
 
-def log(msg):
-    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    line = f"[{stamp}] {msg}"
-    # Never let logging raise — many callers do self.q.put(("status", log(...)))
-    # so a transient Windows file lock (antivirus/backup) or a missing dir must
-    # not take down a worker or a status update. Best-effort write.
-    try:
-        ensure_dirs()
-        with open(LOG_PATH, "a", encoding="utf-8") as f:
-            f.write(line + "\n")
-    except Exception:
-        pass
-    return line
 
 _SEARCH_LOCKWORD_MEMO = {}      # lock_name -> bool; the answer is the same for
                                 # every row of a lock, and this runs per row
@@ -6543,135 +6560,13 @@ def _prune_listing_history(conn, keep=20000):
     except sqlite3.Error:
         pass
 
-CRASH_LOG_PATH = os.path.join(APP_DIR, "crash_log.txt")
-
-def write_crash_log(exc_type, exc_value, exc_tb, where=""):
-    """Append a full, copy-pasteable crash report to ~/.lockhunter/crash_log.txt
-    and return its path. Best-effort: never raises. This matters because the
-    built .exe runs with no console, so an unhandled error would otherwise
-    vanish silently with nothing for the user to send back."""
-    try:
-        ensure_dirs()
-        with open(CRASH_LOG_PATH, "a", encoding="utf-8") as f:
-            f.write("=" * 64 + "\n")
-            f.write("Lock Hunter crash report\n")
-            f.write("Time:     "
-                    + datetime.datetime.now().isoformat(timespec="seconds") + "\n")
-            f.write(f"Version:  {VERSION}\n")
-            try:
-                f.write(f"Platform: {platform.platform()}\n")
-                f.write(f"Python:   {platform.python_version()}\n")
-            except Exception:
-                pass
-            if where:
-                f.write(f"Where:    {where}\n")
-            f.write("-" * 64 + "\n")
-            traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
-            f.write("\n")
-        return CRASH_LOG_PATH
-    except Exception:
-        return None
-
-def load_cfg():
-    try:
-        with open(CFG_PATH, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return {}
-    except Exception as e:
-        # Do NOT quietly start from {} — the next save would overwrite a file
-        # that still holds the user's API key and profile link with defaults.
-        # Keep the damaged file so it can be recovered by hand, and say so.
-        try:
-            bad = CFG_PATH + ".corrupt"
-            if os.path.exists(CFG_PATH) and not os.path.exists(bad):
-                shutil.copyfile(CFG_PATH, bad)
-                log(f"config.json is unreadable ({e}). A copy was kept as "
-                    f"{os.path.basename(bad)}; starting from defaults.")
-            else:
-                log(f"config.json is unreadable ({e}); starting from defaults.")
-        except Exception:
-            pass
-        return {}
-
-_CFG_LOCK = threading.Lock()
 
 
-def _write_json_atomic(path, payload):
-    """Write JSON so a kill mid-write can never leave a half file.
 
-    The app exits with os._exit(0), which kills daemon threads without
-    unwinding — a plain open(path, "w") truncates first, so the side-files
-    (wishlist baseline, owners cache, bazaar snapshot) could be found empty on
-    the next launch and silently reset. Temp file + os.replace makes the swap
-    atomic. Returns True on success."""
-    try:
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(payload, f)
-        os.replace(tmp, path)
-        return True
-    except Exception as e:
-        log(f"Could not save {os.path.basename(path)}: {e}")
-        try:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-        except Exception:
-            pass
-        return False
 
-def save_cfg(cfg):
-    # Atomic (temp file + os.replace) AND serialized. Config is written from
-    # the UI thread on every toggle/sort/window-move and from the sync and
-    # profile worker threads, so a shared temp path let two writers interleave
-    # — one os.replace'd a file the other had already renamed away
-    # (FileNotFoundError straight into a crash dialog), and json.dump could
-    # walk a dict another thread was mutating.
-    ensure_dirs()
-    with _CFG_LOCK:
-        snapshot = dict(cfg)
-        tmp = f"{CFG_PATH}.{os.getpid()}.{threading.get_ident()}.tmp"
-        try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(snapshot, f)
-            os.replace(tmp, CFG_PATH)
-        except OSError as e:
-            log(f"Could not save settings: {e}")
-            try:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
-            except OSError:
-                pass
 
-def _rotate_log(max_bytes=2_000_000, keep_bytes=1_000_000):
-    """Cap the app log. lockhunter.log is append-only during a run; once at
-    startup, if it has grown past `max_bytes`, keep only the newest
-    `keep_bytes` (trimmed to a whole line) and drop the rest. The rewrite is
-    atomic (temp file + os.replace), so a crash mid-rotation leaves the old
-    log intact rather than a truncated one."""
-    try:
-        if os.path.getsize(LOG_PATH) <= max_bytes:
-            return False
-    except OSError:
-        return False               # no log yet — nothing to rotate
-    try:
-        with open(LOG_PATH, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            size = f.tell()
-            f.seek(max(0, size - keep_bytes))
-            tail = f.read()
-        nl = tail.find(b"\n")      # start at a whole line, not mid-line
-        if nl != -1:
-            tail = tail[nl + 1:]
-        tmp = LOG_PATH + ".tmp"
-        with open(tmp, "wb") as f:
-            f.write(b"[log rotated \xe2\x80\x94 older entries trimmed]\n")
-            f.write(tail)
-        os.replace(tmp, LOG_PATH)
-        return True
-    except OSError:
-        return False               # a locked/unreadable log is never fatal
+
+
 
 def _prune_image_cache(max_bytes=200_000_000, min_age_s=3600):
     """Cap the thumbnail cache. The images/ folder only ever grows (every
