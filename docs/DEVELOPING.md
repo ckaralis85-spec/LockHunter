@@ -22,8 +22,17 @@ lockhunter/           the package the application is moving into
   text/search_terms.py  one catalogue entry -> the queries to run
   text/urls.py        one canonical URL per listing
   marketplaces/       the 48-site probe layer (probes.py)
-  phone/              the LAN server, its search path, and mDNS
+  belts.py            LPU belt ranks, how they are said and coloured
+  catalog.py          keeping the local lock list in step with LPU's
+  database.py         schema, the migrations, and every read and write
+  runtime.py          the socket lock, the bundle sweep, the shortcut
+  search/ai.py        the optional AI pass
+  services/           profile, owners, bazaar, translation, verify,
+                      wishlist baseline, updates, diagnostics
+  phone/              the LAN server, its search path, mDNS, and the
+                      callbacks the desktop injects into it
   walled/             the localhost bridge the Chrome extension posts to
+  gui/                the only part allowed to import tkinter
 lockhunter_phone.html the phone page the desktop serves over the LAN
 phonepage/index.html  the same page's source, also published to GitHub Pages
 assets/               real icon files (primary source; lockhunter/assets.py is the fallback)

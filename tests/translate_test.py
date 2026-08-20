@@ -37,7 +37,14 @@ def fake_get(url, params=None, headers=None, timeout=None):
     seg = "\n".join(TRANSLATIONS.get(l, l) for l in lines)
     return FakeResp(200, [[[seg, q, None]]])
 
-lh.requests = types.SimpleNamespace(get=fake_get)
+# Patch the module that actually calls requests. This used to be
+# `lh.requests = ...` and worked because there was one namespace and one
+# binding; translation moved into lockhunter/services/translation.py, and
+# lock_hunter.py does not import requests at all any more, so that line
+# patched a name nothing reads and this suite watched a stub that was
+# never called.
+import lockhunter.services.translation as _lhtrans
+_lhtrans.requests = types.SimpleNamespace(get=fake_get)
 # the fallback transport must NEVER hit the real network in tests: stub it to
 # fail by default; individual tests re-stub it to probe the fallback path
 lh._scrape_get = lambda *a, **k: (503, "")

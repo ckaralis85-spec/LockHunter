@@ -11,6 +11,7 @@
 (e) legacy readers are inert; static reachability of the fused helpers;
 (f) the app forgets a saved per-member key at startup (config cleanup)."""
 import _paths
+import _source
 import re, sys, importlib.util, os, tempfile, json, types
 
 HOME = tempfile.mkdtemp(); os.environ["HOME"] = HOME
@@ -66,7 +67,7 @@ REMOVED = ["_anon_sign_in", "_fs_runquery", "_fs_list_collection_ids", "_fs_get_
            "LPU_DB_BULK_READS", "LPU_DB_SINGLE_DOC_READS", "LPU_TOKEN_MISSING_MSG", "LPU_KEY_URL"]
 missing = [n for n in REMOVED if hasattr(lh, n)]
 chk("none of the Firestore / Firebase readers, decoders, flags or constants exist any more", not missing, missing)
-src0 = open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+src0 = "\n".join(open(_q, encoding="utf-8").read() for _q in _source.sources())
 bad_lines = [ln.strip()[:100] for ln in src0.split("\n")
              if re.search(r"firestore|firebase|identitytoolkit|lockcollections|batchGet|runQuery|listCollectionIds|AIzaSy", ln, re.I)]
 chk("no firestore / firebase / identitytoolkit / lockcollections / batchGet / runQuery / Firebase-key text anywhere in the source", not bad_lines, bad_lines[:5])

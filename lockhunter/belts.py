@@ -1,0 +1,113 @@
+"""LPU belt ranks, and how they are said and coloured.
+
+A belt arrives in several spellings and sometimes with a Black sub-tier
+('Black 3'). One canonical form is used for filtering and colour, the full
+form is kept for display, and rarity becomes stars from the owner counts the
+catalogue sync collects."""
+import re
+
+
+
+CANONICAL_BELTS = ["White", "Yellow", "Orange", "Green", "Blue", "Purple",
+                   "Brown", "Red", "Black", "Unranked"]
+
+# Rank for sorting by belt colour: White, Yellow, Orange, Green, Blue, Purple,
+# Brown, Red, Black, then Unranked/unknown last.
+BELT_RANK = {b: i for i, b in enumerate(CANONICAL_BELTS)}
+
+# Authoritative LPU belt colours, copied verbatim from the belt-explorer source
+# (lpu-belt-explorer/src/data/belts.js) so the Collection dashboard matches
+# lpubelts.com exactly. `line` is the accent LPU draws on the black/unranked
+# belts. Used for the belt swatches and progress bars.
+_BELT_COLORS = {
+    "White":  "#eeeeee", "Yellow": "#dcdc1f", "Orange": "#e16936",
+    "Green":  "#34732f", "Blue":   "#3e71bd", "Purple": "#9f21e5",
+    "Brown":  "#9d6837", "Red":    "#c52323", "Black":  "#000000",
+    "Unranked": "#000000",
+}
+
+_UNRANKED_GREY = "#8b939b"
+
+def _belt_swatch_color(belt):
+    """Fill colour for a belt swatch (the true LPU belt colour). Unranked has
+    no belt colour of its own — grey, so it can't be mistaken for Black."""
+    if belt == "Unranked":
+        return _UNRANKED_GREY
+    return _BELT_COLORS.get(belt, "#555a60")
+
+def _belt_bar_color(belt):
+    """Fill colour for a belt's progress bar. Black stays TRUE black — the bar
+    painter overlays a white-dot pattern so it reads on the dark UI (see
+    _build_belt_row). Unranked is grey."""
+    if belt == "Unranked":
+        return _UNRANKED_GREY
+    return _BELT_COLORS.get(belt, "#555a60")
+
+def _belt_rank(belt):
+    """Sort rank for a belt label. Handles Black sub-tiers ('Black 3' -> Black)
+    and unknown/blank belts (sorted last)."""
+    if not belt:
+        return 99
+    first = belt.split()[0]            # "Black 3" -> "Black"
+    return BELT_RANK.get(first, BELT_RANK.get(belt, 99))
+
+def _canonical_belt(raw):
+    """Map a raw belt header from lpubelts.com to one of the ten canonical
+    belt colors. 'Black 1'..'Black 5' all fold into 'Black'; Project / Tier /
+    Dan / Hall of Fame tiers (which sit past Black) fold into 'Unranked'."""
+    raw = (raw or "").strip()
+    low = raw.lower()
+    if low.startswith("black"):
+        return "Black"
+    for b in CANONICAL_BELTS:
+        if low == b.lower():
+            return b
+    # Project/Tier/Dan/Dan Points/Hall of Fame and anything else -> Unranked
+    return "Unranked"
+
+def _disp_belt(belt, belt_full):
+    """Belt label for DISPLAYING a lock: the specific Black sub-tier
+    ('Black 3') when we have it, otherwise the plain canonical belt. Belt
+    FILTERS still use the canonical belt ('Black' matches Black 1..5); this is
+    only for what the user sees when locks are listed."""
+    return belt_full if (belt == "Black" and belt_full) else (belt or "")
+
+def _rarity_stars(owner_count):
+    """Rarity as stars, over 'how many LPU collectors own it' (user-defined
+    bands): 5 stars = Extremely Rare (0-5 owners), 4 = Very Rare (6-15),
+    3 = Rare (16-25), 2 = Common (26-35), 1 star = Very Common (36+).
+    Locks absent from the stats dataset count as 0 owners."""
+    n = 0 if owner_count is None else int(owner_count)
+    if n <= 5:
+        stars = 5
+    elif n <= 15:
+        stars = 4
+    elif n <= 25:
+        stars = 3
+    elif n <= 35:
+        stars = 2
+    else:
+        stars = 1
+    return "\u2605" * stars
+
+def _compare_display_row(lid, info, side):
+    """One Compare-tab row (name, belt, page_url, side), or None to HIDE it.
+
+    `info` maps catalog id -> (name, belt, belt_full, page_url). When the id
+    ISN'T in the local catalog — a lock LPU has retired, or a track this build
+    doesn't sync (safe/challenge locks) — we can't name it, so per Ferf's
+    request such rows are DROPPED entirely (returns None) rather than shown as
+    a bare "(not in your catalog · <id>)" line. The group counts, the trade
+    summary and the export all follow, because they're all derived from the
+    surviving rows."""
+    hit = info.get(lid)
+    if not hit:
+        return None
+    name, belt, belt_full, page = hit
+    return (name or lid, _disp_belt(belt, belt_full) or "—",
+            page or "", side)
+
+def _lock_id_from_page(url):
+    """Pull the LPU lock id (hex) out of a .../locks/<id>.html page URL."""
+    m = re.search(r"/locks/([0-9a-fA-F]{6,10})\.html", url or "")
+    return m.group(1) if m else None

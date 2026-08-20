@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 
+import _source
 import _bootstrap                      # noqa: F401  (sets sys.path)
 import lock_hunter as lh   # noqa: E402
 
@@ -261,7 +262,9 @@ finally:
 
 print("=== links open without handing over the working directory ===")
 import inspect  # noqa: E402
-src = inspect.getsource(lh)
+# across the WHOLE app, not just lock_hunter.py — open_url moved into
+# lockhunter/runtime.py (see tests/_source.py)
+src = "\n".join(open(_q, encoding="utf-8").read() for _q in _source.sources())
 chk("every link goes through open_url",
     src.count("webbrowser.open(") == 1, "raw webbrowser.open calls remain")
 chk("open_url steps out of the bundle first",

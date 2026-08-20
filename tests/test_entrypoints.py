@@ -32,6 +32,7 @@ import sys
 import tempfile
 
 import _paths
+import _source
 
 FAILS = []
 
@@ -45,6 +46,11 @@ def chk(name, cond, detail=""):
 
 GOLDEN = os.path.join(_paths.TESTS_DIR, "golden")
 SRC = io.open(_paths.LOCK_HUNTER, encoding="utf-8").read()
+# Several checks below are about what lock_hunter.py must NOT contain, so
+# SRC stays the monolith alone. ALL_SRC is every application source, for
+# the checks whose subject moved into the package (see tests/_source.py).
+ALL_SRC = "\n".join(io.open(_p, encoding="utf-8").read()
+                    for _p in _source.sources())
 VSRC = io.open(_paths.VERSION_FILE, encoding="utf-8").read()
 VERSION = re.search(r'^VERSION = "([^"]+)"', VSRC, re.M).group(1)
 
@@ -148,7 +154,7 @@ print("== the project's GitHub identity is stated once and consistently ==")
 # --write-version-file writer's LegalCopyright string, and repeated in three
 # documents. Nothing tied them together, so repointing the repo silently left
 # the .exe's embedded copyright pointing at the old one.
-repo = re.search(r'^GITHUB_REPO = "([^"]+)"', SRC, re.M).group(1)
+repo = re.search(r'^GITHUB_REPO = "([^"]+)"', ALL_SRC, re.M).group(1)
 chk("GITHUB_REPO is set", bool(repo) and "/" in repo, repo)
 chk("the version resource's LegalCopyright names the same repo",
     ("github.com/%s" % repo) in got, repo)

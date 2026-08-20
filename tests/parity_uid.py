@@ -10,11 +10,14 @@ PY   = _paths.LOCK_HUNTER
 PAGE = _paths.PHONE_SRC
 
 # ---- lift the Python pair --------------------------------------------------
-src = io.open(PY, encoding="utf-8").read()
+# The pair moved into lockhunter/services/lpu_profile.py in Phase 7. Slice
+# them by name from wherever they live rather than by hunting for a comment
+# in one file (see tests/_source.py).
+import _source
 ns = {"re": re}
-a = src.index("# The ONE whitespace set both sides strip.")
-b = src.index("\n# ------------------------------------------------ LPU profile API", a)
-exec(src[a:b], ns)
+for _n in ("_PROFILE_TRIM", "_RE_PROFILE_PATH", "_RE_ID_PARAM", "_RE_BARE_UID",
+           "extract_profile_uid", "canonical_profile_url"):
+    exec(compile(_source.grab(_n), "extracted", "exec"), ns)
 py_uid, py_canon = ns["extract_profile_uid"], ns["canonical_profile_url"]
 
 # ---- lift the JS pair ------------------------------------------------------

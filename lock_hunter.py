@@ -97,6 +97,21 @@ from lockhunter.phone import mdns as _lh_mdns        # noqa: E402
 from lockhunter.phone import search as _lh_psearch   # noqa: E402
 from lockhunter.phone import server as _lh_pserver   # noqa: E402
 from lockhunter.walled import bridge as _lh_walled   # noqa: E402
+from lockhunter import belts as _lhm_0  # noqa: E402
+from lockhunter import catalog as _lhm_1  # noqa: E402
+from lockhunter import database as _lhm_2  # noqa: E402
+from lockhunter.gui import dialogs as _lhm_3  # noqa: E402
+from lockhunter.phone import api as _lhm_4  # noqa: E402
+from lockhunter import runtime as _lhm_5  # noqa: E402
+from lockhunter.search import ai as _lhm_6  # noqa: E402
+from lockhunter.services import bazaar as _lhm_7  # noqa: E402
+from lockhunter.services import diagnostics as _lhm_8  # noqa: E402
+from lockhunter.services import lpu_profile as _lhm_9  # noqa: E402
+from lockhunter.services import owners as _lhm_10  # noqa: E402
+from lockhunter.services import translation as _lhm_11  # noqa: E402
+from lockhunter.services import updates as _lhm_12  # noqa: E402
+from lockhunter.services import verify as _lhm_13  # noqa: E402
+from lockhunter.services import wishlist_baseline as _lhm_14  # noqa: E402
 from lockhunter.paths import (                       # noqa: E402
     APP_DIR, APP_ROOT, CFG_PATH, CRASH_LOG_PATH, DB_PATH, IMG_DIR, LOG_PATH,
     _materialize_embedded_asset, ensure_dirs, resource_path,
@@ -188,6 +203,90 @@ from lockhunter.photo_scrub import (                  # noqa: E402
 from lockhunter.phone.server import _PhoneServer      # noqa: E402
 from lockhunter.walled.bridge import (                # noqa: E402
     _WALLED_HUNT_CAP, _WALLED_SEARCHES, _WalledBridge, _walled_targets,
+)
+from lockhunter.belts import (                # noqa: E402
+    BELT_RANK, CANONICAL_BELTS, _BELT_COLORS, _UNRANKED_GREY,
+    _belt_bar_color, _belt_rank, _belt_swatch_color, _canonical_belt,
+    _compare_display_row, _disp_belt, _lock_id_from_page, _rarity_stars,
+)
+from lockhunter.catalog import (                # noqa: E402
+    LPU_DATASET_URLS, LPU_OWNERCOUNT_URLS, _CATALOG_PRUNE_FLOOR,
+    _lpu_slug, _sync_from_alllocks_html, _sync_from_lpu_dataset,
+    _upsert_catalog_rows, sync_lpu_catalog,
+)
+from lockhunter.database import (                # noqa: E402
+    CUSTOM_ID_PREFIX, _HEALTH_MIN_FRAC, _HEALTH_MIN_LOCKS, _HEALTH_MIN_OK,
+    _HEALTH_MIN_RATE, _HEALTH_MIN_SITES, _HEALTH_ZERO_STREAK,
+    _POSTED_MONTHS, _insert_listing_row, _posted_cutoff_iso,
+    _prune_image_cache, _prune_listing_history, _row_is_old,
+    _same_name_lock_ids, add_custom_lock, broken_sites,
+    catalog_ids_for_name, clear_hidden, custom_lock_rows, db,
+    hidden_count, hide_listings, init_db, priority_lock_ids,
+    priority_lock_names, purge_junk_price_history, reconcile_custom_locks,
+    record_site_health, remove_custom_locks, set_priority_locks,
+    take_newly_broken_sites,
+)
+from lockhunter.gui.dialogs import (                # noqa: E402
+    _single_instance_notice,
+)
+from lockhunter.phone.api import (                # noqa: E402
+    _phone_collection, _phone_fetch_profile, _phone_hidden_urls,
+    _phone_hide_url, _phone_medians, _phone_priority_list, _phone_rarity,
+    _phone_record_results, _phone_wishlist_list,
+)
+from lockhunter.runtime import (                # noqa: E402
+    _OPEN_LISTINGS_MAX, _SINGLE, _SINGLE_HELLO, _SINGLE_HELLO_V,
+    _SINGLE_OK, _SINGLE_OK_V, _SINGLE_PORT, _SingleInstanceState, _lan_ip,
+    _leave_bundle_dir, _refresh_desktop_shortcuts, _refresh_stable_icons,
+    _single_instance_acquire, _single_instance_serve,
+    _single_instance_signal, _single_knock, _sweep_stale_bundle_dirs,
+    open_url,
+)
+from lockhunter.search.ai import (                # noqa: E402
+    API_URL, API_VERSION, COUNTRY_MARKETS, GLOBAL_MARKET_URLS,
+    MARKET_SEARCH_URLS, MODEL, SECONDHAND_SITES, _LOCK_CONTEXT_FILTER,
+    _looks_like_claude_key, _market_urls, _offer_image,
+    _parse_listings_json, build_prompt, call_claude,
+)
+from lockhunter.services.bazaar import (                # noqa: E402
+    BAZAAR_URL, _BZ_SNAP_VER, _THUMB_CACHE_MAX, _bazaar_entry_key,
+    _lru_put, bazaar_entries_for_lock, bazaar_entries_for_lock_id,
+    fetch_lock_image,
+)
+from lockhunter.services.diagnostics import (                # noqa: E402
+    build_help_report,
+)
+from lockhunter.services.lpu_profile import (                # noqa: E402
+    LPU_APP_TOKEN, LPU_PROFILE_API, _OTHER_PROFILE_CACHE,
+    _OTHER_PROFILE_CACHE_LOCK, _OTHER_PROFILE_CACHE_TTL, _PROFILE_TRIM,
+    _RE_BARE_UID, _RE_ID_PARAM, _RE_PROFILE_PATH, _lpu_api_ids,
+    _lpu_api_payload, _other_profile_cached, _set_shipto_country,
+    canonical_profile_url, extract_profile_uid, fetch_other_profile,
+    fetch_profile_via_api, import_lpu_profile, save_profile,
+)
+from lockhunter.services.owners import (                # noqa: E402
+    LEADERBOARD_URL, _is_no_display_name, _owners_cache_path,
+    fetch_leaderboard, load_owners_cache, load_top_owners,
+    save_owners_cache,
+)
+from lockhunter.services.translation import (                # noqa: E402
+    _COUNTRY_LANG, _TRANSLATE_CACHE, _TRANSLATE_FAILED, _TRANSLATE_TARGET,
+    _TRANSLATE_URL, _extract_gtx, _needs_translation,
+    _set_translate_target, _translate_batch_request,
+    translate_titles_free,
+)
+from lockhunter.services.updates import (                # noqa: E402
+    GITHUB_ISSUES_URL, GITHUB_LATEST_API, GITHUB_RELEASES_PAGE,
+    GITHUB_REPO, LPU_LEADERBOARD_URL, _latest_from_text, _version_tuple,
+    bump_version, find_latest_version,
+)
+from lockhunter.services.verify import (                # noqa: E402
+    _DEAD_MARKERS, _EBAY_LIVE_SIGNALS, _ENDED_MARKERS, _verify_listing,
+    verify_listings,
+)
+from lockhunter.services.wishlist_baseline import (                # noqa: E402
+    _WL_SEEN_VER, _wl_has_baseline, _wl_load_seen, _wl_record_run,
+    _wl_save_seen, _wl_seen_path,
 )
 from lockhunter.text.lock_filter import (             # noqa: E402
     _KEYBLANK_RAW, _KEYBLANK_TERMS, _KEY_ACCESSORY_PHRASES,
@@ -317,22 +416,6 @@ if _self is not None:
 
 
 
-# ---------------------------------------------------------------------------
-# Update check (GitHub Releases).
-#   >>> Set GITHUB_REPO to "<owner>/<repo>" for your published repository,
-#   >>> e.g. "ferf/lock-hunter".
-# Once a day the app asks the GitHub API for the latest release; if its tag
-# (e.g. "v4.7.1") is newer than this build, it offers to open the releases
-# page so the user can download the new LockHunter.exe. Until GITHUB_REPO is
-# filled in, the update check is silently inert (no errors, no false alerts).
-GITHUB_REPO = "ckaralis85-spec/LockHunter"
-GITHUB_RELEASES_PAGE = "https://github.com/%s/releases/latest" % GITHUB_REPO
-GITHUB_LATEST_API = "https://api.github.com/repos/%s/releases/latest" % GITHUB_REPO
-GITHUB_ISSUES_URL = "https://github.com/%s/issues" % GITHUB_REPO
-# The LPU locks leaderboard — every listed collector in one place. The
-# Compare tab's "LPU profile search" button opens it so the user can find a
-# collector and copy their profile link to paste into the Compare box.
-LPU_LEADERBOARD_URL = "https://lpubelts.com/#/leaderboard/locks"
 
 
 
@@ -434,412 +517,7 @@ try:
 except ImportError:
     HAVE_PIL = False   # app still works, just no thumbnails
 
-def _version_tuple(v):
-    """'3.2.6' -> (3,2,6) for comparison; tolerant of stray text and of
-    2-part versions like '4.5' (-> (4,5,0)) so the kill-switch min_version
-    can be written either way."""
-    m = re.search(r"(\d+)\.(\d+)\.(\d+)", str(v))
-    if m:
-        return tuple(int(x) for x in m.groups())
-    m = re.search(r"(\d+)\.(\d+)", str(v))
-    if m:
-        return (int(m.group(1)), int(m.group(2)), 0)
-    m = re.search(r"(\d+)", str(v))
-    return (int(m.group(1)), 0, 0) if m else (0, 0, 0)
-
-def _latest_from_text(text):
-    """Find every 'LockHunter V#.#.#' (or a bare x.y.z) in a blob of text and
-    return (version_str, tuple) of the newest, or (None, None). Handles
-    \\u0020-style escaping so it also works on embedded JSON."""
-    cleaned = (text.replace("\\u0020", " ").replace("\\/", "/")
-                   .replace("\\u002e", ".").replace("&nbsp;", " "))
-    found = re.findall(r"[Ll]ock\s*[Hh]unter[\s_%20]*[Vv]?\.?\s*(\d+\.\d+\.\d+)",
-                       cleaned)
-    if not found:
-        # a version file may just contain the bare number / JSON
-        found = re.findall(r"\b(\d+\.\d+\.\d+)\b", cleaned)
-    if not found:
-        return None, None
-    best = max(found, key=_version_tuple)
-    return best, _version_tuple(best)
-
-def find_latest_version(status_cb=lambda s: None):
-    """Return (version_str, tuple, status) for the newest published GitHub
-    release. status is one of:
-      "ok"    - a release was found (version_str/tuple are set)
-      "none"  - GitHub was reached but there's no release yet, or GITHUB_REPO
-                isn't configured (treat as: user already has the latest)
-      "error" - couldn't reach GitHub at all (network problem)
-
-    Reads the latest release's tag (e.g. "v4.7.1") from the GitHub API and
-    parses the version out of it."""
-    if not GITHUB_REPO or GITHUB_REPO.startswith("OWNER/"):
-        return None, None, "none"   # repo not filled in yet -> stay silent
-    try:
-        status_cb("Checking for updates…")
-        r = requests.get(GITHUB_LATEST_API, headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "LockHunter",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }, timeout=30)
-        if r.status_code == 200:
-            tag = str((r.json() or {}).get("tag_name") or "").strip()
-            # Tags look like "v4.7.1" — the version is glued to the leading
-            # "v", so match without a word boundary (unlike _latest_from_text,
-            # which is for scraping free text).
-            m = re.search(r"(\d+\.\d+\.\d+)", tag)
-            if m:
-                return m.group(1), _version_tuple(m.group(1)), "ok"
-            return None, None, "none"
-        if r.status_code == 404:
-            # repo reached but no releases published yet
-            return None, None, "none"
-        return None, None, "error"
-    except Exception as ex:
-        status_cb(f"Update check: {ex}")
-        return None, None, "error"
-
-def bump_version(v):
-    """Return the next version string following the 1-9 rollover scheme above."""
-    major, minor, patch = (int(x) for x in v.split("."))
-    patch += 1
-    if patch > 9:
-        patch = 1
-        minor += 1
-        if minor > 9:
-            minor = 1
-            major += 1
-    return f"{major}.{minor}.{patch}"
-
-def _leave_bundle_dir():
-    """Step out of the PyInstaller one-file unpack directory.
-
-    A --onefile exe extracts itself to %TEMP%\\_MEIxxxxxx and the child process
-    runs with that as its working directory. Windows will not delete a
-    directory that any process is sitting in, or that any process it launched
-    inherited — and Lock Hunter launches the browser (a listing, an LPU page,
-    the Bazaar) and the mail client. Those outlive the app, so on exit the
-    bootloader cannot clean up and shows
-
-        Failed to remove temporary directory: C:\\...\\Temp\\_MEIxxxxxx
-
-    Moving out of that folder before anything else runs is the fix. Only ever
-    moves when the working directory really is inside the bundle, so running
-    from source is untouched."""
-    meipass = getattr(sys, "_MEIPASS", None)
-    if not meipass:
-        return
-    try:
-        here = os.path.abspath(os.getcwd())
-        bundle = os.path.abspath(meipass)
-        if here == bundle or here.startswith(bundle + os.sep):
-            safe = os.path.expanduser("~")
-            if not os.path.isdir(safe):
-                safe = os.path.abspath(os.sep)
-            os.chdir(safe)
-    except Exception:
-        pass
-
-
-def _sweep_stale_bundle_dirs(keep_days=1):
-    """Delete _MEIxxxxxx folders left behind by earlier runs.
-
-    Every failed cleanup leaves a full copy of the app (tens of MB) in %TEMP%.
-    Never touches this run's own folder.
-
-    v7.0.2: called ONLY once this process has won the single-instance lock
-    (see __main__) — a "knock and exit" relaunch used to sweep while another
-    Lock Hunter had been running for a day, and rmtree(ignore_errors=True)
-    happily deleted every UNLOCKED file inside that running copy's folder
-    (certifi's cacert.pem, the tcl/tk scripts, the phone page, the icons):
-    from then on every HTTPS call in the running copy failed until a restart.
-    A folder is now considered in use unless it can be RENAMED first —
-    Windows refuses to rename a directory tree that any process has a file
-    open or mapped in — and only the renamed folder is deleted."""
-    meipass = getattr(sys, "_MEIPASS", None)
-    if not meipass:
-        return 0
-    removed = 0
-    try:
-        parent = os.path.dirname(os.path.abspath(meipass))
-        mine = os.path.abspath(meipass)
-        cutoff = time.time() - keep_days * 86400
-        for name in os.listdir(parent):
-            if not name.startswith("_MEI"):
-                continue
-            path = os.path.join(parent, name)
-            if os.path.abspath(path) == mine or not os.path.isdir(path):
-                continue
-            try:
-                if os.path.getmtime(path) > cutoff:
-                    continue            # could be another copy running now
-                if name.endswith(".stale"):
-                    stale = path        # a previous sweep renamed but died
-                else:
-                    stale = path + ".stale"
-                    os.rename(path, stale)   # fails while ANY file is in use
-                shutil.rmtree(stale, ignore_errors=True)
-                if not os.path.exists(stale):
-                    removed += 1
-            except OSError:
-                pass                    # in use — leave it alone
-    except Exception:
-        pass
-    if removed:
-        try:
-            log(f"Cleaned up {removed} leftover temporary folder(s) from "
-                f"earlier runs.")
-        except Exception:
-            pass
-    return removed
-
-
-# Cap on how many listings the results-table "Open Listings" action opens at
-# once (checkbox multi-select). 15 tabs is plenty; more risks a browser-tab
-# stampede the user didn't intend.
-_OPEN_LISTINGS_MAX = 15
-
-def open_url(url):
-    """Open a link WITHOUT handing the browser our working directory.
-
-    Belt and braces for _leave_bundle_dir: a launched browser inherits the
-    launcher's current directory and holds it open for as long as it runs, so
-    never launch one from inside the one-file unpack folder."""
-    try:
-        _leave_bundle_dir()
-    except Exception:
-        pass
-    try:
-        webbrowser.open(url)
-        return True
-    except Exception as e:
-        log(f"Could not open {url}: {e}")
-        return False
-
-
-
-
-def _refresh_stable_icons():
-    """Keep the STABLE icon copies under ~/.lockhunter/assets in sync with the
-    icons this build ships, and maintain a CONTENT-HASHED copy of the .ico
-    (icon_<md5-8>.ico). Desktop shortcuts point their IconLocation at the
-    hashed name because Windows caches shortcut icons by PATH: rewriting the
-    same old path keeps showing the stale cached image no matter how many
-    times the bytes change, while a path that changes with the icon's content
-    has no cache entry and always renders fresh. The legacy lpu_icon.ico path
-    is refreshed too, for old shortcuts that still aim at it. (Re-pointing
-    existing desktop shortcuts at runtime was REMOVED — the app no longer
-    spawns PowerShell/ie4uinit; shortcut creation is the installer's job.)
-    Never raises. Returns True if any file was rewritten."""
-    changed = False
-    try:
-        import base64, hashlib, zlib
-        out_dir = os.path.join(os.path.expanduser("~"), ".lockhunter", "assets")
-        os.makedirs(out_dir, exist_ok=True)
-
-        def _shipped(name):
-            """Bytes of the icon THIS build carries (assets folder / PyInstaller
-            bundle first, embedded blob as fallback). Never the stable copy
-            itself — that's the thing being refreshed."""
-            src = resource_path("assets", name)
-            if os.path.abspath(src) != os.path.abspath(
-                    os.path.join(out_dir, name)):
-                try:
-                    if os.path.exists(src):
-                        with open(src, "rb") as f:
-                            return f.read()
-                except Exception:
-                    pass
-            blob = _EMBEDDED_ASSETS.get(name)
-            if blob:
-                try:
-                    return zlib.decompress(base64.b64decode(blob))
-                except Exception:
-                    pass
-            return None
-
-        ico_data = _shipped("lpu_icon.ico")
-        for name, data in (("lpu_icon.ico", ico_data),
-                           ("lpu_icon_256.png", _shipped("lpu_icon_256.png"))):
-            if not data:
-                continue
-            dst = os.path.join(out_dir, name)
-            try:
-                cur = None
-                if os.path.exists(dst):
-                    with open(dst, "rb") as f:
-                        cur = f.read()
-                if cur != data:
-                    with open(dst, "wb") as f:
-                        f.write(data)
-                    changed = True
-            except OSError:
-                pass
-
-        hashed_path = None
-        if ico_data:
-            h = hashlib.md5(ico_data).hexdigest()[:8]
-            hashed_path = os.path.join(out_dir, "icon_%s.ico" % h)
-            try:
-                if not os.path.exists(hashed_path):
-                    with open(hashed_path, "wb") as f:
-                        f.write(ico_data)
-                    changed = True
-                for fn in os.listdir(out_dir):
-                    if (fn.startswith("icon_") and fn.endswith(".ico")
-                            and fn != os.path.basename(hashed_path)):
-                        try:
-                            os.remove(os.path.join(out_dir, fn))
-                        except OSError:
-                            pass
-            except OSError:
-                pass
-
-        # NOTE: earlier versions nudged Windows here with `ie4uinit.exe -show`
-        # and re-pointed existing desktop shortcuts by spawning PowerShell.
-        # Both were REMOVED on purpose: a frozen (PyInstaller) exe launching
-        # ie4uinit and non-interactive PowerShell at startup is a textbook
-        # antivirus / Microsoft-Defender-ML behavioural trigger (it was the
-        # cause of the "Trojan:Win32/Wacatac" false positive). Keeping the
-        # icon FILES in sync above is enough; shortcut creation/refresh is the
-        # installer's and build script's job, and Windows refreshes a
-        # content-hashed icon path on its own. The app no longer spawns any
-        # child process at runtime.
-        _ = hashed_path  # retained for the file-sync above; intentionally unused
-    except Exception:
-        pass
-    return changed
-
-def _refresh_desktop_shortcuts(icon_path=None):
-    """Intentionally a no-op.
-
-    Older builds re-pointed existing "Lock Hunter.lnk" desktop shortcuts by
-    spawning a non-interactive PowerShell process (WScript.Shell COM) from the
-    running exe. A frozen PyInstaller exe launching PowerShell at startup is a
-    well-known antivirus / Microsoft-Defender-ML behavioural trigger and was
-    the direct cause of the "Trojan:Win32/Wacatac" false positive on download.
-
-    Shortcut creation and icon assignment are handled by the installer
-    ("Install LockHunter.bat") and the developer build script, which run once
-    with the user's consent — not by the app on every launch. This function is
-    kept as a harmless stub so any residual caller stays safe."""
-    return
-
-
-API_URL = "https://api.anthropic.com/v1/messages"
-
-API_VERSION = "2023-06-01"
-MODEL = "claude-sonnet-4-6"
-SECONDHAND_SITES = (
-    "the LPU Lock Bazaar (https://lpulocks.com/#/lockbazaar — community "
-    "marketplace, all listings are member-sold used locks), "
-    "eBay, DBA.dk, Tradera, Blocket, Lauritz, Catawiki, Facebook Marketplace, "
-    "Gumtree, Leboncoin, Marktplaats, Finn.no, Kleinanzeigen, ShopGoodwill, "
-    "Etsy (vintage), LiveAuctioneers, Invaluable, Delcampe, Ricardo.ch, Todocoleccion"
-)
-
-
-# Country -> (native-language marketplaces + language hint) for localized search.
-COUNTRY_MARKETS = {
-    "Finland": "Finnish sites Tori.fi, Huuto.net (search in Finnish, e.g. 'lukko')",
-    "Sweden": "Swedish sites Tradera, Blocket, Marketplace (search in Swedish, 'lås')",
-    "Norway": "Norwegian site Finn.no (search in Norwegian, 'lås')",
-    "Denmark": "Danish sites DBA.dk, Lauritz (search in Danish, 'lås')",
-    "Denmark/Sweden": "DBA.dk, Tradera, Blocket (Danish/Swedish, 'lås')",
-    "Germany": "German sites eBay.de, Kleinanzeigen.de (search in German, 'Schloss', 'Zylinder', 'Schließzylinder')",
-    "Austria": "eBay.at, willhaben.at, Kleinanzeigen.de (German, 'Schloss', 'Zylinder')",
-    "Switzerland/Germany": "Ricardo.ch, tutti.ch, eBay.de, Kleinanzeigen.de (German/French)",
-    "Italy": "Italian sites eBay.it, Subito.it (search in Italian, 'serratura', 'cilindro')",
-    "France": "French sites Leboncoin, eBay.fr (search in French, 'serrure', 'cylindre', 'barillet')",
-    "Netherlands": "Dutch site Marktplaats.nl (search in Dutch, 'slot', 'cilinder')",
-    "Australia": "Australian Gumtree, eBay.com.au, Facebook Marketplace (English)",
-    "USA": "eBay.com, US Facebook Marketplace, ShopGoodwill, Craigslist, LiveAuctioneers (English)",
-    "USA/UK": "eBay.com and eBay.co.uk (English)",
-    "UK": "UK sites eBay.co.uk, Gumtree (English)",
-    "Japan": "Japanese sites Yahoo! Auctions Japan (auctions.yahoo.co.jp), Mercari (search in Japanese, '錠' / 'ロック' / brand in katakana)",
-    "China": "AliExpress, Taobao (Chinese)",
-    "Russia": "Avito.ru, Meshok.net (search in Russian, 'замок', 'цилиндр')",
-    "Russia/Ukraine": "Avito.ru, OLX.ua (Russian/Ukrainian, 'замок')",
-    "Israel": "Yad2 (yad2.co.il), eBay (search in Hebrew, 'מנעול')",
-    "Spain": "Spanish sites Wallapop, Milanuncios, eBay.es (search in Spanish, 'cerradura', 'cilindro', 'bombín')",
-    "Poland": "Polish sites OLX.pl, Allegro (search in Polish, 'wkładka', 'zamek', 'bębenkowa')",
-    "Portugal": "Portuguese sites OLX.pt, CustoJusto (search in Portuguese, 'canhão', 'fechadura')",
-}
-
-
-
-
-
-
-
-
-
-
-
-# ------------------------------------------------- direct marketplace search
-# General web search barely indexes live marketplace listings (short-lived
-# auctions rarely make it into the index before they end). So rather than only
-# *searching about* the marketplaces, we hit their own on-site search URLs:
-#  - these templates are handed to the AI to FETCH directly (web_fetch tool)
-#  - and the app itself probes eBay's regional search pages deterministically.
-MARKET_SEARCH_URLS = {
-    "Finland": ["https://www.tori.fi/koko_suomi?q={q}",
-                "https://www.huuto.net/haku?words={q}"],
-    "Sweden": ["https://www.tradera.com/search?q={q}",
-               "https://www.blocket.se/annonser/hela_sverige?q={q}"],
-    "Norway": ["https://www.finn.no/bap/forsale/search.html?q={q}"],
-    "Denmark": ["https://www.dba.dk/soeg/?soeg={q}"],
-    "Denmark/Sweden": ["https://www.dba.dk/soeg/?soeg={q}",
-                       "https://www.tradera.com/search?q={q}"],
-    "Germany": ["https://www.kleinanzeigen.de/s-suchanfrage.html?keywords={q}",
-                "https://www.ebay.de/sch/i.html?_nkw={q}"],
-    "Austria": ["https://www.willhaben.at/iad/kaufen-und-verkaufen/marktplatz?keyword={q}",
-                "https://www.ebay.de/sch/i.html?_nkw={q}"],
-    "Switzerland/Germany": ["https://www.ricardo.ch/de/s/{q}",
-                            "https://www.ebay.de/sch/i.html?_nkw={q}"],
-    "Italy": ["https://www.subito.it/annunci-italia/vendita/usato/?q={q}",
-              "https://www.ebay.it/sch/i.html?_nkw={q}"],
-    "France": ["https://www.leboncoin.fr/recherche?text={q}",
-               "https://www.ebay.fr/sch/i.html?_nkw={q}"],
-    "Netherlands": ["https://www.marktplaats.nl/q/{q}/"],
-    "UK": ["https://www.ebay.co.uk/sch/i.html?_nkw={q}",
-           "https://www.gumtree.com/search?search_category=all&q={q}"],
-    "USA": ["https://www.ebay.com/sch/i.html?_nkw={q}",
-            "https://shopgoodwill.com/categories/listing?st={q}"],
-    "USA/UK": ["https://www.ebay.com/sch/i.html?_nkw={q}",
-               "https://www.ebay.co.uk/sch/i.html?_nkw={q}"],
-    "Australia": ["https://www.ebay.com.au/sch/i.html?_nkw={q}"],
-    "Japan": ["https://auctions.yahoo.co.jp/search/search?p={q}",
-              "https://jp.mercari.com/search?keyword={q}"],
-    "Spain": ["https://es.wallapop.com/app/search?keywords={q}",
-              "https://www.ebay.es/sch/i.html?_nkw={q}"],
-    "Russia": ["https://www.avito.ru/all?q={q}"],
-    "Israel": ["https://www.ebay.com/sch/i.html?_nkw={q}"],
-}
-GLOBAL_MARKET_URLS = [
-    "https://www.ebay.com/sch/i.html?_nkw={q}",
-    "https://www.ebay.co.uk/sch/i.html?_nkw={q}",
-    "https://www.catawiki.com/en/s?q={q}",
-    "https://www.delcampe.net/en_US/collectibles/search?term={q}",
-    "https://shopgoodwill.com/categories/listing?st={q}",
-]
 
-def _market_urls(lock_name, origin, deep=False):
-    """Ready-to-fetch marketplace search URLs for this lock: the origin
-    country's venues first, then the global secondhand tier. Never filtered
-    to auction-format only — fixed-price (Buy It Now) secondhand listings are
-    a huge share of rare-lock sales and must always be visible."""
-    q = urllib.parse.quote_plus(lock_name.strip())
-    urls = []
-    for t in MARKET_SEARCH_URLS.get(origin, []):
-        u = t.format(q=q)
-        if u not in urls:
-            urls.append(u)
-    for t in GLOBAL_MARKET_URLS:
-        u = t.format(q=q)
-        if u not in urls:
-            urls.append(u)
-    return urls[:12 if deep else 7]
 
 
 
@@ -912,15 +590,6 @@ def _market_urls(lock_name, origin, deep=False):
 
 
 
-def _offer_image(node):
-    """Image URL from a JSON-LD product/offer node (string, list, or an
-    ImageObject dict)."""
-    img = node.get("image") or node.get("thumbnailUrl") or ""
-    if isinstance(img, list) and img:
-        img = img[0]
-    if isinstance(img, dict):
-        img = img.get("url") or img.get("contentUrl") or ""
-    return _clean_img_url(img) if isinstance(img, str) else ""
 
 
 
@@ -981,10 +650,6 @@ def _offer_image(node):
 
 
 
-# Whether the lock-context filter is active. On by default; the UI can toggle
-# it (a checkbox) so the user can loosen filtering if a terse-titled real
-# listing gets dropped.
-_LOCK_CONTEXT_FILTER = True
 
 
 
@@ -998,136 +663,46 @@ _LOCK_CONTEXT_FILTER = True
 
 
 
-# ---------------------------------------------------------------- free title translation
-# Full-title translation via the free Google Translate web endpoint (the same
-# one the translate.google.com page uses). No API key, no cost. Best-effort in
-# the same spirit as the marketplace probes: when the endpoint is unreachable
-# or blocked it returns nothing and the display quietly falls back to the
-# built-in glossary. Display-only — stored titles, filters and exports always
-# use the original text.
-_TRANSLATE_URL = "https://translate.googleapis.com/translate_a/single"
 
-# Foreign listing titles are translated INTO the user's country's primary
-# language (Google 'tl' code), not always English — so a French collector
-# reads French, a German reads German. Default 'en' until a country is set.
-# Keys match _COUNTRY_META's country names.
-_COUNTRY_LANG = {
-    "United States": "en", "United Kingdom": "en", "Ireland": "en",
-    "Canada": "en", "Australia": "en", "New Zealand": "en", "Malta": "en",
-    "Germany": "de", "Austria": "de", "Switzerland": "de",
-    "France": "fr", "Netherlands": "nl", "Belgium": "nl",
-    "Sweden": "sv", "Denmark": "da", "Norway": "no", "Finland": "fi",
-    "Iceland": "is", "Italy": "it", "Spain": "es", "Portugal": "pt",
-    "Poland": "pl", "Czechia": "cs", "Slovakia": "sk", "Hungary": "hu",
-    "Romania": "ro", "Croatia": "hr", "Serbia": "sr", "Greece": "el",
-    "Cyprus": "el", "Estonia": "et", "Latvia": "lv", "Lithuania": "lt",
-    "Türkiye": "tr", "Israel": "iw", "Japan": "ja",
-}
-_TRANSLATE_TARGET = {"lang": "en"}
 
-def _set_translate_target(country_name):
-    """Point title translation at a country's primary language ('' / unknown
-    -> English). When the target language actually CHANGES, drop the session
-    translation caches so already-seen titles re-translate into the NEW
-    language instead of showing the previous one (the cache is keyed by title
-    only, so it would otherwise serve stale-language text after a country
-    switch)."""
-    lang = _COUNTRY_LANG.get((country_name or "").strip(), "en")
-    if lang != _TRANSLATE_TARGET.get("lang"):
-        _TRANSLATE_CACHE.clear()
-        _TRANSLATE_FAILED.clear()
-    _TRANSLATE_TARGET["lang"] = lang
-_TRANSLATE_CACHE = {}      # original title -> translation, in the current
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                            # target language (per session; dropped when the
                            # target language changes — see _set_translate_target)
-_TRANSLATE_FAILED = set()  # titles a fetch failed for — skipped on later table
                            # refreshes (prevents a retry loop hammering the
                            # endpoint); cleared when the target language changes
 
-def _needs_translation(title):
-    """True for titles worth machine-translating: any non-ASCII letters
-    (Cyrillic, CJK, accented Latin), or a title the glossary recognizes as
-    foreign. Plain-English titles return False."""
-    t = str(title or "")
-    if not t.strip():
-        return False
-    if any(ord(c) > 127 and c.isalpha() for c in t):
-        return True
-    return _glossed_title(t) != t
 
-def _extract_gtx(data):
-    """Pull the translated text out of a gtx response payload."""
-    segs = data[0] if isinstance(data, list) and data else []
-    out = "".join(s[0] for s in segs
-                  if isinstance(s, list) and s and isinstance(s[0], str))
-    return out or None
 
-def _translate_batch_request(text):
-    """One request to the gtx endpoint; returns the translated text (segments
-    joined) or None on any failure. Never raises. Tries a plain request
-    first, then falls back to the hardened scraping transport (browser TLS
-    fingerprint) — the endpoint sometimes 429s/blocks plain clients while
-    still serving browser-shaped ones."""
-    params = {"client": "gtx", "sl": "auto",
-              "tl": _TRANSLATE_TARGET.get("lang", "en"), "dt": "t", "q": text}
-    try:
-        r = requests.get(_TRANSLATE_URL, params=params,
-                         headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
-        if r.status_code == 200:
-            out = _extract_gtx(r.json())
-            if out:
-                return out
-    except Exception:
-        pass
-    try:                        # fallback: browser-fingerprint transport
-        url = _TRANSLATE_URL + "?" + urllib.parse.urlencode(params)
-        st, txt = _scrape_get(url, lambda s: None, label="translate",
-                              timeout=15, attempts=1)
-        if st == 200 and txt:
-            return _extract_gtx(json.loads(txt))
-    except Exception:
-        pass
-    return None
 
-def translate_titles_free(titles):
-    """Translate a list of titles into the current target language (see
-    _TRANSLATE_TARGET; English unless the user's country sets otherwise).
-    Batches ~15 titles per request
-    joined by newlines (titles are whitespace-collapsed first, so an embedded
-    newline inside a stored title can never shift the alignment); if a batch
-    comes back misaligned anyway (translator segment drift), falls back to one
-    request per title for that batch. A request FAILURE is treated as the
-    endpoint being down — no per-title retry storm, and two failed batches in
-    a row abort the whole run. Returns {original: translation} for everything
-    that succeeded — callers treat a missing key as 'show the original'."""
-    out = {}
-    todo = [t for t in titles if t and t.strip()]
-    down = 0
-    for i in range(0, len(todo), 15):
-        if i:
-            time.sleep(1.0)     # pace the free endpoint between batches
-        batch = todo[i:i + 15]
-        cleaned = [re.sub(r"\s+", " ", _strip_css_junk(t)).strip() or t.strip()
-                   for t in batch]
-        joined = _translate_batch_request("\n".join(cleaned))
-        if joined is None:              # endpoint down / blocked — no retries
-            down += 1
-            if down >= 2:
-                break
-            continue
-        down = 0
-        lines = joined.split("\n")
-        if len(lines) == len(batch):
-            for orig, tr in zip(batch, lines):
-                tr = tr.strip()
-                if tr:
-                    out[orig] = tr
-            continue
-        for orig, cl in zip(batch, cleaned):   # drift -> per-title fallback
-            tr = _translate_batch_request(cl)
-            if tr and tr.strip():
-                out[orig] = tr.strip()
-    return out
 
 
 
@@ -1242,23 +817,8 @@ def translate_titles_free(titles):
 
 
 
-# Most-recent hover thumbnails to keep decoded in memory (Tcl PhotoImages).
-# Caps the per-session memory of the results-table hover preview.
-_THUMB_CACHE_MAX = 250
 
 
-def _lru_put(cache, key, value, cap):
-    """Insert value at key, then evict oldest entries until len <= cap.
-    Relies on dict insertion order (re-inserting an existing key does NOT
-    refresh its age, which is fine here — thumbnails are immutable per URL).
-    Pure and testable so the hover cache can't silently grow unbounded."""
-    cache[key] = value
-    while len(cache) > cap:
-        oldest = next(iter(cache))
-        if oldest == key:      # never evict the entry we just added
-            break
-        del cache[oldest]
-    return cache
 
 
 
@@ -1283,8 +843,6 @@ def _lru_put(cache, key, value, cap):
 
 
 
-# LPU Lock Bazaar (lpulocks.com) — community marketplace
-BAZAAR_URL = "https://lpulocks.com/#/lockbazaar"
 
 # LPU DATA RULE (v7.0.1): Lock Hunter does not talk to lpubelts.com's database
 # backend at all — LPU asked third-party tools to stop reading it, and every
@@ -1296,252 +854,13 @@ BAZAAR_URL = "https://lpulocks.com/#/lockbazaar"
 # ---------------------------------------------------------------- storage
 
 
-def db():
-    """Open a connection with the concurrency pragmas set. Schema creation and
-    migration happen once via init_db() (called at startup), so this stays
-    lightweight for the many times it's called during normal use."""
-    conn = sqlite3.connect(DB_PATH, timeout=30)
-    # WAL + busy timeout let the background sync/import threads and the UI
-    # touch the database concurrently without "database is locked" errors.
-    try:
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA busy_timeout=30000")
-        conn.execute("PRAGMA synchronous=NORMAL")
-    except sqlite3.Error:
-        pass
-    return conn
-
-def hide_listings(urls, conn=None):
-    """'Never show again' for SPECIFIC listings: persist their canonical URLs
-    so the results view and the export skip them from now on — including when
-    a future scan finds the very same listing again (same canonical URL ->
-    same row, still filtered). Only the exact listings given are hidden;
-    other listings of the same lock are untouched. Returns how many were
-    recorded. Undone only by clear_hidden() ("Clear all", Locks tab)."""
-    urls = [_canon_listing_url(u) for u in urls if str(u or "").strip()]
-    urls = [u for u in urls if u]
-    if not urls:
-        return 0
-    own = conn is None
-    if own:
-        conn = db()
-    try:
-        now = datetime.datetime.now().isoformat(timespec="seconds")
-        rows = []
-        for u in urls:
-            r = conn.execute(
-                "SELECT lock_name,title,site FROM listings WHERE url=?",
-                (u,)).fetchone()
-            rows.append((u, (r[0] if r else "") or "", (r[1] if r else "") or "",
-                         (r[2] if r else "") or "", now))
-        conn.executemany(
-            "INSERT OR REPLACE INTO hidden_listings"
-            "(url,lock_name,title,site,hidden_at) VALUES(?,?,?,?,?)", rows)
-        if own:
-            conn.commit()
-        return len(rows)
-    finally:
-        if own:
-            conn.close()
 
 
-def hidden_count(conn=None):
-    """How many listings are currently 'Never show again'."""
-    own = conn is None
-    if own:
-        conn = db()
-    try:
-        return conn.execute(
-            "SELECT COUNT(*) FROM hidden_listings").fetchone()[0]
-    except sqlite3.Error:
-        return 0
-    finally:
-        if own:
-            conn.close()
 
 
-def clear_hidden(conn=None):
-    """'Clear all' (Locks tab): forget every 'Never show again' so those
-    listings appear in the results view and export again. Returns how many
-    were cleared."""
-    own = conn is None
-    if own:
-        conn = db()
-    try:
-        n = conn.execute("SELECT COUNT(*) FROM hidden_listings").fetchone()[0]
-        conn.execute("DELETE FROM hidden_listings")
-        if own:
-            conn.commit()
-        return n
-    finally:
-        if own:
-            conn.close()
 
 
-def init_db():
-    """Create tables if missing and run one-time migrations. Safe to call more
-    than once, but intended to run just once at startup."""
-    conn = db()
-    try:
-        conn.execute("""CREATE TABLE IF NOT EXISTS listings(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            lock_name TEXT, title TEXT, price TEXT, currency TEXT,
-            condition TEXT, site TEXT, url TEXT UNIQUE, location TEXT,
-            shipping TEXT, notes TEXT, found_at TEXT)""")
-        # Append-only history of every listing ever found. Unlike `listings`
-        # (the CURRENT results table, wiped at the start of each search), this
-        # never gets cleared by searches — it keeps first-seen rows for future
-        # features, pruned only by size.
-        conn.execute("""CREATE TABLE IF NOT EXISTS listing_history(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            lock_name TEXT, title TEXT, price TEXT, currency TEXT,
-            condition TEXT, site TEXT, url TEXT UNIQUE, location TEXT,
-            shipping TEXT, notes TEXT, found_at TEXT)""")
-        # 4.5.9: listings carry the seller's username where the source knows
-        # it (currently only LPU Lock Bazaar rows) — used by the Excel export.
-        for _tbl in ("listings", "listing_history"):
-            _lcols = [r[1] for r in conn.execute(f"PRAGMA table_info({_tbl})")]
-            if "seller" not in _lcols:
-                conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN seller TEXT")
-        # 4.7.3: listings carry the listing's own image URL where the source
-        # exposes it (Facebook, eBay) — used for result thumbnails on hover.
-        for _tbl in ("listings", "listing_history"):
-            _lcols = [r[1] for r in conn.execute(f"PRAGMA table_info({_tbl})")]
-            if "image_url" not in _lcols:
-                conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN image_url TEXT")
-        # 6.1.x: the listing's OWN posted date (ISO 'YYYY-MM-DD...') where the
-        # source exposes it — powers the "Hide listings older than 6 months"
-        # display filter. '' when the source doesn't publish a date (most do
-        # not — notably eBay), in which case the row is always SHOWN.
-        for _tbl in ("listings", "listing_history"):
-            _lcols = [r[1] for r in conn.execute(f"PRAGMA table_info({_tbl})")]
-            if "posted_at" not in _lcols:
-                conn.execute(f"ALTER TABLE {_tbl} ADD COLUMN posted_at TEXT")
-        # 5.0.2: per-listing ship-to verdict for the "ships to me" display
-        # filter. '' = not checked yet, 'yes'/'no'/'unknown' after probing the
-        # eBay listing page. Stored (not applied destructively) so the filter
-        # can be toggled on/off after a scan without re-searching.
-        _lcols = [r[1] for r in conn.execute("PRAGMA table_info(listings)")]
-        if "shipto" not in _lcols:
-            conn.execute("ALTER TABLE listings ADD COLUMN shipto TEXT")
-        # 5.1.3: "Never show again" — specific listings the user permanently
-        # dismissed (right-click in results). The listing itself stays in
-        # `listings`/`listing_history`, so re-finds still dedupe and history
-        # stays honest; it is only FILTERED from the results view and the
-        # export, until "Clear all" on the Locks tab empties this table.
-        conn.execute("""CREATE TABLE IF NOT EXISTS hidden_listings(
-            url TEXT PRIMARY KEY, lock_name TEXT, title TEXT, site TEXT,
-            hidden_at TEXT)""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS searches(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            lock_name TEXT, condition TEXT, exclude_pickup INTEGER,
-            results INTEGER, started_at TEXT, finished_at TEXT, status TEXT)""")
-        # Per-marketplace health, accumulated from ordinary searches. A site
-        # whose HTML changes stops parsing silently — the sweep still
-        # "succeeds" and the other sites still return hits — so this tracks
-        # which sites keep coming back empty while the rest deliver.
-        conn.execute("""CREATE TABLE IF NOT EXISTS site_health(
-            site TEXT PRIMARY KEY, ok_count INTEGER DEFAULT 0,
-            zero_streak INTEGER DEFAULT 0, last_ok_at TEXT,
-            last_seen_at TEXT, notified INTEGER DEFAULT 0,
-            sessions INTEGER DEFAULT 0)""")
-        try:      # added after the table shipped
-            _sh = [r[1] for r in conn.execute("PRAGMA table_info(site_health)")]
-            if "sessions" not in _sh:
-                conn.execute("ALTER TABLE site_health ADD COLUMN"
-                             " sessions INTEGER DEFAULT 0")
-        except sqlite3.Error:
-            pass
-        conn.execute("""CREATE TABLE IF NOT EXISTS locks(
-            id TEXT PRIMARY KEY, name TEXT, belt TEXT,
-            image_url TEXT, page_url TEXT, source TEXT, belt_full TEXT)""")
-        conn.execute("""CREATE TABLE IF NOT EXISTS my_collection(
-            lock_id TEXT PRIMARY KEY, status TEXT)""")
-        # Locks you're actively chasing. Deliberately a SEPARATE table rather
-        # than another my_collection status, because priority is orthogonal —
-        # a lock can be owned, wishlisted, neither, and still be a priority.
-        conn.execute("""CREATE TABLE IF NOT EXISTS priority_locks(
-            lock_id TEXT PRIMARY KEY, added_at TEXT)""")
-        # Locks that aren't in the LPU catalog at all, typed in by hand on the
-        # Locks tab. They exist ONLY as priorities — deliberately kept out of
-        # the `locks` table so they can never skew "% of the catalog owned",
-        # the belt counts, or the Search tab's lock list. Keyed on the FOLDED
-        # name so "abloy 341" and "Abloy 341" are the same entry.
-        conn.execute("""CREATE TABLE IF NOT EXISTS custom_locks(
-            key TEXT PRIMARY KEY, name TEXT, added_at TEXT)""")
-        # Every "how often have I seen this lock, and for how much?" query
-        # filters listing_history by lock_name, and the Collection tab runs
-        # one per wishlist lock — 250 full scans of ~25k rows on the UI
-        # thread, ~410ms. With this index the whole pass is ~8ms.
-        for ddl in (
-                "CREATE INDEX IF NOT EXISTS ix_hist_lock"
-                " ON listing_history(lock_name)",
-                "CREATE INDEX IF NOT EXISTS ix_listings_lock"
-                " ON listings(lock_name)",
-                "CREATE INDEX IF NOT EXISTS ix_coll_status"
-                " ON my_collection(status)",
-                "CREATE INDEX IF NOT EXISTS ix_locks_name"
-                " ON locks(name)"):
-            try:
-                conn.execute(ddl)
-            except sqlite3.Error:
-                pass
-        # --- migration: older versions declared locks.name UNIQUE, which breaks
-        # the LPU sync (the catalog legitimately repeats a name across belts).
-        # If we detect that old schema, rebuild the table without the constraint.
-        try:
-            ddl = conn.execute(
-                "SELECT sql FROM sqlite_master WHERE type='table' AND name='locks'"
-            ).fetchone()
-            # Match the constraint, not the word: a future column literally
-            # named e.g. "unique_key" must not re-arm this rebuild.
-            if ddl and re.search(r"\bUNIQUE\b", ddl[0] or "", re.I) \
-                    and "PRIMARY KEY" in (ddl[0] or "").upper() \
-                    and re.search(r"name\s+TEXT\s+UNIQUE", ddl[0] or "", re.I):
-                have = [r[1] for r in conn.execute("PRAGMA table_info(locks)")]
-                # Carry over EVERY column the old table had. Hard-coding six
-                # of them silently reset belt_full (Black sub-tiers) and
-                # owner_count (rarity stars) to NULL for the whole catalog.
-                carry = [c for c in ("id", "name", "belt", "image_url",
-                                     "page_url", "source", "belt_full",
-                                     "owner_count") if c in have]
-                types = {"owner_count": "INTEGER"}
-                defs = ", ".join(
-                    ("id TEXT PRIMARY KEY" if c == "id"
-                     else f"{c} {types.get(c, 'TEXT')}") for c in carry)
-                cols = ", ".join(carry)
-                conn.executescript(f"""
-                    PRAGMA foreign_keys=off;
-                    BEGIN;
-                    CREATE TABLE locks_new({defs});
-                    INSERT OR IGNORE INTO locks_new({cols})
-                        SELECT {cols} FROM locks;
-                    DROP TABLE locks;
-                    ALTER TABLE locks_new RENAME TO locks;
-                    COMMIT;
-                    PRAGMA foreign_keys=on;
-                """)
-                log("Migrated the locks table off the old UNIQUE(name) "
-                    f"constraint, carrying {len(carry)} column(s).")
-        except sqlite3.Error as e:
-            log(f"locks-table migration skipped: {e}")
-        # Add belt_full (full belt incl. Black sub-tier like "Black 3") if the
-        # column doesn't exist yet. `belt` stays canonical ("Black") for
-        # filters/colors; belt_full is populated on the next catalog sync.
-        try:
-            cols = [r[1] for r in conn.execute("PRAGMA table_info(locks)")]
-            if "belt_full" not in cols:
-                conn.execute("ALTER TABLE locks ADD COLUMN belt_full TEXT")
-            # How many LPU collectors own this lock (from the belt explorer's
-            # collectionStatsById dataset) — the "rarity" number. Filled on
-            # catalog sync; NULL until then.
-            if "owner_count" not in cols:
-                conn.execute("ALTER TABLE locks ADD COLUMN owner_count INTEGER")
-        except sqlite3.Error:
-            pass
-        conn.commit()
-    finally:
-        conn.close()
+
 
 
                                 # every row of a lock, and this runs per row
@@ -1554,561 +873,16 @@ def init_db():
 
 
 
-_POSTED_MONTHS = 6           # "older than 6 months" cutoff for the filter
 
 
-def _posted_cutoff_iso(now=None):
-    """The ISO date 6 months before `now`. Listings whose posted_at is a real
-    date EARLIER than this are 'older than 6 months'."""
-    now = now or datetime.datetime.now()
-    month = now.month - _POSTED_MONTHS
-    year = now.year + (month - 1) // 12
-    month = (month - 1) % 12 + 1
-    day = min(now.day, 28)       # clamp so Feb/short months never overflow
-    return datetime.date(year, month, day).isoformat()
-
-def _row_is_old(posted_at, cutoff_iso):
-    """True only when we KNOW the listing's date AND it predates the cutoff.
-    Unknown/'' posted_at -> False (always shown), per the display rule."""
-    p = _norm_posted_at(posted_at)
-    return bool(p) and p < cutoff_iso
 
 
-def _insert_listing_row(conn, lock_name, it):
-    """Insert one found listing into the current-results table (`listings`,
-    wiped per search) and — only when it actually looks like a lock — into
-    the append-only `listing_history` (never wiped by searches; keeps the
-    first-seen row per url). Returns True if the row was NEW in `listings`
-    (i.e. not an already-present url).
 
-    Why history is filtered but `listings` is not: the results table's "Lock
-    results only" box is a REVERSIBLE display toggle, so every candidate must
-    stay in `listings` for the user to un-hide. History is different — it is
-    permanent and it feeds the deal-score median, "Times seen" and "Typical
-    price". Letting non-lock noise in there is what made a generic catalog
-    name like "Bond" report 663 sightings and a meaningless typical price."""
-    site = it.get("site", "")
-    price = str(it.get("price", ""))
-    ship = str(it.get("shipping", "unknown")).lower()
-    # Resolve a bare "$"/"kr" against the marketplace's own currency before
-    # storing, so every downstream consumer (USD column, price filter, deal
-    # median, export) sees the right one.
-    cur = _resolve_currency(price, it.get("currency", ""), site)
-    vals = (lock_name, it.get("title", ""), price,
-            cur, str(it.get("condition", "")).lower(),
-            site, _canon_listing_url(it.get("url", "")),
-            _default_location(site, it.get("location")),
-            ship, it.get("notes", ""), str(it.get("seller", "") or ""),
-            str(it.get("image", "") or ""),
-            datetime.datetime.now().isoformat(timespec="seconds"),
-            _norm_posted_at(it.get("posted_at", "")))
-    before = conn.total_changes
-    conn.execute(
-        "INSERT OR IGNORE INTO listings(lock_name,title,price,currency,"
-        "condition,site,url,location,shipping,notes,seller,image_url,found_at,"
-        "posted_at)"
-        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals)
-    is_new = conn.total_changes > before
-    if _looks_like_lock_listing(lock_name, it.get("title", ""), site):
-        try:
-            conn.execute(
-                "INSERT OR IGNORE INTO listing_history(lock_name,title,price,"
-                "currency,condition,site,url,location,shipping,notes,seller,"
-                "image_url,found_at,posted_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals)
-        except sqlite3.Error:
-            pass   # history is best-effort; never break live results for it
-    return is_new
 
-# --------------------------------------------------------- site health
-# A marketplace parser reads HTML somebody else controls. When a site
-# redesigns, the parser quietly returns nothing: the sweep still succeeds,
-# other sites still deliver, and the only symptom is fewer results than there
-# should be. These counters turn that silence into something visible, using
-# the searches you already run instead of a separate check.
-#
-# The judgement is deliberately conservative — a site returning nothing is
-# usually just "this lock isn't listed there":
-#   * health is recorded ONCE PER SEARCH (a wishlist hunt over 255 locks
-#     counts as one session, and a working site will surface something across
-#     255 locks), never once per lock;
-#   * a blank is only held against a site when the session was PRODUCTIVE —
-#     at least _HEALTH_MIN_SITES other sites delivered — so a sweep for an
-#     obscure lock that finds almost nothing anywhere blames nobody;
-#   * a site must have delivered before (_HEALTH_MIN_OK) to be judged at all,
-#     so a site that is simply never stocked is never flagged;
-#   * one good result clears the streak instantly.
-_HEALTH_MIN_OK = 4        # must have delivered this often historically
-_HEALTH_ZERO_STREAK = 5   # …then come back empty this many big sweeps running
-_HEALTH_MIN_SITES = 3     # a sweep only counts if this many sites delivered…
-_HEALTH_MIN_FRAC = 0.35   # …and that's at least this share of the sites tried
-_HEALTH_MIN_LOCKS = 20    # …and only a sweep of at least this many locks may
-#                           hold a blank against a site (see below)
-_HEALTH_MIN_RATE = 0.5    # a site is only judged if it normally delivers —
 #                           it must have produced something in at least this
 #                           share of the sweeps where it was judged
 
 
-def record_site_health(probed, attempts=None, locks_searched=1, conn=None):
-    """Fold one search session into the health counters. `probed` maps every
-    site ATTEMPTED to how many listings it returned (0 included — that's the
-    whole point); `attempts` maps it to how many locks it was actually asked
-    about.
-
-    A win always counts. A BLANK is only ever held against a site when all
-    three of these hold, because "this lock isn't listed there" is by far the
-    likeliest reason a site returns nothing:
-      * the session swept at least _HEALTH_MIN_LOCKS locks — one search for
-        one lock says nothing about the ~45 sites that didn't stock it, and
-        this is what stops an ordinary search (or a cancelled hunt that got
-        two locks in) from condemning the whole marketplace list;
-      * the session was PRODUCTIVE — _HEALTH_MIN_SITES other sites delivered,
-        so the sweep itself clearly worked;
-      * the site was asked about enough locks itself — origin-specific probes
-        like OLX (pt) only run for the handful of locks from that country, so
-        they are never judged on that tiny sample.
-
-    `sessions` counts the sweeps a site was judged in, and only a site that
-    normally delivers (ok_count >= _HEALTH_MIN_RATE of them, see
-    broken_sites) can ever be flagged. Without that, a small marketplace that
-    genuinely stocks one of your locks perhaps once in six sweeps would be
-    condemned within a month purely for being niche.
-    Best-effort; never raises."""
-    if not probed:
-        return
-    attempts = attempts or {}
-    # "Productive" has to scale with how many sites were tried. A flat count
-    # of 3 meant that during a partial network outage — where only eBay and a
-    # couple of others got through — the sweep still looked productive and
-    # every one of the other ~45 sites took a strike.
-    hits = sum(1 for n in probed.values() if n > 0)
-    productive = (hits >= _HEALTH_MIN_SITES
-                  and hits >= _HEALTH_MIN_FRAC * len(probed))
-    broad = locks_searched >= _HEALTH_MIN_LOCKS
-    now = datetime.datetime.now().isoformat(timespec="seconds")
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        for site, n in probed.items():
-            if not site:
-                continue
-            conn.execute(
-                "INSERT OR IGNORE INTO site_health(site) VALUES(?)", (site,))
-            if n > 0:
-                # a win clears the streak AND re-arms the warning, so if this
-                # site breaks again months from now you're told again
-                conn.execute(
-                    "UPDATE site_health SET ok_count=ok_count+1, zero_streak=0,"
-                    " sessions=sessions+1, last_ok_at=?, last_seen_at=?,"
-                    " notified=0 WHERE site=?", (now, now, site))
-            elif (broad and productive
-                    and attempts.get(site, 0) >= _HEALTH_MIN_LOCKS):
-                conn.execute(
-                    "UPDATE site_health SET zero_streak=zero_streak+1,"
-                    " sessions=sessions+1, last_seen_at=? WHERE site=?",
-                    (now, site))
-            else:
-                conn.execute(
-                    "UPDATE site_health SET last_seen_at=? WHERE site=?",
-                    (now, site))
-        conn.commit()
-    except sqlite3.Error:
-        pass
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def broken_sites(conn=None):
-    """Sites that used to deliver and have now come back empty for
-    _HEALTH_ZERO_STREAK productive searches running. Returns {site: streak}."""
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        return {r[0]: r[1] for r in conn.execute(
-            "SELECT site, zero_streak FROM site_health"
-            " WHERE ok_count>=? AND zero_streak>=?"
-            " AND ok_count >= ? * MAX(sessions,1) ORDER BY site",
-            (_HEALTH_MIN_OK, _HEALTH_ZERO_STREAK, _HEALTH_MIN_RATE))}
-    except sqlite3.Error:
-        return {}
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def take_newly_broken_sites():
-    """Sites that have JUST crossed the threshold and haven't been reported
-    yet. Marks them reported, so the warning appears once per breakage —
-    not after every search."""
-    try:
-        conn = db()
-    except sqlite3.Error:
-        return []
-    try:
-        fresh = [r[0] for r in conn.execute(
-            "SELECT site FROM site_health WHERE ok_count>=? AND zero_streak>=?"
-            " AND ok_count >= ? * MAX(sessions,1)"
-            " AND COALESCE(notified,0)=0 ORDER BY site",
-            (_HEALTH_MIN_OK, _HEALTH_ZERO_STREAK, _HEALTH_MIN_RATE))]
-        if fresh:
-            conn.executemany("UPDATE site_health SET notified=1 WHERE site=?",
-                             [(s,) for s in fresh])
-            conn.commit()
-        return fresh
-    except sqlite3.Error:
-        return []
-    finally:
-        try:
-            conn.close()
-        except sqlite3.Error:
-            pass
-
-
-CUSTOM_ID_PREFIX = "custom:"
-
-
-def custom_lock_rows(conn=None):
-    """Hand-added locks as [(fold, name)], sorted by name. These are not in
-    the LPU catalog and exist only on the priority list."""
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        return [(r[0], r[1]) for r in conn.execute(
-            "SELECT key, name FROM custom_locks ORDER BY name COLLATE NOCASE")
-            if r[0] and r[1]]
-    except sqlite3.Error as e:
-        log(f"custom_lock_rows failed: {e}")
-        return []
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def add_custom_lock(name):
-    """Add a hand-typed lock to the priority list.
-
-    Returns (outcome, detail):
-      ("added", name)        — stored as a new custom priority
-      ("exists", name)       — already on the custom list
-      ("catalog", real_name) — the name IS in the LPU catalog, so the caller
-                               should prioritise the real lock(s) instead of
-                               inventing a duplicate; detail is the catalog
-                               spelling and the caller gets the ids from
-                               catalog_ids_for_name()
-      ("empty", "")          — nothing usable was typed
-      (None, "")             — the database refused the write
-    """
-    name = " ".join((name or "").split())[:120]
-    # must contain something searchable — "!!!" or "---" is not a lock name.
-    # str.isalnum() is Unicode-aware, so 南京錠 and МЕДЕКО pass.
-    if not name or not any(ch.isalnum() for ch in name):
-        return ("empty", "")
-    key = _pkey(name)
-    fold = _fold(name)
-    try:
-        conn = db()
-    except sqlite3.Error as e:
-        log(f"add_custom_lock could not open the database: {e}")
-        return (None, "")
-    try:
-        # a name that IS in the catalog should prioritise the real lock
-        for r in conn.execute("SELECT name FROM locks"):
-            if r[0] and (_pkey(r[0]) == key or (fold and _fold(r[0]) == fold)):
-                return ("catalog", r[0])
-        row = conn.execute("SELECT name FROM custom_locks WHERE key=?",
-                           (key,)).fetchone()
-        if row:
-            return ("exists", row[0])
-        conn.execute(
-            "INSERT INTO custom_locks(key, name, added_at) VALUES(?,?,?)",
-            (key, name,
-             datetime.datetime.now().isoformat(timespec="seconds")))
-        conn.commit()
-        return ("added", name)
-    except sqlite3.Error as e:
-        log(f"add_custom_lock failed: {e}")
-        return (None, "")
-    finally:
-        try:
-            conn.close()
-        except sqlite3.Error:
-            pass
-
-
-def reconcile_custom_locks(conn):
-    """A hand-added lock that LPU has since catalogued stops being custom.
-
-    Without this the two surfaces disagree forever: the Locks tab stars the
-    real catalog row by id (so: no star) while the results table colours by
-    name (so: blue). Worse, "not on LPU *yet*" is the whole point of the
-    feature, and on a fresh install — before the first catalog sync — every
-    typed name becomes a custom entry that would never heal.
-
-    Called after a successful catalog write. Returns how many were promoted.
-    """
-    try:
-        rows = list(conn.execute("SELECT key, name FROM custom_locks"))
-        if not rows:
-            return 0
-        catalog = [(r[0], r[1]) for r in conn.execute(
-            "SELECT id, name FROM locks") if r[0] and r[1]]
-        by_key = {}
-        for lid, nm in catalog:
-            by_key.setdefault(_pkey(nm), []).append(lid)
-            f = _fold(nm)
-            if f:
-                by_key.setdefault(f, []).append(lid)
-        now = datetime.datetime.now().isoformat(timespec="seconds")
-        promoted = 0
-        for key, nm in rows:
-            ids = by_key.get(key) or by_key.get(_fold(nm) or "\0") or []
-            if not ids:
-                continue
-            conn.executemany(
-                "INSERT OR IGNORE INTO priority_locks(lock_id, added_at)"
-                " VALUES(?,?)", [(i, now) for i in ids])
-            conn.execute("DELETE FROM custom_locks WHERE key=?", (key,))
-            promoted += 1
-        if promoted:
-            conn.commit()
-            log(f"{promoted} of your own lock entries are now in the LPU "
-                f"catalog — promoted to real priority locks.")
-        return promoted
-    except sqlite3.Error as e:
-        log(f"reconcile_custom_locks failed: {e}")
-        return 0
-
-
-def catalog_ids_for_name(name, conn=None):
-    """Every catalog lock id whose name matches `name`. Returns None if the
-    database could not be read, so callers can tell that apart from "no such
-    lock" — they are very different things to report to the user."""
-    key = _pkey(name)
-    fold = _fold(name or "")
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        return [r[0] for r in conn.execute("SELECT id, name FROM locks")
-                if r[0] and r[1]
-                and (_pkey(r[1]) == key or (fold and _fold(r[1]) == fold))]
-    except sqlite3.Error as e:
-        log(f"catalog_ids_for_name failed: {e}")
-        return None
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def remove_custom_locks(keys, conn=None):
-    """Delete hand-added locks outright. Un-prioritising one IS deleting it —
-    a custom lock has no other purpose. Returns rows removed, None on error.
-    Pass an open connection to make this part of a larger transaction."""
-    keys = [k for k in keys if k]
-    if not keys:
-        return 0
-    own = conn is None
-    if own:
-        try:
-            conn = db()
-        except sqlite3.Error as e:
-            log(f"remove_custom_locks could not open the database: {e}")
-            return None
-    try:
-        before = conn.total_changes
-        conn.executemany("DELETE FROM custom_locks WHERE key=?",
-                         [(k,) for k in keys])
-        if own:
-            conn.commit()
-        return conn.total_changes - before
-    except sqlite3.Error as e:
-        log(f"remove_custom_locks failed: {e}")
-        return None
-    finally:
-        if own:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def priority_lock_ids(conn=None):
-    """The set of lock ids marked as a priority. Hand-added custom locks are
-    included as synthetic 'custom:<folded name>' ids, so the Locks table, the
-    right-click menu and the star all treat them like any other priority."""
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        ids = {r[0] for r in conn.execute(
-            "SELECT lock_id FROM priority_locks")}
-        ids |= {CUSTOM_ID_PREFIX + f for f, _n in custom_lock_rows(conn)}
-        return ids
-    except sqlite3.Error:
-        return set()
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def priority_lock_names(conn=None):
-    """Priority locks as FOLDED names — results rows carry a lock_name, not an
-    id, so highlighting and ordering match on the name. Returns None (not an
-    empty set) if the database can't be read, so callers can tell "you have no
-    priorities" apart from "I couldn't look" and avoid caching a failure."""
-    own = conn is None
-    try:
-        if own:
-            conn = db()
-        raw = [r[0] for r in conn.execute(
-            "SELECT l.name FROM priority_locks p"
-            " JOIN locks l ON l.id = p.lock_id") if r[0]]
-        raw += [n for _k, n in custom_lock_rows(conn)]
-        # BOTH forms: _fold() for the accent-blind title matching the results
-        # table has always used, and _pkey() so names that fold to nothing
-        # (CJK, Cyrillic) still highlight. Empty folds are dropped — they
-        # would match every other non-Latin lock.
-        names = {_pkey(n) for n in raw}
-        names |= {f for f in (_fold(n) for n in raw) if f}
-        return names
-    except sqlite3.Error as e:
-        log(f"priority_lock_names failed: {e}")
-        return None
-    finally:
-        if own and conn is not None:
-            try:
-                conn.close()
-            except sqlite3.Error:
-                pass
-
-
-def _same_name_lock_ids(conn, ids):
-    """Every catalog id that shares a NAME with one of `ids`.
-
-    The LPU catalog legitimately repeats a name across belts, and stored
-    listings carry a lock NAME, not an id — so marking one of a pair of
-    same-named locks and not the other would make the Locks tab (which shows
-    the star by id) and the results table (which colours by name) disagree.
-    Marking by name keeps both surfaces telling the same story."""
-    batch = list(ids)
-    out = set(batch)
-    try:
-        # chunked: SQLite caps host parameters (999 on builds before 3.32)
-        for i in range(0, len(batch), 400):
-            part = batch[i:i + 400]
-            qs = ",".join("?" * len(part))
-            for r in conn.execute(
-                    f"SELECT id FROM locks WHERE name IN"
-                    f" (SELECT name FROM locks WHERE id IN ({qs}))", part):
-                if r[0]:
-                    out.add(r[0])
-    except sqlite3.Error:
-        pass          # fall back to exactly the ids we were handed
-    return out
-
-
-def set_priority_locks(lock_ids, on):
-    """Mark (on=True) or unmark a batch of lock ids. Returns how many rows
-    actually changed, or None if the write failed (which is NOT the same as
-    "nothing needed changing").
-
-    Synthetic 'custom:<fold>' ids are hand-added locks: they are always
-    priorities, so marking one is a no-op and unmarking DELETES it."""
-    ids = [i for i in lock_ids if i]
-    if not ids:
-        return 0
-    customs = [i[len(CUSTOM_ID_PREFIX):] for i in ids
-               if i.startswith(CUSTOM_ID_PREFIX)]
-    ids = [i for i in ids if not i.startswith(CUSTOM_ID_PREFIX)]
-    now = datetime.datetime.now().isoformat(timespec="seconds")
-    try:
-        conn = db()
-    except sqlite3.Error as e:
-        log(f"set_priority_locks could not open the database: {e}")
-        return None
-    try:
-        # ONE transaction for both kinds. Deleting the custom locks first and
-        # committing separately would destroy them and then report failure if
-        # the second write went wrong.
-        before = conn.total_changes
-        if customs and not on:
-            if remove_custom_locks(customs, conn) is None:
-                return None
-        if ids:
-            ids = sorted(_same_name_lock_ids(conn, ids))
-            if on:
-                conn.executemany(
-                    "INSERT OR IGNORE INTO priority_locks(lock_id, added_at)"
-                    " VALUES(?,?)", [(i, now) for i in ids])
-            else:
-                conn.executemany("DELETE FROM priority_locks WHERE lock_id=?",
-                                 [(i,) for i in ids])
-        conn.commit()
-        return conn.total_changes - before
-    except sqlite3.Error as e:
-        log(f"set_priority_locks failed: {e}")
-        try:
-            conn.rollback()   # nothing half-applied: custom deletes revert too
-        except sqlite3.Error:
-            pass
-        return None
-    finally:
-        try:
-            conn.close()
-        except sqlite3.Error:
-            pass
-
-
-def purge_junk_price_history(conn):
-    """One-time cleanup of price history collected BEFORE non-lock listings
-    were kept out of it. Without this, an upgrading user keeps seeing the old
-    nonsense — a generic catalog name like "Bond" reporting 663 sightings and
-    a typical price built from hair products and film posters — because the
-    new filter only gates fresh inserts. Returns how many rows were removed."""
-    try:
-        rows = list(conn.execute(
-            "SELECT id, lock_name, title, site FROM listing_history"))
-    except sqlite3.Error:
-        return 0
-    junk = [(r[0],) for r in rows
-            if not _looks_like_lock_listing(r[1], r[2], r[3])]
-    if not junk:
-        return 0
-    try:
-        conn.executemany("DELETE FROM listing_history WHERE id=?", junk)
-        conn.commit()
-    except sqlite3.Error:
-        return 0
-    return len(junk)
-
-def _prune_listing_history(conn, keep=20000):
-    """Cap the append-only history at `keep` newest rows (best-effort)."""
-    try:
-        conn.execute(
-            "DELETE FROM listing_history WHERE id NOT IN"
-            " (SELECT id FROM listing_history ORDER BY id DESC LIMIT ?)",
-            (keep,))
-    except sqlite3.Error:
-        pass
 
 
 
@@ -2118,440 +892,57 @@ def _prune_listing_history(conn, keep=20000):
 
 
 
-def _prune_image_cache(max_bytes=200_000_000, min_age_s=3600):
-    """Cap the thumbnail cache. The images/ folder only ever grows (every
-    thumbnail previewed is cached forever), so once at startup delete the
-    OLDEST files until the folder is back under `max_bytes`. Files newer than
-    `min_age_s` are never deleted — that also protects any download in
-    progress. Returns how many files were removed."""
-    try:
-        entries = list(os.scandir(IMG_DIR))
-    except OSError:
-        return 0                   # cache dir missing — nothing to prune
-    now = time.time()
-    total = 0
-    deletable = []                 # (mtime, size, path) — old files only
-    for e in entries:
-        try:
-            if not e.is_file(follow_symlinks=False):
-                continue
-            st = e.stat(follow_symlinks=False)
-        except OSError:
-            continue
-        total += st.st_size
-        if now - st.st_mtime > min_age_s:
-            deletable.append((st.st_mtime, st.st_size, e.path))
-    if total <= max_bytes:
-        return 0
-    deletable.sort()               # oldest first
-    removed = 0
-    for mt, sz, path in deletable:
-        if total <= max_bytes:
-            break
-        try:
-            # Re-stat right before deleting: if the file was re-downloaded
-            # since the scan (fresh mtime), it's in use — leave it alone.
-            st2 = os.stat(path)
-            if st2.st_mtime != mt or time.time() - st2.st_mtime <= min_age_s:
-                continue
-            os.remove(path)
-            total -= sz
-            removed += 1
-        except OSError:
-            pass                   # a file in use just stays; try next time
-    return removed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # ---------------------------------------------------------------- LPU sync
 
-CANONICAL_BELTS = ["White", "Yellow", "Orange", "Green", "Blue", "Purple",
-                   "Brown", "Red", "Black", "Unranked"]
-
-# Rank for sorting by belt colour: White, Yellow, Orange, Green, Blue, Purple,
-# Brown, Red, Black, then Unranked/unknown last.
-BELT_RANK = {b: i for i, b in enumerate(CANONICAL_BELTS)}
-
-# Authoritative LPU belt colours, copied verbatim from the belt-explorer source
-# (lpu-belt-explorer/src/data/belts.js) so the Collection dashboard matches
-# lpubelts.com exactly. `line` is the accent LPU draws on the black/unranked
-# belts. Used for the belt swatches and progress bars.
-_BELT_COLORS = {
-    "White":  "#eeeeee", "Yellow": "#dcdc1f", "Orange": "#e16936",
-    "Green":  "#34732f", "Blue":   "#3e71bd", "Purple": "#9f21e5",
-    "Brown":  "#9d6837", "Red":    "#c52323", "Black":  "#000000",
-    "Unranked": "#000000",
-}
-_UNRANKED_GREY = "#8b939b"
-
-def _belt_swatch_color(belt):
-    """Fill colour for a belt swatch (the true LPU belt colour). Unranked has
-    no belt colour of its own — grey, so it can't be mistaken for Black."""
-    if belt == "Unranked":
-        return _UNRANKED_GREY
-    return _BELT_COLORS.get(belt, "#555a60")
-
-def _belt_bar_color(belt):
-    """Fill colour for a belt's progress bar. Black stays TRUE black — the bar
-    painter overlays a white-dot pattern so it reads on the dark UI (see
-    _build_belt_row). Unranked is grey."""
-    if belt == "Unranked":
-        return _UNRANKED_GREY
-    return _BELT_COLORS.get(belt, "#555a60")
-
-def _belt_rank(belt):
-    """Sort rank for a belt label. Handles Black sub-tiers ('Black 3' -> Black)
-    and unknown/blank belts (sorted last)."""
-    if not belt:
-        return 99
-    first = belt.split()[0]            # "Black 3" -> "Black"
-    return BELT_RANK.get(first, BELT_RANK.get(belt, 99))
-
-def _canonical_belt(raw):
-    """Map a raw belt header from lpubelts.com to one of the ten canonical
-    belt colors. 'Black 1'..'Black 5' all fold into 'Black'; Project / Tier /
-    Dan / Hall of Fame tiers (which sit past Black) fold into 'Unranked'."""
-    raw = (raw or "").strip()
-    low = raw.lower()
-    if low.startswith("black"):
-        return "Black"
-    for b in CANONICAL_BELTS:
-        if low == b.lower():
-            return b
-    # Project/Tier/Dan/Dan Points/Hall of Fame and anything else -> Unranked
-    return "Unranked"
-
-def _disp_belt(belt, belt_full):
-    """Belt label for DISPLAYING a lock: the specific Black sub-tier
-    ('Black 3') when we have it, otherwise the plain canonical belt. Belt
-    FILTERS still use the canonical belt ('Black' matches Black 1..5); this is
-    only for what the user sees when locks are listed."""
-    return belt_full if (belt == "Black" and belt_full) else (belt or "")
-
-def _rarity_stars(owner_count):
-    """Rarity as stars, over 'how many LPU collectors own it' (user-defined
-    bands): 5 stars = Extremely Rare (0-5 owners), 4 = Very Rare (6-15),
-    3 = Rare (16-25), 2 = Common (26-35), 1 star = Very Common (36+).
-    Locks absent from the stats dataset count as 0 owners."""
-    n = 0 if owner_count is None else int(owner_count)
-    if n <= 5:
-        stars = 5
-    elif n <= 15:
-        stars = 4
-    elif n <= 25:
-        stars = 3
-    elif n <= 35:
-        stars = 2
-    else:
-        stars = 1
-    return "\u2605" * stars
 
 
-def _compare_display_row(lid, info, side):
-    """One Compare-tab row (name, belt, page_url, side), or None to HIDE it.
-
-    `info` maps catalog id -> (name, belt, belt_full, page_url). When the id
-    ISN'T in the local catalog — a lock LPU has retired, or a track this build
-    doesn't sync (safe/challenge locks) — we can't name it, so per Ferf's
-    request such rows are DROPPED entirely (returns None) rather than shown as
-    a bare "(not in your catalog · <id>)" line. The group counts, the trade
-    summary and the export all follow, because they're all derived from the
-    surviving rows."""
-    hit = info.get(lid)
-    if not hit:
-        return None
-    name, belt, belt_full, page = hit
-    return (name or lid, _disp_belt(belt, belt_full) or "—",
-            page or "", side)
 
 
-def _lock_id_from_page(url):
-    """Pull the LPU lock id (hex) out of a .../locks/<id>.html page URL."""
-    m = re.search(r"/locks/([0-9a-fA-F]{6,10})\.html", url or "")
-    return m.group(1) if m else None
-
-# The LPU Belt Explorer's own machine-readable dataset (the exact data the
-# site is built from): one JSON entry per lock with id, belt (incl. "Black 1"
-# sub-tiers), structured make/model pairs, and photo URLs. Richer and far less
-# brittle than parsing the rendered all-locks HTML page.
-LPU_DATASET_URLS = [
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/data.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/data.json",
-]
-# {lock id: number of LPU collectors who own it} — the "rarity" numbers.
-LPU_OWNERCOUNT_URLS = [
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/collectionStatsById.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/collectionStatsById.json",
-]
-
-def _lpu_slug(text):
-    """Rebuild lpubelts.com's ?name= URL slug from a lock's first make+model.
-    Verified against the live all-locks page: ASCII letters/digits are kept,
-    spaces and '/' become '_', and EVERYTHING else (hyphens, '+', quotes,
-    parens, accents like u-umlaut) is dropped. E.g. 'Mul-T-Lock MT5+' ->
-    'MulTLock_MT5', 'ABUS 45/30' -> 'ABUS_45_30', 'American Lock 1100 /
-    A1100' -> 'American_Lock_1100___A1100'."""
-    out = []
-    for ch in text or "":
-        if ch.isascii() and ch.isalnum():
-            out.append(ch)
-        elif ch in (" ", "/"):
-            out.append("_")
-        # anything else: dropped
-    return "".join(out)
-
-# Below this many rows in an authoritative sync, DON'T prune — a valid-JSON-
-# but-truncated response must never be able to wipe the catalog. The real
-# catalog has been 900+ for a long time; 500 is a safe floor well under it.
-_CATALOG_PRUNE_FLOOR = 500
 
 
-def _upsert_catalog_rows(rows, prune=False):
-    """Write catalog rows into the locks table. Each row is
-    (id, name, belt, belt_full, page_url, image_url, owner_count); image_url
-    and owner_count may be None, in which case any existing value is KEPT
-    (COALESCE) so the HTML fallback can't wipe dataset-provided extras.
 
-    prune=True (only the authoritative dataset sync passes it): after writing,
-    REMOVE any source='lpu' lock whose id is no longer in the dataset — so
-    locks LPU has retired don't linger forever and inflate the catalog count
-    / the "% owned" denominator. Guarded by _CATALOG_PRUNE_FLOOR so a
-    truncated fetch can't delete a healthy catalog. Custom locks live in a
-    separate table and are never touched."""
-    conn = db()
-    n = 0
-    new_ids = []
-    try:
-        conn.execute("BEGIN")
-        for lid, name, belt, belt_full, page, img, cnt in rows:
-            conn.execute(
-                "INSERT INTO locks(id,name,belt,belt_full,image_url,page_url,"
-                "source,owner_count) VALUES(?,?,?,?,?,?,?,?)"
-                " ON CONFLICT(id) DO UPDATE SET"
-                " name=excluded.name, belt=excluded.belt,"
-                " belt_full=excluded.belt_full, page_url=excluded.page_url,"
-                " image_url=COALESCE(excluded.image_url, locks.image_url),"
-                " owner_count=COALESCE(excluded.owner_count, locks.owner_count)",
-                (lid, name, belt, belt_full, img, page, "lpu", cnt))
-            new_ids.append(lid)
-            n += 1
-        conn.commit()
-        # Prune retired LPU locks (authoritative sync only, above the floor).
-        # Uses a temp table rather than a giant NOT IN (...) so it can't hit
-        # SQLite's bound-parameter limit at 900+ ids. The floor is checked on
-        # DISTINCT ids so even a degenerate feed full of duplicate ids can't
-        # slip under it and over-prune.
-        if prune and len(set(new_ids)) >= _CATALOG_PRUNE_FLOOR:
-            try:
-                conn.execute("CREATE TEMP TABLE IF NOT EXISTS _sync_ids"
-                             "(id TEXT PRIMARY KEY)")
-                conn.execute("DELETE FROM _sync_ids")
-                conn.executemany("INSERT OR IGNORE INTO _sync_ids(id) VALUES(?)",
-                                 [(i,) for i in new_ids])
-                cur = conn.execute(
-                    "DELETE FROM locks WHERE source='lpu' AND id NOT IN"
-                    " (SELECT id FROM _sync_ids)")
-                removed = cur.rowcount if cur.rowcount is not None else 0
-                conn.execute("DROP TABLE IF EXISTS _sync_ids")
-                conn.commit()
-                if removed:
-                    log(f"Catalog sync: pruned {removed} lock(s) LPU has "
-                        f"retired (kept {n}).")
-            except sqlite3.Error as e:
-                log(f"Catalog prune skipped (non-fatal): {e}")
-        # Drop priority flags whose catalog lock no longer exists (now also
-        # catches any just-pruned ghosts). Only safe AFTER a catalog write that
-        # loaded rows — on an empty locks table this would wipe every priority.
-        if n:
-            try:
-                conn.execute("DELETE FROM priority_locks WHERE lock_id NOT IN"
-                             " (SELECT id FROM locks)")
-                conn.commit()
-            except sqlite3.Error:
-                pass
-            reconcile_custom_locks(conn)
-    finally:
-        conn.close()
-    return n
 
-def _sync_from_lpu_dataset(status_cb):
-    """PRIMARY catalog source: the belt explorer's data.json. Returns
-    (count, source_url); raises on any failure so the caller can fall back to
-    the all-locks HTML page."""
-    status_cb("Downloading the LPU catalog (belt-explorer dataset)...")
-    data, used = None, None
-    last_err = None
-    for u in LPU_DATASET_URLS:
-        try:
-            r = requests.get(u, timeout=60,
-                             headers={"User-Agent": "LockHunter/1.0"})
-            if r.status_code == 200:
-                data = r.json()
-                used = u
-                break
-            last_err = f"HTTP {r.status_code}"
-        except Exception as ex:
-            last_err = str(ex)
-    if not isinstance(data, list) or len(data) < 100:
-        raise RuntimeError(last_err or "dataset empty/unexpected")
-    # rarity numbers are a nice-to-have: never fail the sync over them
-    counts = {}
-    for u in LPU_OWNERCOUNT_URLS:
-        try:
-            r = requests.get(u, timeout=30,
-                             headers={"User-Agent": "LockHunter/1.0"})
-            if r.status_code == 200 and isinstance(r.json(), dict):
-                counts = {str(k): int(v) for k, v in r.json().items()
-                          if isinstance(v, (int, float))}
-                break
-        except Exception:
-            pass
-    rows = []
-    for e in data:
-        if not isinstance(e, dict):
-            continue
-        lid = str(e.get("id") or "").strip()
-        mms = e.get("makeModels") or []
-        parts = []
-        for mm in mms:
-            if isinstance(mm, dict):
-                t = f'{(mm.get("make") or "").strip()} ' \
-                    f'{(mm.get("model") or "").strip()}'.strip()
-                if t:
-                    parts.append(re.sub(r"\s+", " ", t))
-        name = " / ".join(parts)
-        if not lid or not name:
-            continue
-        raw_belt = str(e.get("belt") or "").strip()
-        belt = _canonical_belt(raw_belt)
-        belt_full = raw_belt if belt == "Black" else belt
-        page = (f"https://lpubelts.com/locks/{lid}.html"
-                f"?name={_lpu_slug(parts[0])}")
-        img = None
-        media = e.get("media") or []
-        if media and isinstance(media[0], dict):
-            img = (media[0].get("thumbnailUrl")
-                   or media[0].get("fullSizeUrl") or None)
-            if img and not str(img).startswith("http"):
-                img = None
-        rows.append((lid, name, belt, belt_full, page, img, counts.get(lid)))
-    if len(rows) < 100:
-        raise RuntimeError("dataset parsed but yielded too few locks")
-    # This is the authoritative full list — prune locks LPU has retired so
-    # the catalog count can't drift upward forever.
-    n = _upsert_catalog_rows(rows, prune=True)
-    status_cb(f"Catalog dataset loaded: {n} locks "
-              f"({sum(1 for r in rows if r[6] is not None)} with collector "
-              f"counts).")
-    return n, used
 
-def sync_lpu_catalog(status_cb):
-    """Refresh the lock catalog. Tries the belt explorer's own JSON dataset
-    first (richer: exact Black sub-tiers, photos, collector counts); if that
-    can't be fetched or parsed, falls back to scraping the all-locks HTML
-    page exactly as before. Returns (count, source_url)."""
-    try:
-        return _sync_from_lpu_dataset(status_cb)
-    except Exception as ex:
-        status_cb(f"Belt-explorer dataset unavailable ({ex}) — falling back "
-                  f"to the all-locks page...")
-        return _sync_from_alllocks_html(status_cb)
 
-def _sync_from_alllocks_html(status_cb):
-    """FALLBACK catalog source: parse the LPU Belt Explorer 'all locks' page —
-    a stable, public HTML index listing every lock grouped by belt, with name
-    + page URL. Used when the richer belt-explorer dataset (see
-    sync_lpu_catalog) can't be fetched. Belt page URLs also yield the lock id,
-    and each lock's photo is loaded lazily later from its own page.
-    Returns (count, source_url)."""
-    url = "https://lpubelts.com/locks/all-locks.html"
-    status_cb("Downloading LPU catalog (all-locks index)...")
-    r = requests.get(url, timeout=60, headers={"User-Agent": "LockHunter/1.0"})
-    if r.status_code != 200:
-        raise RuntimeError(f"LPU sync failed: all-locks.html -> HTTP {r.status_code}")
-    # Decode the raw bytes as UTF-8 ourselves: if the server omits a charset
-    # header, the HTTP library falls back to Latin-1 and mangles accents
-    # (é -> Ã©). errors="replace" keeps parsing alive on any stray byte.
-    text = r.content.decode("utf-8", errors="replace")
-    # Current belt as we walk down the page; headers look like "## Purple Belt"
-    # or in raw HTML <h2>Purple Belt</h2>. Lock lines are links to
-    # /locks/<id>.html?name=<Name>.
-    belt = ""
-    belt_full = ""
-    rows = []
-    # Real belt section headers are exactly like "## White Belt", "## Black 5
-    # Belt", "## Unranked Belt" — the belt word is the LAST word on the line.
-    # We must NOT match the page title "# LPU Belt Explorer - All Locks"
-    # (which contains the word "Belt" mid-line). So we anchor on end-of-line
-    # and restrict to the known belt vocabulary.
-    belt_words = (r"White|Yellow|Orange|Green|Blue|Purple|Brown|Red|Black|"
-                  r"Unranked|Project|Tier|Dan|Dan Points|Hall of Fame")
-    header_re = re.compile(
-        r"^\s*#{1,6}\s*((?:" + belt_words + r")(?:\s+\d+)?(?:\s+Points\s+\d+)?)"
-        r"\s+Belt\s*$"
-        r"|<h[1-6][^>]*>\s*((?:" + belt_words + r")(?:\s+\d+)?)\s+Belt\s*</h[1-6]>")
-    link_re = re.compile(
-        r'https?://lpubelts\.com/locks/([0-9a-fA-F]{6,10})\.html\?name=([^\s"\')<]+)')
-    for line in re.split(r"[\r\n]+", text):
-        hm = header_re.search(line)
-        if hm:
-            raw_belt = (hm.group(1) or hm.group(2) or "").strip()
-            belt = _canonical_belt(raw_belt)
-            # keep the full belt (incl. "Black 1".."Black 5") for display;
-            # for non-black belts this equals the canonical belt.
-            belt_full = raw_belt if belt == "Black" else belt
-            continue
-        for lm in link_re.finditer(line):
-            lid, raw_name = lm.group(1), lm.group(2)
-            # Prefer the human link text: markdown [Name](url) first, then
-            # HTML anchor text >Name</a>. Only fall back to the URL slug —
-            # percent-DEcoded, so S%C3%A9mag comes back as Sémag, not junk.
-            disp = re.search(r'\[([^\]]+)\]\(\s*' + re.escape(lm.group(0)), line)
-            if not disp:
-                disp = re.search(re.escape(lm.group(0)) +
-                                 r'[^>]*>\s*([^<]+?)\s*</a>', line)
-            if disp:
-                name = disp.group(1)
-            else:
-                name = urllib.parse.unquote(raw_name).replace("_", " ")
-            import html as _htmlmod
-            name = _htmlmod.unescape(name)   # &eacute; / &#233; -> é
-            name = re.sub(r"\s+", " ", name).strip()
-            page = lm.group(0)
-            rows.append((lid, name, belt, belt_full, page))
-    if not rows:
-        raise RuntimeError("LPU sync failed: no locks parsed from all-locks.html")
-    # image_url / owner_count stay untouched (COALESCE) — the HTML page has
-    # neither, and we must not wipe values a dataset sync already stored.
-    n = _upsert_catalog_rows(
-        [(lid, name, belt, belt_full, page, None, None)
-         for lid, name, belt, belt_full, page in rows])
-    return n, url
 
-def fetch_lock_image(page_url, status_cb=lambda s: None):
-    """Pull a lock's photo URL from its own LPU page (og:image / Flickr),
-    cache it into the locks table, and return it. Called lazily on select."""
-    try:
-        r = requests.get(page_url, timeout=30, headers={"User-Agent": "LockHunter/1.0"})
-        if r.status_code != 200:
-            return None
-        html = r.text
-        m = (re.search(r'og:image["\']?\s*content=["\']([^"\']+)', html)
-             or re.search(r'content=["\']([^"\']+)["\'][^>]*og:image', html)
-             or re.search(r'(https://live\.staticflickr\.com/[^\s"\')<]+)', html))
-        if not m:
-            return None
-        img = m.group(1)
-        if "LPU-f691d3fe" in img or "/assets/" in img:
-            return None  # site logo, not a lock photo
-        conn = db()
-        try:
-            conn.execute("UPDATE locks SET image_url=? WHERE page_url=?", (img, page_url))
-            conn.commit()
-        finally:
-            conn.close()
-        return img
-    except Exception as ex:
-        status_cb(f"Image fetch failed: {ex}")
-        return None
+
+
+
+
+
+
+
+
+
+
 
 # ---------------------------------------------------------------- Lock Bazaar
 
@@ -2562,33 +953,6 @@ def fetch_lock_image(page_url, status_cb=lambda s: None):
 
 
 
-def bazaar_entries_for_lock(lock_name, dbelt, data):
-    """All Lock Bazaar entries that match a CATALOG lock. Uses the same
-    every-token rule as search_bazaar_direct, but runs it over each
-    slash-separated component of multi-name catalog entries (so a bazaar
-    'Fichet 450' listing matches the catalog's 'Fichet 450 / Fichet 484').
-    Narrowed by the lock's canonical belt word when the entry states one."""
-    base_belt = (dbelt or "").split()[0].lower()
-    comp_tokens = []
-    for comp in _split_catalog_names(lock_name):
-        toks = _lock_tokens(comp)
-        if toks:
-            comp_tokens.append(toks)
-    out = []
-    for e in (data or []):
-        if not isinstance(e, dict):
-            continue
-        lock_text = _fold(f"{_bz_make(e)} {_bz_model(e)} {_bz_lockname(e)}")
-        if not lock_text.strip():
-            continue
-        if not any(_match_tokens(lock_text, toks) for toks in comp_tokens):
-            continue
-        if base_belt:
-            eb = _bz_belt(e).lower()
-            if eb and base_belt not in eb:
-                continue
-        out.append(e)
-    return out
 
 
 
@@ -2598,1109 +962,96 @@ def bazaar_entries_for_lock(lock_name, dbelt, data):
 
 
 
-def bazaar_entries_for_lock_id(lock_id, data):
-    """All Bazaar listings for an exact LPU lock id — the precise match,
-    since production rows embed the lock id they were validated against."""
-    if not lock_id:
-        return []
-    return [e for e in (data or [])
-            if isinstance(e, dict) and _bz_lock_id(e) == lock_id]
 
 
-_BZ_SNAP_VER = 2   # bump when _bazaar_entry_key's format changes, so an old
                    # snapshot is re-baselined silently instead of mis-diffed.
 
-def _bazaar_entry_key(e):
-    """Stable identity for a Bazaar listing across feed refreshes.
-
-    Preference order:
-      1. the share `url` when present (already unique + stable), else
-      2. a normalized CONTENT signature: seller + canonical lock + price,
-         with the price reduced to its digits so '€15' and '€ 15' don't
-         diverge.
-
-    Deliberately does NOT use `rowNum` (or the trailing index on `id`): those
-    encode the listing's POSITION in the aggregated feed, which shifts
-    whenever any other seller's listing is added or removed above it. Keying
-    on position made unchanged listings reappear as 'new' on every launch —
-    identity must come from what the listing IS, not where it happens to sit
-    in this refresh."""
-    u = str(e.get("url") or "").strip()
-    if u:
-        return "u:" + u
-    seller = _bz_seller(e).lower()
-    lock = (_bz_lockname(e) or f"{_bz_make(e)} {_bz_model(e)}").strip().lower()
-    lock = re.sub(r"\s+", " ", lock)
-    price_digits = re.sub(r"[^0-9]", "", _bz_price(e))
-    return "c:" + "|".join([seller, lock, price_digits])
 
 
-_WL_SEEN_VER = 1
 
 
-def _wl_seen_path():
-    return os.path.join(APP_DIR, "wishlist_seen.json")
 
 
-def _wl_load_seen():
-    """URLs found by the PREVIOUS wishlist search — the baseline the
-    'only new listings' scope diffs against."""
-    try:
-        with open(_wl_seen_path(), encoding="utf-8") as f:
-            d = json.load(f)
-        if isinstance(d, dict) and d.get("v") == _WL_SEEN_VER:
-            return set(d.get("urls") or [])
-    except Exception:
-        pass
-    return set()
 
 
-def _wl_save_seen(urls):
-    """Record this run's full findings as the new baseline for next time."""
-    _write_json_atomic(_wl_seen_path(),
-                       {"v": _WL_SEEN_VER,
-                        "urls": sorted(u for u in urls if u),
-                        "ts": datetime.datetime.now().isoformat(
-                            timespec="seconds")})
 
 
-def _wl_has_baseline():
-    return bool(_wl_load_seen())
 
 
-def _wl_record_run(old_baseline, found_urls, cancelled):
-    """What to save as the baseline after a wishlist hunt. Returns the set to
-    write, or None to leave the stored baseline untouched.
-
-    - Completed run: REPLACE with this run's findings (stale, delisted urls age
-      out) — but never wipe an existing baseline with an empty result (that
-      only happens when every site failed).
-    - Cancelled run: MERGE what was seen so far into the existing baseline. A
-      partial baseline is strictly better than none: it's what makes "New
-      Wishlist Search" usable at all for big wishlists, where hunts are
-      routinely cancelled part-way."""
-    found = {u for u in (found_urls or set()) if u}
-    old = {u for u in (old_baseline or set()) if u}
-    if cancelled:
-        merged = old | found
-        return merged if merged else None
-    return found if found else None
 
 # ------------------------------------------------------- LPU profile import
 
-# The ONE whitespace set both sides strip. Python's str.strip() and
-# JavaScript's String.trim() do NOT agree, and the gap is invisible on
-# screen: Python strips \x1c-\x1f and \x85 but leaves a BOM; JavaScript
-# strips a BOM but leaves those. A member copying an id out of a BOM'd
-# document was accepted on the phone and refused on the desktop with
-# nothing to see. Both sides now strip exactly this string - keep them
-# character for character identical.
-_PROFILE_TRIM = (" \t\n\x0b\f\r\x1c\x1d\x1e\x1f\x85\xa0\u1680"
-                 "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007"
-                 "\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff")
-
-# Case-insensitivity is spelled out per character instead of with a flag.
-# re.IGNORECASE would also fold the CHARACTER CLASS - Python matches U+017F
-# and U+212A inside [A-Za-z0-9_-] where JavaScript's /i refuses to - so the
-# twins returned DIFFERENT ids for the same paste. Keep these literal.
-_RE_PROFILE_PATH = re.compile(r"[Pp][Rr][Oo][Ff][Ii][Ll][Ee]/([A-Za-z0-9_-]{10,})")
-_RE_ID_PARAM = re.compile(r"[?&][Ii][Dd]=([A-Za-z0-9_-]{10,})")
-# A BARE id arrives with no context to prove it is one, so it has to LOOK
-# like one: an LPU member id is 28 alphanumeric characters.
-# Unbounded, this branch accepted any 10+ characters of [A-Za-z0-9_-] -
-# which meant an API key, a password, or this app's own phone pairing token
-# pasted into the wrong box was forwarded to a service whose published
-# notice says every request is logged. Forms 1 and 2 keep the looser rule:
-# arriving inside a profile URL is proof enough of what they are.
-_RE_BARE_UID = re.compile(r"[A-Za-z0-9]{24,36}")
-
-
-def extract_profile_uid(profile_url):
-    """Pull the LPU member id out of whatever was pasted.
-
-    v7.0.3 (Ferf, 2026-08-19): THREE forms are accepted, not one.
-      1. the lpubelts.com profile link ... /#/profile/<id>[?name=...]
-      2. the profile service URL itself ... /API/profile/?token=<t>&id=<id>
-      3. the bare member id            ... <id>
-
-    Form 2 used to be REJECTED. The old pattern wanted the id to follow
-    "profile/" immediately, and in the service URL what follows "profile/"
-    is "?token=" - so pasting the very URL this app builds came back "that
-    doesn't look like an LPU profile link". Form 3 is here because an id
-    copied out of a link is the obvious next thing to try.
-
-    The path id wins when a string carries both: it is the canonical place.
-    Form 2 is anchored to a [?&] parameter boundary so it can never read
-    "userid=" as the id, and form 3 is anchored end to end so a URL that
-    carries no id at all can never fall through and be mistaken for one.
-
-    Returns None when there is no id to find - callers treat that as "not a
-    profile link" and say so. Keep in step with LHC.extractUid on the phone
-    page; /tmp/parity_uid.py fails the build if they drift."""
-    s = str(profile_url or "").strip(_PROFILE_TRIM)
-    if not s:
-        return None
-    m = _RE_PROFILE_PATH.search(s)
-    if m:
-        return m.group(1)
-    m = _RE_ID_PARAM.search(s)
-    if m:
-        return m.group(1)
-    if _RE_BARE_UID.fullmatch(s):
-        return s
-    return None
-
-
-def canonical_profile_url(profile_url):
-    """The link Lock Hunter SAVES for a member.
-
-    v7.0.3 accepts three ways of writing a profile but only one shape is
-    worth storing - and two of the three are not links at all. A link that
-    already spells the path the canonical way is kept EXACTLY as pasted, so
-    the member's own ?name= and collection view survive; anything else
-    carrying an id (the service URL, a bare id, or a link spelling it
-    "/Profile/") is rewritten. Returns "" when there is no id.
-
-    This is not tidiness. _lpu_connect appends "?collection=Any" to whatever
-    it is handed, and a BARE id with a query string glued onto it no longer
-    parses as an id at all - the member would have connected successfully
-    and then been told, by the very next screen, that no profile was saved.
-    Rewriting an odd spelling matters for the same reason: callers that test
-    for the literal "profile/" would reject what this had just accepted."""
-    uid = extract_profile_uid(profile_url)
-    if not uid:
-        return ""
-    s = str(profile_url or "").strip(_PROFILE_TRIM)
-    # Keep the member's own link verbatim only when the WHOLE string is a
-    # link spelling the path the canonical way. "my link https://.../profile/x
-    # thanks" was stored whole, shown in Settings, and pushed to the phone,
-    # where it then failed the ^https?:// test that gates "open profile".
-    if (re.match(r"(?i)https?://", s) and " " not in s
-            and "profile/" in s and _RE_PROFILE_PATH.search(s)):
-        return s
-    return "https://lpubelts.com/#/profile/" + uid
-
-
-# ------------------------------------------------ LPU profile API (v6.2.7+)
-# LPU serves a member's collection (own / safelocksOwn / wishlist) from
-# their profile service; that service is the ONLY place Lock Hunter reads
-# collections from (see the LPU DATA RULE further up).
-#
-# v7.0.1 (Ferf, 2026-08-17): the service token is LOCK HUNTER'S OWN — LPU
-# issued it to the app ("Token Holder: LockHunter"). Members no longer fetch
-# a personal key: you paste your lpubelts.com profile link, the app pulls
-# the member id out of it and asks the service with the app token. The SAME
-# call reads ANOTHER member's collection for Compare (from the link you
-# paste). There is no fallback: if the service is down or not live yet,
-# imports and Compare say so and your saved collection stays. (The token
-# sits in this public source on purpose; if LPU ever rotates it, this one
-# line changes.)
-#
-# Their response format (from the sample they published):
-#   [ ["…proprietary notice…", "…privacy policy…", "Token: …",
-#      "Token Holder: …", "All requests are logged and monitored."],
-#     {"status": "200 OK",
-#      "collections": {"own": [...], "safelocksOwn": [...], "wishlist": [...]},
-#      "userId": "<uid>"} ]
-#
-# The payload is located BY SHAPE, never by array index, so if they add a
-# third element (or reorder) this keeps working.
-LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/"
-LPU_APP_TOKEN = "cdfac03d"     # Lock Hunter's own service token (issued by LPU)
-
-
-
-
-
-
-def _lpu_api_payload(data):
-    """Pick the payload object out of their response, whatever its position."""
-    if isinstance(data, dict):
-        return data
-    if isinstance(data, list):
-        for el in data:
-            if isinstance(el, dict) and ("collections" in el or "status" in el):
-                return el
-    return None
-
-
-def _lpu_api_ids(collections, *keys):
-    out = set()
-    for k in keys:
-        v = (collections or {}).get(k)
-        if isinstance(v, list):
-            out.update(str(x) for x in v if isinstance(x, (str, int)) and str(x))
-    return out
-
-
-def fetch_profile_via_api(uid, token, status_cb=lambda s: None, timeout=30):
-    """Read a member's collection through LPU's profile service (v7.0.1: any
-    member — yours for the import, another's for Compare — with Lock
-    Hunter's own token). Returns (own, wish) as sets of lock ids. Raises
-    ProfileApiError for anything unusable (no fallback — the caller shows
-    the message).
-
-    Safety rule: if the service answers with a DIFFERENT userId than we asked
-    for, we refuse the result. Otherwise the import could silently save
-    one member's collection under another member's name."""
-    try:
-        r = requests.get(LPU_PROFILE_API, params={"token": token, "id": uid},
-                         headers={"User-Agent": f"LockHunter/{VERSION}"},
-                         timeout=timeout)
-    except Exception as ex:
-        raise ProfileApiError(f"couldn't reach the LPU profile service ({ex})")
-    if r.status_code in (401, 403):
-        raise ProfileKeyRejected(
-            f"LPU's profile service refused this request (HTTP "
-            f"{r.status_code}). If it happens for every profile, Lock "
-            f"Hunter's access to the service has changed — please check for "
-            f"a newer Lock Hunter (status bar → Check for updates); if only "
-            f"for this one profile, that member's collection isn't available "
-            f"through the service.")
-    if r.status_code == 429:
-        raise ProfileApiError("LPU's profile service is rate-limiting us "
-                              "(HTTP 429). Try again shortly.")
-    if r.status_code != 200:
-        raise ProfileApiError(f"LPU profile service returned HTTP "
-                              f"{r.status_code}")
-    try:
-        data = r.json()
-    except Exception:
-        raise ProfileApiError("LPU profile service didn't return JSON")
-    payload = _lpu_api_payload(data)
-    if payload is None:
-        raise ProfileApiError("unexpected response shape from the profile "
-                              "service")
-    st = str(payload.get("status") or "")
-    if st and not st.startswith("200"):
-        # LPU's service answers with HTTP-style status strings inside the
-        # JSON ("418 No Such User", "401 Unauthorized" — seen in their own
-        # lpulocks.com import page). Say it in plain words.
-        if st.startswith("418"):
-            raise ProfileApiError("LPU has no profile with that id — check "
-                                  "the profile link")
-        if st.startswith("401") or st.startswith("403"):
-            raise ProfileKeyRejected(
-                f"LPU's profile service refused this request ({st}). If it "
-                f"happens for every profile, Lock Hunter's access to the "
-                f"service has changed — please check for a newer Lock Hunter "
-                f"(status bar → Check for updates); if only for this one "
-                f"profile, that member's collection isn't available through "
-                f"the service.")
-        raise ProfileApiError(f"profile service said: {st}")
-    got = str(payload.get("userId") or "")
-    if got and got != uid:
-        raise ProfileApiError(
-            f"the profile service returned a different member ({got}) than "
-            f"the one requested ({uid}) — not using it")
-    cols = payload.get("collections") or {}
-    own = _lpu_api_ids(cols, "own", "safelocksOwn")
-    wish = _lpu_api_ids(cols, "wishlist")
-    # v6.2.11 (review B1): an EMPTY collection is a valid answer, not an
-    # error. Through v6.2.10 this raised "returned an empty collection" — a
-    # guard left over from the days it triggered a database fallback. With
-    # no fallback that meant a brand-new member could never connect, and a
-    # member who emptied their LPU lists kept stale local data forever. Now
-    # the empty sets are returned; each caller decides what to do (manual
-    # import saves them and says so; the silent startup refresh keeps the
-    # saved lists rather than wiping them on a maybe).
-    status_cb(f"Loaded profile from LPU's API: {len(own)} own, "
-              f"{len(wish)} wish")
-    return own, wish
-
-
-def import_lpu_profile(profile_url, status_cb, other=False):
-    """Fetch an LPU profile's Own + Wishlist lists from the link. Returns
-    (own_ids, wish_ids, uid).
-
-    v7.0.1 (per Ferf): ONE path for everyone — the member id is pulled out
-    of the pasted lpubelts.com link and LPU'S PROFILE SERVICE is asked with
-    Lock Hunter's own token (LPU_APP_TOKEN). No per-member key, and no
-    database read for anyone (all such code was removed in v7.0.1).
-    `other=True` marks a read of ANOTHER member (the Compare tab, the
-    phone's Compare): same call, but served from a ten-minute cache on
-    repeats and never allowed to touch the member's own saved collection.
-
-    Failures raise ProfileApiError (a RuntimeError) — ProfileKeyRejected
-    when LPU refuses the app's token — with a message fit to show."""
-    uid = extract_profile_uid(profile_url)
-    if not uid:
-        raise ValueError("Could not find a profile ID in that. Expected "
-                         ".../#/profile/<id>, the profile service URL with "
-                         "&id=<id>, or the bare id.")
-    if other:
-        own, wish = fetch_other_profile(uid, status_cb)
-        return own, wish, uid
-    own, wish = fetch_profile_via_api(uid, LPU_APP_TOKEN, status_cb)
-    return own, wish, uid
-
-
-# v6.2.11 (review C8 / F4): a short per-member cache for the Compare read, so
-# re-running a compare (a re-sort on the phone, a second tap, the desktop and
-# the phone comparing the same member) doesn't cost LPU another profile-service
-# request each time. In-memory only, other members' lists only, ten minutes.
-_OTHER_PROFILE_CACHE = {}            # uid -> (monotonic time, own set, wish set)
-_OTHER_PROFILE_CACHE_TTL = 600.0     # seconds
-_OTHER_PROFILE_CACHE_LOCK = threading.Lock()
-
-
-def _other_profile_cached(uid):
-    """(age_seconds, own, wish) for a fresh cache entry, else None."""
-    with _OTHER_PROFILE_CACHE_LOCK:
-        hit = _OTHER_PROFILE_CACHE.get(uid)
-    if not hit:
-        return None
-    age = time.monotonic() - hit[0]
-    if age >= _OTHER_PROFILE_CACHE_TTL:
-        return None
-    return age, set(hit[1]), set(hit[2])
-
-
-def fetch_other_profile(uid, status_cb=lambda s: None, fresh=False):
-    """Read ANOTHER member's collection for Compare (v7.0.1): LPU's profile
-    service with Lock Hunter's own token — the same call as your own import,
-    just for the id in the link you pasted. A successful non-empty read is
-    remembered for ten minutes per member (see _OTHER_PROFILE_CACHE) so a
-    re-sort, a second tap, or the desktop and the phone comparing the same
-    member don't cost LPU another request; errors and empty answers are
-    never cached. Returns (own, wish) as sets of lock ids; raises
-    ProfileApiError with a message fit to show.
-
-    fresh=True skips the cache (it still refreshes it). The phone uses this
-    for the member's OWN collection, where a ten-minute-old answer is wrong:
-    someone who has just added a lock on lpubelts.com and tapped "Update
-    profile" must not be told "Synced" and shown the old list."""
-    if not re.fullmatch(r"[A-Za-z0-9_-]{10,}", str(uid or "")):
-        raise ProfileApiError("that doesn't look like an LPU profile id")
-    hit = None if fresh else _other_profile_cached(uid)
-    if hit is not None:
-        age, own, wish = hit
-        mins = int(age // 60)
-        status_cb(f"Using their collection read {mins} min ago "
-                  f"({len(own)} own, {len(wish)} wish) — re-read from LPU "
-                  f"after 10 min")
-        return own, wish
-    status_cb("Asking LPU's profile service for their collection…")
-    own, wish = fetch_profile_via_api(uid, LPU_APP_TOKEN, status_cb)
-    with _OTHER_PROFILE_CACHE_LOCK:
-        if own or wish:
-            _OTHER_PROFILE_CACHE[uid] = (time.monotonic(), set(own), set(wish))
-        else:
-            # An EMPTY answer is not remembered (it usually means a wrong link
-            # or a member about to add locks — let the next try re-read), but
-            # it MUST drop anything remembered: a member who has just emptied
-            # their LPU lists would otherwise have the old ones handed back to
-            # the next cached read for ten minutes. (phone page v1.8.5)
-            _OTHER_PROFILE_CACHE.pop(uid, None)
-    return own, wish
-
-
-def save_profile(uid, own, wish):
-    conn = db()
-    try:
-        conn.execute("BEGIN")
-        conn.execute("DELETE FROM my_collection")
-        for i in own:
-            conn.execute("INSERT OR REPLACE INTO my_collection(lock_id,status)"
-                         " VALUES(?, 'own')", (i,))
-        for i in wish:
-            # wishlist wins the label if a lock is somehow in both
-            conn.execute("INSERT OR REPLACE INTO my_collection(lock_id,status)"
-                         " VALUES(?, 'wishlist')", (i,))
-        conn.commit()
-    finally:
-        conn.close()
-
-
-
-def _set_shipto_country(name):
-    meta = _COUNTRY_META.get((name or "").strip())
-    if meta:
-        _SHIPTO.update(name=name.strip(), iso2=meta[0], aliases=meta[1])
-    else:
-        _SHIPTO.update(name="", iso2="", aliases=())
-    # translation follows the same country → its primary language
-    _set_translate_target(name)
-
-
-
-
-
-
-
-# ------------------------------------------------- LPU leaderboard / owners
-# The public LPU leaderboard is a precomputed stats file (per-user OWNED counts,
-# display names, privacy flags) — NOT the actual owned lock ids. The (hidden)
-# Owners tab used it to list collectors; the per-collector collection reads
-# that completed the picture came from LPU's database and were removed in
-# v7.0.1 (see load_top_owners). fetch_leaderboard is kept: it is a plain LPU
-# static file, and a future Owners revival would start from it.
-LEADERBOARD_URL = "https://explore.lpubelts.com/data/leaderboardData.json"
-
-
-def _is_no_display_name(name):
-    """True if an owner's display name is missing or a known placeholder
-    ('no display name', '(unknown)', empty). Such owners are hidden from the
-    Owners results."""
-    n = (name or "").strip().lower()
-    return n in ("", "(unknown)", "unknown", "no display name",
-                 "no displayname", "no name")
-
-
-def fetch_leaderboard(status_cb=lambda s: None):
-    """Fetch the public LPU leaderboard. Returns a list of per-user dicts with
-    (at least) id/displayName/own(count)/privacy flags. Raises on failure."""
-    status_cb("Fetching the LPU leaderboard…")
-    r = requests.get(LEADERBOARD_URL, headers=_MP_UA, timeout=30)
-    if r.status_code != 200:
-        raise RuntimeError(f"Leaderboard fetch failed (HTTP {r.status_code}).")
-    data = r.json()
-    if isinstance(data, dict):
-        for k in ("leaders", "data", "leaderboard", "entries", "rows", "results"):
-            if isinstance(data.get(k), list):
-                data = data[k]
-                break
-    if not isinstance(data, list):
-        raise RuntimeError("Leaderboard data was not in the expected format.")
-    return data
-
-
-
-def load_top_owners(limit=None, status_cb=lambda s: None):
-    """RETIRED in v7.0.1. This loaded EVERY leaderboard collector's owned lock
-    ids for the (hidden) Owners tab by bulk-reading LPU's database — the
-    enumeration LPU asked tools to stop. That code was removed in v7.0.1, so
-    there is no data source for it any more; the Owners screen code stays
-    hidden and inert. Raises a clear message if anything ever calls it (the
-    worker turns that into a dialog)."""
-    raise RuntimeError(
-        "The Owners lookup was retired: it read every collector's record "
-        "from LPU's database, which LPU asked tools to stop doing, and that "
-        "code was removed in v7.0.1.")
-
-
-def _owners_cache_path():
-    return os.path.join(APP_DIR, "owners_cache.json")
-
-
-def save_owners_cache(owners):
-    """Persist the loaded collections to disk so the next session's first
-    owner search doesn't have to re-download everything (minutes)."""
-    try:
-        payload = {
-            "at": datetime.datetime.now().isoformat(timespec="seconds"),
-            "owners": [{"uid": o.get("uid", ""), "name": o.get("name", ""),
-                        "anon": bool(o.get("anon")),
-                        "own_count": o.get("own_count", 0),
-                        "read_failed": bool(o.get("read_failed")),
-                        "owned": sorted(o.get("owned") or [])}
-                       for o in owners],
-        }
-        _write_json_atomic(_owners_cache_path(), payload)
-    except Exception:
-        pass   # cache is best-effort
-
-
-def load_owners_cache(max_age_hours=24):
-    """Return (owners, loaded_at) from the on-disk cache if it exists, parses,
-    and is younger than max_age_hours — else (None, None). `owned` comes back
-    as a set, matching what load_top_owners produces."""
-    try:
-        with open(_owners_cache_path(), "r", encoding="utf-8") as f:
-            payload = json.load(f)
-        at = datetime.datetime.fromisoformat(payload["at"])
-        age = (datetime.datetime.now() - at).total_seconds()
-        if age < 0 or age > max_age_hours * 3600:
-            return None, None
-        owners = []
-        for o in payload.get("owners", []):
-            owners.append({"uid": str(o.get("uid", "")),
-                           "name": str(o.get("name", "")),
-                           "anon": bool(o.get("anon")),
-                           "own_count": int(o.get("own_count", 0)),
-                           "read_failed": bool(o.get("read_failed")),
-                           "owned": set(o.get("owned") or [])})
-        if not owners:
-            return None, None
-        return owners, at
-    except Exception:
-        return None, None
-
-
-
-
-
-
-
-
-
-
-def build_help_report():
-    """Compose the Help email. Returns (subject, body, full_report_path).
-    The BODY stays compact — mailto links get truncated by mail clients
-    around ~1800 characters — and NEVER contains secrets (the API key is
-    reported only as present/absent). The COMPLETE diagnostics (full recent
-    log + crash log) are written to a file the user can attach."""
-    diag = [f"Lock Hunter v{VERSION}"]
-    try:
-        diag.append(f"System: {platform.platform()} | "
-                    f"Python {platform.python_version()}")
-    except Exception:
-        pass
-    try:
-        conn = db()
-        n_locks = conn.execute("SELECT COUNT(*) FROM locks").fetchone()[0]
-        n_tier = conn.execute(
-            "SELECT COUNT(*) FROM locks WHERE belt='Black' AND belt_full"
-            " LIKE 'Black %'").fetchone()[0]
-        own = conn.execute("SELECT COUNT(*) FROM my_collection WHERE"
-                           " status='own'").fetchone()[0]
-        wsh = conn.execute("SELECT COUNT(*) FROM my_collection WHERE"
-                           " status='wishlist'").fetchone()[0]
-        conn.close()
-        diag.append(f"Catalog: {n_locks} locks ({n_tier} Black-tiered) | "
-                    f"Owned {own} - Wishlist {wsh}")
-    except Exception as ex:
-        diag.append(f"Catalog: unavailable ({ex})")
-    try:
-        cfg = load_cfg()
-        diag.append("API key saved: %s" % ("yes" if cfg.get("api_key")
-                                           else "no"))
-    except Exception:
-        pass
-
-    def _tail(path, n):
-        try:
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
-                return [ln.rstrip()[:110] for ln in f.readlines()[-n:]]
-        except Exception:
-            return []
-
-    log_tail = _tail(LOG_PATH, 12)
-    crash_tail = _tail(CRASH_LOG_PATH, 5)
-    # complete report on disk (attachable) — mailto can't attach files
-    full_path = os.path.join(APP_DIR, "help_report.txt")
-    try:
-        ensure_dirs()
-        with open(full_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(diag) + "\n\n=== recent activity log ===\n")
-            f.write("\n".join(_tail(LOG_PATH, 200)) or "(empty)")
-            f.write("\n\n=== crash log (tail) ===\n")
-            f.write("\n".join(_tail(CRASH_LOG_PATH, 60)) or "(none)")
-            f.write("\n")
-    except Exception:
-        full_path = LOG_PATH   # fall back to pointing at the raw log
-    def _compose(logs):
-        parts = ["Hi Ferf,", "", "(Please describe the problem here.)",
-                 "__REPORT_BANNER__", "", "----- diagnostics -----"] + diag
-        if logs:
-            parts += ["Recent activity:"] + logs
-        if crash_tail:
-            parts += ["Last crash:"] + crash_tail
-        parts += ["----- end -----", "Full report saved at:", full_path]
-        return "\n".join(parts)
-
-    body = _compose(log_tail)
-    # hard cap for mailto: drop oldest log lines first
-    while len(body) > 1700 and log_tail:
-        log_tail.pop(0)
-        body = _compose(log_tail)
-    return "Lockhunter help", body[:1900], full_path
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 # ---------------------------------------------------------------- Claude
 
-def build_prompt(lock_name, condition, exclude_pickup, include_bazaar=False,
-                 deep=False, auction=False, sales=None):
-    # 'sales' picks the VENUE type:
-    #   "Auction"  -> auction & member-to-member secondhand marketplaces only
-    #   "Website"  -> retail website sales only (shops, dealers, manufacturers)
-    #   "Both"     -> search both venue types in the same pass
-    # 'condition' is the ITEM condition: New / Used / Both — independent of
-    # venue, so e.g. New + Auction finds new-old-stock on eBay. The legacy
-    # boolean 'auction' maps to sales="Auction" for backward compatibility.
-    if sales is None:
-        sales = "Auction" if auction else "Both"
-    if sales not in ("Auction", "Website", "Both"):
-        sales = "Both"
-
-    venue_rules = {
-        "Auction": (
-            "Search ONLY auction and secondhand marketplaces such as: "
-            + SECONDHAND_SITES + ". Include BOTH auction-format listings AND "
-            "fixed-price (Buy It Now) secondhand listings from private "
-            "sellers. Do NOT return retail shops, manufacturer stores, or "
-            "price-comparison sites."),
-        "Website": (
-            "Search ONLY retailers selling through their own website "
-            "(manufacturer stores, locksmith shops, hardware retailers, "
-            "specialist lock dealers). Exclude auction sites and "
-            "member-to-member secondhand marketplaces."),
-        "Both": (
-            "Search BOTH venue types in this one pass: (a) auction and "
-            "secondhand marketplaces such as: " + SECONDHAND_SITES + ", AND "
-            "(b) retail websites (manufacturer stores, locksmith shops, "
-            "hardware retailers). Cover both — do not skip either kind."),
-    }
-    cond_rules = {
-        "New": ("Only include items in NEW condition — including "
-                "new-old-stock (NOS) and new-in-box listings on secondhand "
-                "sites. Mark each result's condition as 'new'."),
-        "Used": ("Only include USED / vintage / pre-owned items. Mark each "
-                 "result's condition as 'used'."),
-        "Both": ("Include both new and used items and label each result's "
-                 "condition accurately."),
-    }
-    cond_text = (venue_rules[sales] + "\n"
-                 + cond_rules.get(condition, cond_rules["Both"]))
-    pickup_rule = (
-        "For each listing, determine whether it can be SHIPPED or is "
-        "pickup/meetup only. Set the 'shipping' field to 'yes', 'no', or "
-        "'unknown'."
-    )
-    if exclude_pickup:
-        pickup_rule += " Prefer listings that ship; still report shipping status honestly."
-    bazaar_rule = ""
-    if include_bazaar:
-        bazaar_rule = (
-            "\nADDITIONALLY: check the LPU Lock Bazaar, the Lockpickers United "
-            "community marketplace at https://lpulocks.com/#/lockbazaar (searchable "
-            "listing browser for the #lock-bazaar Discord channel). Search for this "
-            "lock there (e.g. web search: site or query 'lpulocks lock bazaar "
-            f"{lock_name}'). Bazaar listings are member-sold used locks; report any "
-            "matches with site='LPU Lock Bazaar' and condition='used'."
-        )
-
-    # Accuracy rules applied to every search.
-    accuracy_rules = (
-        "ACCURACY REQUIREMENTS (critical):\n"
-        f"1. EXACT MODEL MATCH. The listing must be for the SAME lock: "
-        f"\"{lock_name}\". Match brand AND model/variant precisely. Do NOT "
-        "return a different model, a similar-looking lock, a different size, "
-        "a key blank, parts, a keyed-alike variant, or an accessory. If the "
-        "title's model number/name differs, discard it.\n"
-        "2. LIVE LISTINGS ONLY — NO ENDED AUCTIONS. Only include listings that "
-        "are currently available to buy or bid on RIGHT NOW. This is critical "
-        "for eBay and other auction sites: EXCLUDE any listing that has ENDED, "
-        "SOLD, or EXPIRED. Signs a listing is over and must be excluded: it "
-        "shows 'Sold', 'Ended', 'This listing was ended', 'bidding has ended', "
-        "a past end date, a URL like ebay.com/itm that returns a sold/ended "
-        "state, or a completed/sold search result. If you cannot confirm the "
-        "listing is still active, DO NOT include it. Also exclude "
-        "search-result/category pages, forum threads, blog posts, and review "
-        "pages — each url must be a single, currently-active listing page.\n"
-        "3. REAL, VERIFIED DATA. Only report a listing you actually saw in "
-        "search results with a real URL. Never invent, guess, or extrapolate "
-        "a URL, price, or seller. If you are not confident the URL is a real "
-        "live listing for this exact lock, leave it out.\n"
-        "4. PRICE + CURRENCY as shown on the listing (e.g. price '129.99', "
-        "currency 'USD'/'EUR'/'GBP'). For an active auction use the current "
-        "bid and note it (e.g. notes 'auction, current bid'). If a price isn't "
-        "visible, use '' and explain in notes.\n"
-        "5. Set 'condition' to 'new' or 'used' based on the listing itself, "
-        "not on the site type.\n"
-        "6. De-duplicate: one entry per unique listing URL."
-    )
-
-    if deep:
-        depth_rules = (
-            "SEARCH DEPTH: EXTENDED / THOROUGH. Do many searches (aim for "
-            "12-20) and be exhaustive. Try: the exact model; common brand+model "
-            "spelling variants and abbreviations; the manufacturer's own part "
-            "number; and localized terms for the relevant markets in their own "
-            "language. Check multiple marketplaces rather than stopping at the "
-            "first hit. Prioritize precision over volume — a wrong-model match "
-            "is worse than fewer results."
-        )
-    else:
-        depth_rules = (
-            "SEARCH DEPTH: STANDARD. Do a focused set of searches (about "
-            "5-9) across the most likely marketplaces for this lock, leading "
-            "with its country of origin. Favor precise matches over quantity."
-        )
-
-    # Origin-first strategy: a lock is most likely to appear secondhand in its
-    # country of origin, listed in that country's language. Steer the search
-    # there first before falling back to global/English marketplaces.
-    origin = _origin_for_lock(lock_name)
-    if origin:
-        market = COUNTRY_MARKETS.get(origin, "")
-        origin_rule = (
-            "ORIGIN-FIRST SEARCH STRATEGY (very important):\n"
-            f"- This lock's brand originates from / is primarily sold in: {origin}.\n"
-            f"- Secondhand examples are most likely to appear there, listed in "
-            f"the local language. Search THAT country's marketplaces FIRST and "
-            f"HARDEST, using native-language search terms.\n"
-        )
-        if market:
-            origin_rule += f"- Prioritize: {market}.\n"
-        origin_rule += (
-            "- Translate the generic word 'lock'/'cylinder'/'padlock' into the "
-            "local language and combine it with the brand+model (the brand name "
-            "usually stays in Latin letters). Run separate queries in the local "
-            "language AND in English.\n"
-            "- THEN broaden to international sites (eBay.com/.co.uk, Catawiki, "
-            "Delcampe, Facebook Marketplace) and the LPU Lock Bazaar.\n"
-            "- A US-based collector is the buyer, so for each result note in "
-            "'shipping' whether the seller ships internationally when you can "
-            "tell, and put the seller's country in 'location'.\n"
-        )
-    else:
-        origin_rule = (
-            "SEARCH STRATEGY: Determine the lock brand's country of origin, then "
-            "search that country's marketplaces in its own language first "
-            "(translate 'lock'/'padlock'/'cylinder' into the local language and "
-            "pair it with the brand+model), before broadening to international "
-            "and English-language sites and the LPU Lock Bazaar.\n"
-        )
-
-    wants_secondhand = sales in ("Auction", "Both")
-
-    # Direct marketplace fetching — the decisive step for rare locks. Their
-    # listings live on secondhand/auction venues and are short-lived, so
-    # search engines rarely index them in time; a plain web search misses
-    # them. Hand the model ready-made on-site search URLs to OPEN directly.
-    market_block = ""
-    if wants_secondhand:
-        origin_urls = _market_urls(lock_name, origin, deep=deep)
-        market_block = (
-            "FETCH THE MARKETPLACES DIRECTLY (critical for rare locks):\n"
-            "Rare collectible locks are usually sold ONLY on secondhand/"
-            "auction marketplaces, and those listings are short-lived and "
-            "poorly indexed — plain web search misses them. Do NOT rely on "
-            "web_search alone:\n"
-            "- Use the web_fetch tool to OPEN each of these marketplace "
-            "search URLs and read the live results on the page itself:\n"
-            + "".join(f"    {u}\n" for u in origin_urls) +
-            "- From those results pages, open the matching ITEM pages "
-            "(web_fetch again) and cite the item page URL, never the search "
-            "URL.\n"
-            "- If a search URL errors or redirects, adapt the path or use "
-            "the site's own search from its homepage.\n"
-            "- THEN supplement with general web_search queries for venues "
-            "not listed above.\n")
-
-    # Explicit per-site secondhand query technique. Naming sites in a list isn't
-    # enough — instruct concrete `site:` searches against the highest-yield
-    # secondhand marketplaces, plus query-construction tactics that surface used
-    # locks (this is what made the earlier sourcing sheet effective).
-    secondhand_technique = ""
-    if wants_secondhand:
-        secondhand_technique = (
-            "SECONDHAND QUERY TECHNIQUE (do this, don't just name sites):\n"
-            "- Run EXPLICIT per-site searches with the site: operator against the "
-            "top secondhand marketplaces, one query per site, e.g.:\n"
-            f"    site:ebay.com \"{lock_name}\"\n"
-            f"    site:ebay.co.uk \"{lock_name}\"\n"
-            f"    site:catawiki.com {lock_name}\n"
-            f"    site:delcampe.net {lock_name}\n"
-            f"    site:etsy.com {lock_name} vintage\n"
-            f"    site:shopgoodwill.com {lock_name}\n"
-            f"    site:facebook.com/marketplace {lock_name}\n"
-            "  and the origin-country sites named above (e.g. site:tori.fi, "
-            "site:subito.it, site:kleinanzeigen.de, site:tradera.com, "
-            "site:leboncoin.fr, site:marktplaats.nl, site:avito.ru, "
-            "site:auctions.yahoo.co.jp) using the local-language term.\n"
-            "- Also try queries WITHOUT site: but WITH secondhand cue words: "
-            "'for sale', 'used', 'vintage', 'NOS', 'lot', 'collection', "
-            "'estate', plus the local-language equivalents.\n"
-            "- Vary the model text: full name, brand+number only, with and "
-            "without spaces/hyphens, and any common abbreviation or part number.\n"
-            "- Prefer individual listing pages over search/category pages. When a "
-            "marketplace search page shows a matching item, open it and cite the "
-            "item's own URL, not the search URL.\n"
-        )
-
-    return f"""You are a meticulous sourcing agent for a serious lock collector.
-Find CURRENT, live, for-sale listings for this EXACT lock: "{lock_name}".
-
-{origin_rule}
-{market_block}
-{secondhand_technique}
-{cond_text}
-{pickup_rule}{bazaar_rule}
-
-{depth_rules}
-
-{accuracy_rules}
-
-Use the web_search tool (multiple queries as needed). Read the actual listing
-pages you cite; do not rely on snippets alone when deciding if the model
-matches and the listing is live.
-
-Respond with ONLY a JSON array, no markdown fences, no commentary. Each
-element must be exactly:
-{{"title": str, "price": str, "currency": str,
-"condition": "new"|"used", "site": str, "url": str, "location": str,
-"shipping": "yes"|"no"|"unknown", "notes": str}}
-Order the array best-match-first. Only include listings you actually found at
-real, live URLs for this exact lock. If nothing qualifies, return []."""
-
-def _looks_like_claude_key(key):
-    """Anthropic API keys start with 'sk-ant-'. Used only to CONFIRM an odd
-    paste (v7.0.2, B22) — never to refuse one."""
-    return str(key or "").strip().startswith("sk-ant-")
 
 
-def call_claude(api_key, prompt, status_cb, deep=False):
-    headers = {
-        "x-api-key": api_key,
-        "anthropic-version": API_VERSION,
-        "content-type": "application/json",
-        # enables the web_fetch tool: the model can OPEN marketplace search
-        # pages directly instead of relying on search-engine indexing.
-        "anthropic-beta": "web-fetch-2025-09-10",
-    }
-    body = {
-        "model": MODEL,
-        # Extended search gets more room to reason and more web searches.
-        "max_tokens": 8000 if deep else 4000,
-        "tools": [{"type": "web_search_20250305", "name": "web_search",
-                   "max_uses": 20 if deep else 8},
-                  {"type": "web_fetch_20250910", "name": "web_fetch",
-                   "max_uses": 20 if deep else 10}],
-        "messages": [{"role": "user", "content": prompt}],
-    }
-    status_cb("Calling Claude API (extended web search)..." if deep
-              else "Calling Claude API (live web search)...")
-    r = requests.post(API_URL, headers=headers, json=body,
-                      timeout=600 if deep else 300)
-    if r.status_code == 400 and "web_fetch" in (r.text or ""):
-        # API key/tier without the fetch tool — retry search-only so the
-        # search still completes rather than failing outright.
-        status_cb("web_fetch unavailable on this API key — using search only.")
-        headers.pop("anthropic-beta", None)
-        body["tools"] = [t for t in body["tools"]
-                         if t.get("name") != "web_fetch"]
-        r = requests.post(API_URL, headers=headers, json=body,
-                          timeout=600 if deep else 300)
-    if r.status_code != 200:
-        raise RuntimeError(f"API error {r.status_code}: {r.text[:300]}")
-    data = r.json()
-    text = "\n".join(
-        blk.get("text", "") for blk in data.get("content", [])
-        if blk.get("type") == "text"
-    )
-    return _parse_listings_json(text)
 
-def _parse_listings_json(text):
-    """Extract the JSON array of listings from the model's text response,
-    tolerant of markdown fences and surrounding prose."""
-    cleaned = text.replace("```json", "").replace("```", "")
-    # Single string-aware pass collecting only TOP-LEVEL [...] spans. A '[' or
-    # ']' inside a JSON string value (e.g. "notes":"n/a []") is skipped because
-    # we're `in_str` there, so it can neither open a span nor be chosen as a
-    # start — the previous version scanned from the LAST '[' regardless of
-    # whether it sat inside a string, which made `"notes":"no image []"` return
-    # an empty list and drop every real listing.
-    spans = []          # (start, end) of each balanced top-level array
-    depth = 0
-    start = None
-    in_str = False
-    esc = False
-    for i, c in enumerate(cleaned):
-        if in_str:
-            if esc:
-                esc = False
-            elif c == "\\":
-                esc = True
-            elif c == '"':
-                in_str = False
-            continue
-        if c == '"':
-            in_str = True
-        elif c == "[":
-            if depth == 0:
-                start = i
-            depth += 1
-        elif c == "]":
-            if depth > 0:
-                depth -= 1
-                if depth == 0 and start is not None:
-                    spans.append((start, i + 1))
-                    start = None
-    # v7.0.2 (A7): only an array OF OBJECTS counts. The last top-level
-    # array used to win no matter what it held, so a trailing "Sources:
-    # [1] ebay.com [2] …" parsed to [2] and a reply like ["no listings"] to
-    # a list of strings — verify_listings then called .get() on an int/str
-    # and the WHOLE search failed, marketplace results included. Now the
-    # last array whose elements are objects wins and non-object elements
-    # inside it are dropped.
-    for s, e in reversed(spans):        # prefer the LAST top-level array
-        try:
-            out = json.loads(cleaned[s:e])
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(out, list):
-            continue
-        objs = [x for x in out if isinstance(x, dict)]
-        if objs or not out:
-            return objs
-    return []
 
-# Signs (in page text) that an auction/listing has ended or is otherwise gone.
-_ENDED_MARKERS = (
-    "this listing was ended", "this listing has ended", "bidding has ended",
-    "this listing sold", "the listing sold", "item sold", "sold for",
-    "listing ended", "auction has ended", "auction ended", "no longer available",
-    "this item is out of stock", "out of stock", "currently out of stock",
-    "ended on", "sale has ended", "this offer has ended",
-    "this listing is no longer available", "we looked everywhere",
-    "this item is not available", "esta subasta ha finalizado",
-    "objet n'est plus disponible",
-    # origin-country languages (Finnish, Swedish, Danish, German, Italian,
-    # Dutch, Japanese, Russian, Spanish) — common "sold/ended/removed" phrases
-    "myyty", "päättynyt",                       # Finnish: sold / ended
-    "såld", "avslutad", "auktionen har avslutats",  # Swedish
-    "solgt", "afsluttet",                       # Danish/Norwegian
-    # German: NOT bare "verkauft" — live multi-quantity eBay.de listings show
-    # a sold-counter like "126 verkauft"; only the full ended phrases are safe.
-    "wurde verkauft", "bereits verkauft", "beendet", "nicht mehr verfügbar",
-    "venduto", "asta terminata", "annuncio non", "scaduto",  # Italian
-    "verkocht", "verlopen", "niet meer beschikbaar",  # Dutch
-    "落札", "終了", "売り切れ",                    # Japanese: won/ended/sold-out
-    "продано", "продан", "снято с продажи", "объявление снято",  # Russian
-    # Spanish: NOT bare "vendido" — live eBay.es listings show "34 vendidos";
-    # "se ha vendido" / "vendió" (accented, as in "Se vendió el 15 jul.") only
-    # appear once a listing has actually ended.
-    "se ha vendido", "vendió", "finalizada", "anuncio no disponible",
-)
-# Words that indicate a page is an error / access wall rather than a listing.
-_DEAD_MARKERS = (
-    "page not found", "404 not found", "403 forbidden", "access denied",
-    "the page you requested", "sorry, we can", "this page isn",
-    "no results found", "your access to this site has been limited",
-)
 
-# Purchase/bid affordances that appear on LIVE eBay item pages (per language).
-# Checked FIRST for eBay URLs: any one of these proves the listing is live, so
-# the ended/sold markers above can never falsely kill it — live multi-quantity
-# listings legitimately contain sold-counter text like "126 verkauft" /
-# "34 vendidos" that would otherwise read as an ended state.
-_EBAY_LIVE_SIGNALS = (
-    "add to cart", "buy it now", "place bid", "add to watchlist",
-    "time left", "watchlisted", "add to basket", "make offer",
-    # German
-    "sofort-kaufen", "sofort kaufen", "gebot abgeben",
-    "in den warenkorb", "auf die beobachtungsliste",
-    "preis vorschlagen", "restzeit",
-    # French
-    "achat immédiat", "achat immediat", "enchérir",
-    "ajouter au panier", "ajouter à la liste", "temps restant",
-    "faire une offre",
-    # Italian
-    "compralo subito", "fai un'offerta", "aggiungi al carrello",
-    "tempo rimasto",
-    # Spanish
-    "cómpralo ya", "comprar ahora", "pujar", "añadir a la cesta",
-    "tiempo restante", "hacer una oferta",
-    # Dutch (eBay.nl also shows a "verkocht" sold-counter on live listings)
-    "nu kopen", "doe een bod", "toevoegen aan winkelwagen",
-    "resterende tijd",
-    # Polish
-    "kup teraz",
-)
 
-def _verify_listing(it, status_cb):
-    """Decide whether to KEEP a listing. Policy: innocent until proven dead.
-    Only EVIDENCE of death drops a listing: HTTP 404/410, an explicit
-    ended/sold state, or a genuine not-found page. Bot walls, 403s, consent
-    pages and other automated-fetch blocks are NOT death — marketplaces serve
-    those to programs while the listing is perfectly alive in a browser — so
-    those are kept and tagged 'could not verify' instead of dropped."""
-    url = str(it.get("url") or "").strip()
-    if not url.startswith("http"):
-        return False  # no usable URL
-    is_ebay = "ebay." in url.lower()
 
-    def _tag_unverified():
-        note = str(it.get("notes") or "").strip()
-        tag = "could not verify (site blocked automated check)"
-        if tag not in note:
-            it["notes"] = (note + "; " + tag).strip("; ").strip()
 
-    code, _vbody = _scrape_get(url, lambda _s: None, label="verify",
-                               timeout=25, attempts=1)
-    if code == 0:
-        status_cb(f"  (couldn't verify {url[:60]}; keeping)")
-        _tag_unverified()
-        return True  # network hiccup — don't punish the listing
-    if code in (404, 410):
-        status_cb(f"  dropped (gone, HTTP {code}): {url[:70]}")
-        return False
-    body = (_vbody or "").lower()
-    # LIVE-SIGNAL FIRST for eBay: a purchase/bid affordance on the page proves
-    # the listing is live RIGHT NOW, so it must be kept before the ended/sold
-    # markers get a say — live multi-quantity listings carry sold-counters
-    # ("126 verkauft", "34 vendidos") that would otherwise match as ended.
-    if is_ebay and body and any(s in body for s in _EBAY_LIVE_SIGNALS):
-        return True
-    # Explicit ended / sold state -> genuinely dead, drop (any status code).
-    if body and any(m in body for m in _ENDED_MARKERS):
-        status_cb(f"  dropped (ended/sold): {url[:70]}")
-        return False
-    # Bot walls / access blocks: the LISTING may be fine; the FETCH was
-    # refused. Keep, tagged.
-    _WALL_MARKERS = (
-        "pardon our interruption", "checking your browser",
-        "verify you are a human", "are you a human", "unusual traffic",
-        "access denied", "403 forbidden",
-        "your access to this site has been limited", "captcha",
-        "please enable javascript", "attention required",
-    )
-    if code != 200 or (body and any(m in body for m in _WALL_MARKERS)):
-        status_cb(f"  kept unverified (blocked: HTTP {code}): {url[:70]}")
-        _tag_unverified()
-        return True
-    # Genuine not-found pages disguised as 200.
-    _GONE_MARKERS = ("page not found", "404 not found",
-                     "the page you requested", "this page isn",
-                     "no results found")
-    if body and any(m in body for m in _GONE_MARKERS):
-        status_cb(f"  dropped (not-found page): {url[:70]}")
-        return False
-    if is_ebay and body:
-        # No purchase/bid affordance was found (the live-signal check above
-        # would have returned already). Absence is NOT death — modern eBay
-        # pages are often JS-rendered shells — so absence only tags.
-        status_cb(f"  kept unverified (no live signal): {url[:70]}")
-        _tag_unverified()
-    return True
-
-def verify_listings(items, status_cb, max_workers=6):
-    """Verify a list of listing dicts in parallel; return only the live ones.
-    LPU Lock Bazaar entries are trusted (not fetched) since they come from the
-    community feed, not an external marketplace."""
-    keep = []
-    to_check = []
-    for it in items:
-        if not isinstance(it, dict):
-            continue          # v7.0.2: never let a stray value abort the run
-        if (str(it.get("site") or "").strip().lower() == "lpu lock bazaar"
-                or it.get("preverified")):
-            # Bazaar entries and direct-probe results parsed straight off a
-            # marketplace's own LIVE search page are already proof-of-life;
-            # re-fetching them just invites bot walls.
-            keep.append(it)
-        else:
-            to_check.append(it)
-    if not to_check:
-        return keep
-    status_cb(f"Verifying {len(to_check)} listing link(s)…")
-    _cf = concurrent.futures
-    results = {}
-    with _cf.ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futs = {ex.submit(_verify_listing, it, status_cb): i
-                for i, it in enumerate(to_check)}
-        for fut in _cf.as_completed(futs):
-            i = futs[fut]
-            try:
-                results[i] = fut.result()
-            except Exception:
-                results[i] = True  # keep on unexpected error
-    for i, it in enumerate(to_check):
-        if results.get(i, True):
-            keep.append(it)
-    return keep
 
 # ---------------------------------------------------------------- GUI
 
@@ -3938,274 +1289,24 @@ class Tooltip:
 # are module-level and already defined above it.
 # ============================================================================
 
-def _lan_ip():
-    """Best-effort primary LAN IPv4 of this machine, as a string ('' if
-    unknown). Uses the standard UDP-connect trick: no packet is actually sent
-    (UDP connect just sets the socket's default peer), it just makes the OS
-    pick the source interface it WOULD use to reach an off-link address. The
-    target 192.0.2.1 is TEST-NET-1 (RFC 5737) — guaranteed non-routable, so
-    this never touches the network. Falls back to the hostname's A record."""
-    import socket
-    ip = ""
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            s.connect(("192.0.2.1", 9))
-            ip = s.getsockname()[0]
-        finally:
-            s.close()
-    except Exception:
-        ip = ""
-    if not ip or ip.startswith("127."):
-        try:
-            cand = socket.gethostbyname(socket.gethostname())
-            if cand and not cand.startswith("127."):
-                ip = cand
-        except Exception:
-            pass
-    return ip or ""
 
 
-def _phone_medians(names):
-    """Deal-score medians for the phone (v6.2.5): the SAME listing_history
-    query, USD normalization, and >=_DEAL_MIN_POINTS threshold the desktop's
-    _refresh_table uses — so '✓ deal' means the identical thing on both."""
-    out = {}
-    try:
-        rates = _usd_rates() or {}
-        names = list({str(n) for n in (names or []) if n})
-        if not rates or not names:
-            return out
-        hist = {}
-        conn = db()
-        try:
-            for cs in range(0, len(names), 400):
-                chunk = names[cs:cs + 400]
-                qm = ",".join("?" * len(chunk))
-                for ln, pr, curc in conn.execute(
-                        "SELECT lock_name, price, currency FROM "
-                        f"listing_history WHERE lock_name IN ({qm})",
-                        tuple(chunk)):
-                    u = _usd_estimate(pr, curc, rates)
-                    if u is not None:
-                        hist.setdefault(_fold(ln or ""), []).append(u)
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-        for fk, vals in hist.items():
-            if len(vals) >= _DEAL_MIN_POINTS:
-                out[fk] = _median(vals)
-    except Exception as e:
-        log(f"phone medians failed: {e}")
-    return out
 
 
-def _phone_rarity(names):
-    """Rarity stars per searched lock name (v6.2.5) — same MIN(owner_count)
-    per name + star bands as the desktop's Rarity column."""
-    out = {}
-    try:
-        folds = {_fold(str(n)) for n in (names or []) if n}
-        folds.discard("")
-        if not folds:
-            return out
-        conn = db()
-        try:
-            for nm, cnt in conn.execute(
-                    "SELECT name, MIN(owner_count) FROM locks"
-                    " WHERE owner_count IS NOT NULL GROUP BY name"):
-                fk = _fold(nm or "")
-                if fk in folds:
-                    out[fk] = _rarity_stars(cnt)
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-    except Exception as e:
-        log(f"phone rarity failed: {e}")
-    return out
 
 
-def _phone_record_results(kind, lock_name, rows):
-    """Phone searches feed the SAME permanent listing_history the desktop's
-    do (v6.2.5) — deal medians, "times seen" and typical prices learn from
-    phone hunts too — same row shape, same _looks_like_lock_listing gate,
-    same prune. The LIVE `listings` table is deliberately NOT touched: that
-    is the desktop's current-results view, and a phone search must never
-    clobber what's on the PC screen. Each phone search also lands in the
-    `searches` log with a "(phone)" status."""
-    try:
-        conn = db()
-        try:
-            now = datetime.datetime.now().isoformat(timespec="seconds")
-            for it in (rows or []):
-                if not isinstance(it, dict):
-                    continue
-                site = it.get("site", "")
-                if not _looks_like_lock_listing(
-                        lock_name, it.get("title", ""), site):
-                    continue
-                price = str(it.get("price", ""))
-                cur = _resolve_currency(price, it.get("currency", ""), site)
-                vals = (lock_name, it.get("title", ""), price, cur,
-                        str(it.get("condition", "")).lower(), site,
-                        _canon_listing_url(it.get("url", "")),
-                        _default_location(site, it.get("location")),
-                        str(it.get("shipping", "unknown")).lower(),
-                        it.get("notes", ""),
-                        str(it.get("seller", "") or ""),
-                        str(it.get("image", "") or ""), now,
-                        _norm_posted_at(it.get("posted_at", "")))
-                try:
-                    conn.execute(
-                        "INSERT OR IGNORE INTO listing_history(lock_name,"
-                        "title,price,currency,condition,site,url,location,"
-                        "shipping,notes,seller,image_url,found_at,posted_at)"
-                        " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", vals)
-                except sqlite3.Error:
-                    pass
-            conn.execute(
-                "INSERT INTO searches(lock_name,condition,exclude_pickup,"
-                "results,started_at,finished_at,status)"
-                " VALUES(?,?,?,?,?,?,?)",
-                (lock_name, "Both", 0, len(rows or []), now, now,
-                 f"ok ({kind})"))
-            _prune_listing_history(conn)
-            conn.commit()
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-    except Exception as e:
-        log(f"phone history record failed: {e}")
 
 
-def _phone_hide_url(url):
-    """'Never show again' FROM the phone (v6.2.5): same hide_listings()
-    store the desktop right-click uses, so the dismissal is shared."""
-    try:
-        return hide_listings([url])
-    except Exception as e:
-        log(f"phone hide failed: {e}")
-        return 0
 
 
-def _phone_collection():
-    """The PC's saved own/wishlist for the phone's Collection tab (v6.2.8).
-    Read fresh from my_collection on every request, so a profile refresh on
-    the desktop shows on the phone's next sync. Local database only.
-
-    v6.2.11 (review C18): a failed database read used to come back as an
-    EMPTY collection, and the phone then told the user to import their
-    profile first. Now it answers {"ok": False, "error": ...} so the phone
-    server can say what actually happened."""
-    own, wish = [], []
-    try:
-        conn = db()
-        try:
-            for lid, st in conn.execute(
-                    "SELECT lock_id, status FROM my_collection"):
-                if st == "own":
-                    own.append(str(lid))
-                elif st == "wishlist":
-                    wish.append(str(lid))
-        finally:
-            conn.close()
-    except Exception as e:
-        log(f"phone collection read failed: {e}")
-        return {"ok": False,
-                "error": f"the PC couldn't read its saved collection ({e})"}
-    cfg = load_cfg() or {}
-    return {"ok": True, "own": sorted(own), "wish": sorted(wish),
-            "url": str(cfg.get("profile_url") or ""),
-            "synced": str(cfg.get("profile_synced") or "")}
 
 
-def _phone_fetch_profile(uid, fresh=False):
-    """Read a member's collection for the phone — the PC asks LPU's profile
-    service with the app token (fetch_other_profile, v7.0.1; cached ten
-    minutes per member unless fresh). Used by the Compare tab and, since
-    phone page v1.8.5, for the phone's OWN collection: a browser cannot call
-    LPU's service cross-origin, so the PC does that read for it. Raises
-    ProfileApiError with a message fit to show."""
-    return fetch_other_profile(uid, fresh=fresh)
 
 
-def _phone_hidden_urls():
-    """The desktop's 'Never show again' listing URLs (canonical form), for
-    the phone server (v6.2.4, per Ferf): a listing dismissed on the PC must
-    never resurface in a phone search or batch hunt. Fresh DB read per job."""
-    try:
-        conn = db()
-        try:
-            return {r[0] for r in conn.execute(
-                "SELECT url FROM hidden_listings") if r[0]}
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-    except Exception as e:
-        log(f"phone hidden-urls read failed: {e}")
-        return set()
 
 
-def _phone_wishlist_list():
-    """The PC's wishlist, shaped for the phone's batch hunt (v6.2.3):
-    [{name, belt}], name-sorted, fresh DB read per call."""
-    out = []
-    try:
-        conn = db()
-        try:
-            for name, belt in conn.execute(
-                    "SELECT l.name, COALESCE(l.belt, '')"
-                    " FROM my_collection m JOIN locks l ON l.id = m.lock_id"
-                    " WHERE m.status = 'wishlist'"
-                    " AND COALESCE(l.name, '') != ''"
-                    " ORDER BY l.name COLLATE NOCASE"):
-                out.append({"name": name, "belt": belt or ""})
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-    except Exception as e:
-        log(f"phone wishlist list failed: {e}")
-        return []
-    return out
 
 
-def _phone_priority_list():
-    """The PC's priority list, shaped for the phone companion (v6.2.2, per
-    Ferf: "why can't it show me my computer priority list?"): catalog
-    priorities (name + belt) then hand-added customs, name-sorted. Fresh DB
-    read per call — star/unstar on the PC shows up on the phone's next
-    refresh. Returns [] on any problem (the phone hides the card)."""
-    out = []
-    try:
-        conn = db()
-        try:
-            for name, belt in conn.execute(
-                    "SELECT l.name, COALESCE(l.belt, '')"
-                    " FROM priority_locks p JOIN locks l ON l.id = p.lock_id"
-                    " WHERE COALESCE(l.name, '') != ''"
-                    " ORDER BY l.name COLLATE NOCASE"):
-                out.append({"name": name, "belt": belt or ""})
-            for _k, n in custom_lock_rows(conn):
-                out.append({"name": n, "belt": ""})
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-    except Exception as e:
-        log(f"phone priority list failed: {e}")
-        return []
-    return out
 
 
 
@@ -13197,189 +10298,20 @@ from lockhunter.assets import _ICO_B64, _PNG256_B64
 from lockhunter.assets import EMBEDDED_ASSETS as _EMBEDDED_ASSETS
 
 
-# ------------------------------------------------- single instance (v6.2.8)
-# Per Ferf: launching Lock Hunter while it is already running (usually
-# minimized to the tray) used to start a SECOND copy. Now the first copy
-# holds a loopback listener; a later launch finds it, sends one line, and
-# quits — the running window comes back to the front instead. Deliberately a
-# TCP socket rather than a Windows mutex: it doubles as the wake-up channel,
-# needs no extra libraries, and a stale lock can't wedge future launches
-# (nobody answers → the new launch simply starts). If some other program
-# happens to own the port, the handshake fails and we start normally too.
-_SINGLE_PORT = 47665
-_SINGLE_HELLO = b"LOCKHUNTER SHOW\n"       # v6.2.8 wire format — still spoken
-_SINGLE_OK = b"LOCKHUNTER OK\n"
-# v6.2.11 (review B4): the version rides along in the handshake. A launcher
-# knocks with ITS version first; a v6.2.11+ primary answers with its own, an
-# older primary (which only knows the bare hello) answers nothing to it — the
-# launcher then knocks the old way, so every mix of old/new launcher and
-# primary still ends with exactly ONE running copy. And when the versions
-# differ, the launcher can now say so instead of silently exiting (which read
-# as "the update didn't apply" when an old copy sat in the tray).
-_SINGLE_HELLO_V = b"LOCKHUNTER SHOW v"      # + version + b"\n"
-_SINGLE_OK_V = b"LOCKHUNTER OK v"           # + version + b"\n"
 
 
-class _SingleInstanceState:
-    """v6.2.11 (review B2): shared between the serve thread and the Tk app.
-    The serve thread starts the moment the port is ours — BEFORE the window
-    is built — so a second launch during startup is answered at once instead
-    of timing out and starting a duplicate. A knock that arrives before the
-    app exists is parked in `pending`; _tray_poll drains it."""
-    def __init__(self):
-        self.app = None
-        self.pending = False
 
 
-_SINGLE = _SingleInstanceState()
 
 
-def _single_instance_acquire():
-    """Try to become THE instance. Returns the bound listening socket, or None
-    when another Lock Hunter (or something else) already holds the port."""
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        # SO_REUSEADDR only OFF Windows: there it means "bind despite
-        # TIME_WAIT leftovers" (what we want after a wake-up handshake); on
-        # Windows the same flag would let a SECOND copy bind alongside the
-        # first, defeating the whole point.
-        if os.name != "nt":
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(("127.0.0.1", _SINGLE_PORT))
-        s.listen(5)
-        return s
-    except OSError:
-        return None
 
 
-def _single_knock(hello, timeout):
-    """One connection to the primary: send `hello`, return the reply line
-    (bytes, stripped; b"" when the other side just closed) or None when no
-    connection could be made at all."""
-    try:
-        with socket.create_connection(("127.0.0.1", _SINGLE_PORT),
-                                      timeout=timeout) as c:
-            c.settimeout(timeout)
-            c.sendall(hello)
-            got = b""
-            while len(got) < 64 and not got.endswith(b"\n"):
-                chunk = c.recv(64)
-                if not chunk:
-                    break
-                got += chunk
-            return got.strip()
-    except OSError:
-        return None
 
 
-def _single_instance_signal(timeout=2.0):
-    """Ask an already-running Lock Hunter to show itself. Returns the running
-    copy's VERSION string when a real Lock Hunter answered — "" for a copy
-    older than v6.2.11, which brings itself to the front but doesn't say its
-    version — or None when nobody did (start normally).
-
-    Order (v6.2.11): the versioned hello first (a v6.2.11+ primary answers
-    it and reports its version); if the port answered but not with a
-    versioned OK, the v6.2.8 bare hello (an older primary shows itself and
-    answers the bare OK). A foreign program on the port answers neither →
-    None, as before."""
-    hello_v = _SINGLE_HELLO_V + VERSION.encode("ascii", "replace") + b"\n"
-    r = _single_knock(hello_v, timeout)
-    if r is None:
-        return None                       # nothing listening / refused
-    if r.startswith(_SINGLE_OK_V):
-        return r[len(_SINGLE_OK_V):].decode("ascii", "replace").strip()
-    r = _single_knock(_SINGLE_HELLO, timeout)
-    if r is not None and r == _SINGLE_OK.strip():
-        return ""                         # an older Lock Hunter (< v6.2.11)
-    return None
 
 
-def _single_instance_serve(sock, state):
-    """Daemon thread: each accepted connection that says hello gets an OK and
-    raises the running window through the same request flag the tray menu
-    uses (consumed on the Tk thread by _tray_poll — no Tk touched here).
-
-    v6.2.11: `state` is the _SingleInstanceState — started right after the
-    port is acquired, so knocks during startup are answered immediately (B2)
-    and parked in state.pending until the window exists. Speaks both the
-    bare v6.2.8 hello (answered with the bare OK, so an older launcher is
-    satisfied) and the versioned one (answered with our version, B4)."""
-    while True:
-        try:
-            c, _addr = sock.accept()
-        except OSError:
-            return
-        try:
-            c.settimeout(2.0)
-            got = c.recv(64).strip()
-            reply = None
-            if got == _SINGLE_HELLO.strip():
-                reply = _SINGLE_OK
-            elif got.startswith(_SINGLE_HELLO_V):
-                reply = _SINGLE_OK_V + VERSION.encode("ascii", "replace") + b"\n"
-            if reply is not None:
-                app = state.app
-                if app is not None:
-                    app._tray_req = "open"
-                else:
-                    state.pending = True
-                c.sendall(reply)
-                # let the OTHER side close first, so the TIME_WAIT lands on
-                # the exiting launcher, not on our listening port
-                try:
-                    c.recv(16)
-                except OSError:
-                    pass
-        except OSError:
-            pass
-        finally:
-            try:
-                c.close()
-            except OSError:
-                pass
 
 
-def _single_instance_notice(running):
-    """v6.2.11 (review B4): a launcher that found a DIFFERENT version already
-    running tells the user (the running copy has just been brought to the
-    front by the knock). `running` is its version, "" when it is older than
-    v6.2.11. Best effort — any failure just exits quietly as before."""
-    try:
-        import tkinter as _tk
-        from tkinter import messagebox as _mb
-        mine = _version_tuple(VERSION)
-        if running:
-            theirs = _version_tuple(running)
-            if theirs > mine:
-                msg = (f"Lock Hunter v{running} is already running — it has "
-                       f"been brought to the front.\n\nThat copy is NEWER "
-                       f"than the v{VERSION} you just started, so there is "
-                       f"nothing to do; you can delete this older copy.")
-            else:
-                msg = (f"Lock Hunter v{running} is still running — it has "
-                       f"been brought to the front — so this v{VERSION} "
-                       f"exited.\n\nTo switch to v{VERSION}: right-click the "
-                       f"Lock Hunter tray icon → Exit (or close the old "
-                       f"window for real), then start v{VERSION} again.")
-        else:
-            msg = (f"An older Lock Hunter (before v6.2.11) is still running "
-                   f"— it has been brought to the front — so this "
-                   f"v{VERSION} exited.\n\nTo switch to v{VERSION}: "
-                   f"right-click the Lock Hunter tray icon → Exit (or close "
-                   f"the old window for real), then start v{VERSION} again.")
-        _root = _tk.Tk()
-        _root.withdraw()
-        try:
-            # the knock has just raised the OTHER window (with a topmost
-            # pulse) — keep this box on top of it or it can vanish behind
-            _root.attributes("-topmost", True)
-        except Exception:
-            pass
-        _mb.showinfo("Lock Hunter is already running", msg, parent=_root)
-        _root.destroy()
-    except Exception:
-        pass
 
 
 if __name__ == "__main__":
