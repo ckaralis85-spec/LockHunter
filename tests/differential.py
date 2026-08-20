@@ -26,7 +26,7 @@ import tempfile
 
 import _paths
 
-BASELINE = sys.argv[1] if len(sys.argv) > 1 else "f0daeee"
+BASELINE = sys.argv[1] if len(sys.argv) > 1 else "9fa3aeb3db03"
 PROBES = ["ab_probe.py", "fuzz_probe.py", "parse_probe.py"]
 
 

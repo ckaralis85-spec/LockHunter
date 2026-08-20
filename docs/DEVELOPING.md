@@ -146,11 +146,11 @@ reason and a hash.
 
 ## What proves the moves
 
-- `tests/origin_audit.py` — against `03d7f95`, Lock Hunter v7.0.3 exactly as
+- `tests/origin_audit.py` — against `03d7f9532c6d`, Lock Hunter v7.0.3 exactly as
   shipped: no file deleted, no definition lost, no module-level statement
   gone, and every difference named. 482 of 503 definitions are byte-identical
   to the shipped file.
-- `tests/move_audit.py` — against `f0daeee`: every definition in the package,
+- `tests/move_audit.py` — against `9fa3aeb3db03`: every definition in the package,
   and every definition still in lock_hunter.py, compared character for
   character. Deliberate edits are whitelisted AND pinned by hash, so the
   whitelist cannot excuse a later change; an unpinned or dead entry fails.

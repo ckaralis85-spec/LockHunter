@@ -1,12 +1,12 @@
 """Nothing from the SHIPPED v7.0.3 has been lost.
 
-tests/move_audit.py compares the package against `f0daeee`, which already has
+tests/move_audit.py compares the package against `9fa3aeb3db03`, which already has
 phases 0 and 1 applied — the version number and the embedded icon data had
 already moved out of lock_hunter.py by then, and move_audit skips version.py
 and assets.py for exactly that reason. So the two phases that ran first were
 the two nothing checked.
 
-This audits against `03d7f95`, "Import Lock Hunter v7.0.3 exactly as shipped":
+This audits against `03d7f9532c6d`, "Import Lock Hunter v7.0.3 exactly as shipped":
 the 21,870-line single file and the 82 files around it, before anything was
 touched. Three questions, none of which move_audit asks:
 
@@ -28,7 +28,7 @@ import sys
 
 import _paths
 
-ORIGIN = sys.argv[1] if len(sys.argv) > 1 else "03d7f95"
+ORIGIN = sys.argv[1] if len(sys.argv) > 1 else "03d7f9532c6d"
 
 FAILS = []
 
