@@ -53,34 +53,64 @@ def show(ref, path):
 # --- definitions that legitimately differ from the shipped file -------------
 # name -> (why, sha1[:12] of the text it is expected to have now)
 ORIGIN_EDITS = {
+    "search_vinted_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                            "ffe7a62afa89"),
+    "search_dba_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                         "de9e11543400"),
+    "search_finn_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                          "6fed765429d8"),
+    "search_tori_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                          "d96db90384ca"),
+    "search_blocket_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                             "ca11c08ae4e8"),
+    "search_tradera_direct": ("walks page 2-3 on a deep hunt via _paged_probe (page parameter verified, self-checking)",
+                             "c9e8380ea6e1"),
+    "sync_lpu_catalog": ("a 304 is success, not a reason to fall back to scraping the HTML page",
+                        "25a06578d05f"),
+    "open_url": ("refuses a URL that is not plain http(s) before ShellExecute sees it",
+                "4b321f75e65f"),
+    "_sync_from_lpu_dataset": ("conditional GET (If-None-Match) so a 2.6MB dataset is not re-downloaded every launch",
+                              "5a87af509565"),
+    "_scrape_get": ("429/503 are answered once, not retried on the alternate transport",
+                   "2190796d54d2"),
+    "_insert_listing_row": ("refuses a URL that is not plain http(s) before it can be stored",
+                           "c9a0714f2342"),
+    "_bazaar_cache": ("gained a fail_at slot so a dead feed is not re-asked once per lock",
+                     "3712c99b4e9a"),
+    "_bazaar_fetch_one": ("corrects a comment that called the feed's real `listings` key non-existent",
+                         "82ddd4ddf3f2"),
+    "_bazaar_dataset": ("no longer falls back to scraping the site for a feed URL",
+                       "173e607a3a54"),
+    "BAZAAR_DATA_URLS": ("three dead/guessed fallback URLs removed; one published feed remains",
+                        "85d0d686b238"),
     "search_njuskalo_direct": ("asks /search/?keywords= — the old /?trazi= was the homepage and ignored the query",
                               "cb8ce4de3c26"),
     "run_extra_marketplace_probes": ("skips sites latched off earlier in a batch hunt",
                                     "148ef40ee66b"),
-    "LockHunter": ("the batch hunt arms and disarms the block latch",
-                  "1fcdb5a9629d"),
+    "LockHunter": ("the batch hunt arms and disarms the block latch; the phone-link window now names both iPhone and Android",
+                  "9634cbcf221c"),
     "_probe_stats_note": ("feeds the batch-hunt block latch",
                          "b466da917c8b"),
     "_probe_summary_lines": ("names the sites dropped earlier in the batch",
                             "e413548bbcb7"),
-    "VERSION": ("the version number was bumped to 8.0.1",
-               "c6e0ecefa4f7"),
+    "VERSION": ("the version number was bumped to 8.0.2",
+                "1eaeadb437f8"),
     "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter",
                    "4610371ffedc"),
     # crash fixes made before the split
     "_parse_huuto_api": ("json.loads('null') is valid JSON but not a dict",
                         "04e83b2b8f9b"),
     "_PhoneServer": ("same non-dict JSON body crash as the walled bridge",
-                    "e66b86a63bb0"),
+                    "e6abb16dc687"),
     "_WalledBridge": ("a body of null/[]/\"x\" parses, then killed payload.get()",
-                      "907d31eed6bc"),
+                      "be3c6e087645"),
     # v7.0.4 search fixes
     "_alias_variants": ("brand aliases matched inside words; boundary-guarded now",
                        "317c5348ee83"),
     "_parse_ebay_search": ("split so the caller can see WHY a page yielded nothing",
                           "866b4cc17da0"),
     "search_ebay_direct": ("reports eBay's substitute-results grid instead of 0",
-                          "12ff2b375023"),
+                          "6518c12cf307"),
     # the refactor itself
     "resource_path": ("APP_ROOT replaces dirname(__file__)",
                      "a6977bae927a"),
@@ -108,6 +138,19 @@ ORIGIN_EDITS = {
                         "e8719cbb1b5d"),
 }
 
+# Deleted on purpose. "nothing that shipped has been lost" is otherwise a hard
+# failure, and it should be. A deliberate deletion is a different thing and has
+# to be stated here, with the reason, or the check quietly stops meaning
+# anything.
+REMOVED = {
+    "_discover_bazaar_feed":
+        "fetched lpulocks.com and up to 20 of its script bundles, with a "
+        "browser User-Agent, hunting for the Bazaar JSON URL - ~21 requests at "
+        "a community site whenever the feed hiccuped. Removed after an LPU "
+        "moderator reviewed the code and confirmed the feed URL is static. "
+        "tests/bazaar_feed_test.py holds the line.",
+}
+
 # Renamed, not lost. name in the original -> (module, name now).
 RENAMED = {
     "_EMBEDDED_ASSETS": ("lockhunter.assets", "EMBEDDED_ASSETS"),
@@ -118,6 +161,8 @@ EDITED_FILES = {
     "lock_hunter.py", "README.md", "README.txt", "HOW-TO-INSTALL.md",
     "package_release.bat", "DEVELOPER ONLY - Build EXE.bat",
     "Install LockHunter.bat",
+    # the phone companion page and its guide: the wording assumed an iPhone
+    "PHONE-LIVE-SEARCH.md", "lockhunter_phone.html",
 }
 
 
@@ -208,7 +253,7 @@ chk("the original parses into a full application", len(origin) > 400,
 
 missing, changed, identical = [], [], 0
 for name, text in origin.items():
-    if name in RENAMED:
+    if name in RENAMED or name in REMOVED:
         continue
     if name not in now:
         missing.append(name)
@@ -217,6 +262,14 @@ for name, text in origin.items():
     else:
         changed.append(name)
 chk("nothing that shipped has been lost", not missing, str(sorted(missing)))
+gone_ok = sorted(n for n in REMOVED if n in origin)
+still_here = sorted(n for n in REMOVED if n in now)
+chk("every deliberate removal was actually in the shipped file",
+    len(gone_ok) == len(REMOVED),
+    "not in v7.0.3: %s" % sorted(set(REMOVED) - set(gone_ok)))
+chk("…and none of them is still defined", not still_here, str(still_here))
+print("     (%d definition(s) removed on purpose: %s)"
+      % (len(gone_ok), ", ".join(gone_ok)))
 
 unexplained = sorted(n for n in changed if n not in ORIGIN_EDITS)
 chk("every definition that differs is on the list, with a reason",
@@ -284,6 +337,14 @@ for path in app_sources():
     after += Counter(statements_of(io.open(path, encoding="utf-8").read()))
 lost_stmts = sorted((before - after).elements())
 EXPECT_GONE = {
+    # the bazaar cache gained a fail_at slot
+    "_bazaar_cache = {'data': None, 'at': None, 'url': None}",
+    # the three dead/guessed Bazaar fallback URLs; one published feed remains
+    "BAZAAR_DATA_URLS = ['https://data.lpulocks.com/lockbazaar/"
+    "lockBazaarData.json', 'https://lpulocks.com/data/lockBazaarData.json', "
+    "'https://raw.githubusercontent.com/Lockpickers-United/lock-trackers/main/"
+    "src/data/lockBazaarData.json', 'https://raw.githubusercontent.com/"
+    "Lockpickers-United/lock-trackers/main/public/data/lockBazaarData.json']",
     "GITHUB_REPO = 'ckaralis85-spec/lock-hunter'",
     "VERSION = '7.0.3'",
     "_EMBEDDED_ASSETS = {'lpu_icon.ico': _ICO_B64, "

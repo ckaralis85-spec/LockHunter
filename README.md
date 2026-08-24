@@ -5,7 +5,7 @@ the LPU Lock Bazaar and 48 national marketplaces worldwide — all searched at t
 same time — built around the official
 [LPU (Lockpickers United) belt catalog](https://lpubelts.com).
 
-**Desktop v8.0.1 · phone companion page v1.9.0 · Chrome companion 1.0.0**
+**Desktop v8.0.2 · phone companion page v1.9.0 · Chrome companion 1.0.0**
 
 > ⚠️ **Please read the [Disclaimer](DISCLAIMER.md).** Lock Hunter is a personal,
 > hobbyist tool, not affiliated with LPU, lpubelts.com, eBay, or any marketplace.
@@ -14,8 +14,8 @@ same time — built around the official
 **The full manual is [README.txt](README.txt)** — every control, dialog and
 behaviour, written from the code. This page is the overview. The other guides:
 [How to Install](HOW-TO-INSTALL.md) (download + run the `.exe`, step by step),
-[Phone Live Search](PHONE-LIVE-SEARCH.md) (search from your iPhone on your
-Wi-Fi), [Photo Scrub](PHOTO-SCRUB.md) (the photo-wall sweep for no-name locks)
+[Phone Live Search](PHONE-LIVE-SEARCH.md) (search from your phone — iPhone or
+Android — on your Wi-Fi), [Photo Scrub](PHOTO-SCRUB.md) (the photo-wall sweep for no-name locks)
 and the [Chrome extension](chrome-extension/README-INSTALL.md) (walled sites).
 
 ## What it does
@@ -173,7 +173,7 @@ per new version; connect any time from **Update profile** (Locks tab) or
 ### Optional add-ons
 
 - **Phone link** ([guide](PHONE-LIVE-SEARCH.md)) — *Settings… → Phone link*: run
-  live searches, your PC's priority list or whole-wishlist hunts from your iPhone
+  live searches, your PC's priority list or whole-wishlist hunts from your phone
   on your home Wi-Fi, with the PC doing the work; your collection loads onto the
   phone from the PC and the phone's Compare goes through the PC — the phone never
   touches LPU's database. LAN only (ports 8761–8765) with a pairing code.

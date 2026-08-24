@@ -343,6 +343,23 @@ def search_ebay_direct(lock_name, status_cb, deep=False, origin=""):
         try:
             status_cb(f"Probing {dom} directly"
                       + (f" ({qstr})…" if is_var else "…"))
+            # Latch, same as every other site. search_ebay_direct never
+            # reported to _probe_stats_note and never checked the drop set, so
+            # a hunt against a blocked eBay made 1,750 requests and dropped
+            # nothing. Per-domain, so a walled .de does not silence .com.
+            # Latch, same as every other site. search_ebay_direct never
+            # reported to _probe_stats_note and never checked the drop set, so
+            # a hunt against a blocked eBay made 1,750 requests and dropped
+            # nothing. Per-domain, so a walled .de does not silence .com.
+            #
+            # The homepage warm-up below is still per call. Hoisting it to a
+            # process-wide TTL only saves requests if the SESSION is shared
+            # too (_ebay_session builds a fresh one each call), and a warm mark
+            # without the cookies it stands for would send cold requests into
+            # eBay's wall. That is a session-lifetime change and wants testing
+            # against live eBay, so it is deliberately not done here.
+            if _batch_block_skip(f"eBay direct ({dom})"):
+                continue
             if dom not in warmed:
                 warmed.add(dom)
                 try:
@@ -351,6 +368,7 @@ def search_ebay_direct(lock_name, status_cb, deep=False, origin=""):
                 except Exception:
                     pass
             st, text = _ebay_get(sess, url, dom)
+            _probe_stats_note(f"eBay direct ({dom})", http=st)
             # Persistent diagnostic so a zero-result eBay is DEBUGGABLE from the
             # saved log: status, page size, whether the HTML even carries /itm/
             # links (if not, it's a wall or a JS-only shell, not a parser bug),
@@ -671,7 +689,11 @@ _PROBE_STATS = {}
 # Two strikes, not one, so a single blip does not cost a site the whole run.
 # The latch is armed only for the duration of a batch hunt; a single search
 # always tries everything, because that is often the user retrying on purpose.
-_BATCH_BLOCK_STATUSES = (0, 401, 403, 407, 429, 451)
+# 503 belongs here as much as 429 does. It was the one blocking status the
+# latch ignored, while net/transport._looks_blocked DID treat it as a wall —
+# so a site returning 503 was retried on the alternate transport every time
+# and never dropped for the batch.
+_BATCH_BLOCK_STATUSES = (0, 401, 403, 407, 429, 451, 503)
 _BATCH_BLOCK_STRIKES = 2
 _BATCH_BLOCK_LOCK = threading.Lock()
 _BATCH_BLOCK = {"armed": False, "strikes": {}, "dropped": {}, "saved": 0}
@@ -727,6 +749,18 @@ def _batch_block_note(site, http):
     return ("Batch hunt: dropping %s for the rest of this batch — "
             "%s %d times in a row." %
             (site, ("no response" if st == 0 else "HTTP %d" % st), n))
+
+
+def _batch_block_armed():
+    """True while a BATCH hunt is running.
+
+    This, not the `deep` flag, is what tells a single search from a hunt.
+    `deep` looked like the right gate and is not: self.deep_var is an inert
+    leftover (set True at creation, no checkbox anywhere), and the phone forces
+    deep=True on single searches too. Gating paging on it would have paged
+    every search anyone ever ran, which is the opposite of the intent."""
+    with _BATCH_BLOCK_LOCK:
+        return bool(_BATCH_BLOCK["armed"])
 
 
 def _batch_block_skip(site):
@@ -810,6 +844,107 @@ def _probe_summary_lines(order, results_by_name):
     if bits:
         lines.append("Probe zeros — " + "; ".join(bits))
     return lines
+
+# ---------------------------------------------------------------------------
+# Paging
+#
+# Marketplace search pages sort by relevance or recency, not by usefulness to a
+# collector. Search a big Swedish site for a padlock word and page 1 is key
+# blanks and door furniture; the PL 350 can be on page 3. Until now every
+# adapter but Leboncoin asked for page 1 and stopped, so those listings were
+# not "missed" — they were never requested.
+#
+# The page parameter for each site is NOT guessed. Every entry here is one the
+# photo scrub already walks in production (see _SCRUB_SITES in
+# lockhunter/photo_scrub.py), against the same URL the adapter requests. A
+# guessed parameter is worse than none: most sites ignore an unknown query
+# argument and serve page 1 again, so you would pay three times the requests
+# for three copies of the same results and never notice.
+#
+# That failure mode is also why _paged_probe checks. If a later page returns
+# nothing the first page did not already contain, the parameter did not work —
+# it stops immediately and says so once. Adding a site here therefore costs one
+# wasted request if the guess is wrong, not a silent tripling.
+# Keyed by the name each adapter passes to _generic_probe, not the scrub's
+# label for the same site — they differ ("Tori.fi" vs "Tori.fi (FI)"), and a
+# near-miss here silently means no paging at all.
+#
+# All six were confirmed working by a live CHECK-SITES.bat run on 2026-08-23:
+# each returned HTTP 200 and parsed 50-54 rows on page 1. A full page is
+# exactly the case where page 2 has more to give.
+_PAGE_PARAM = {
+    "Tradera": "&paging={p}",
+    "Blocket": "&page={p}",
+    "Tori.fi (FI)": "&page={p}",
+    "Finn.no (NO)": "&page={p}",
+    "DBA.dk (DK)": "&page={p}",
+    "Vinted": "&page={p}",
+}
+
+_DEEP_MAX_PAGES = 3          # only on a wishlist/priority hunt
+_PAGE_PAUSE = 0.6            # same as _LBC_PAGE_PAUSE; one host, be a guest
+
+
+def _paged_probe(site_name, url, parse_fn, lock_name, status_cb, note,
+                 deep=False, fetch=None, max_pages=None):
+    """_generic_probe, then the next page or two when the caller asked for
+    depth AND this site has a page parameter we have actually verified.
+
+    A single search is always one page: it is interactive, the user is
+    waiting, and page 1 is where the good matches are. Depth is for the
+    wishlist and priority hunts, which already run for minutes — and those
+    are exactly the runs that arm the batch latch, which is how this tells
+    the two apart.
+
+    Stops as soon as continuing cannot help — a page that yielded nothing new,
+    a page smaller than the one before it (that is what a last page looks
+    like), or a page parameter that turned out to be ignored."""
+    first = _generic_probe(site_name, url, parse_fn, lock_name, status_cb,
+                           note, fetch=fetch)
+    tmpl = _PAGE_PARAM.get(site_name)
+    # `deep` is accepted so callers read naturally, but it is NOT the gate:
+    # it is True for every search in the app (see _batch_block_armed). Paging
+    # happens only inside a batch hunt, where nobody is sitting watching.
+    if not tmpl or not _batch_block_armed():
+        return first
+
+    cap = int(max_pages or _DEEP_MAX_PAGES)
+    if cap < 2 or not first:
+        # Nothing on page 1 means nothing on page 2 either — and it is the
+        # commonest case for a rare lock, which is why paging costs almost
+        # nothing on the searches collectors actually run.
+        return first
+
+    out = list(first)
+    seen = {r.get("url") for r in first if r.get("url")}
+    prev_count = len(first)
+    for p in range(2, cap + 1):
+        if _batch_block_skip(site_name):
+            break                      # latched off mid-hunt; stop paging
+        time.sleep(_PAGE_PAUSE)
+        page_url = url + tmpl.format(p=p)
+        rows = _generic_probe(site_name, page_url, parse_fn, lock_name,
+                              status_cb, note, fetch=fetch, stats_add=True)
+        fresh = [r for r in rows if r.get("url") and r["url"] not in seen]
+        if not fresh:
+            if rows:
+                # The page parsed, but every row was already on page 1 — the
+                # site ignored the page parameter and served page 1 again.
+                # Say so ONCE, and never pay for it again this run.
+                _log_diag(f"{site_name}: page {p} repeated page 1 — the page "
+                          f"parameter {tmpl!r} looks wrong; not paging this "
+                          f"site again")
+                _PAGE_PARAM.pop(site_name, None)
+            break
+        for r in fresh:
+            seen.add(r["url"])
+        out.extend(fresh)
+        status_cb(f"  {site_name}: page {p} added {len(fresh)} more")
+        if len(rows) < prev_count:
+            break                      # a short page is the last page
+        prev_count = len(rows)
+    return out
+
 
 def _generic_probe(site_name, url, parse_fn, lock_name, status_cb, note,
                    fetch=None, stats_add=False):
@@ -1347,8 +1482,9 @@ def _parse_tradera(html):
 def search_tradera_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
     url = f"https://www.tradera.com/search?q={q}"
-    return _generic_probe("Tradera", url, _parse_tradera, lock_name,
-                          status_cb, "found via direct Tradera search")
+    return _paged_probe("Tradera", url, _parse_tradera, lock_name,
+                        status_cb, "found via direct Tradera search",
+                        deep=deep)
 
 # ---- Subito (Italy) -------------------------------------------------------
 def _parse_subito(html):
@@ -1446,10 +1582,10 @@ def search_blocket_direct(lock_name, status_cb, deep=False):
     # a real saved search page, 2026-08-13 — same <article> markup as
     # Finn/Tori/DBA). Old __NEXT_DATA__ parser kept as fallback.
     url = f"https://www.blocket.se/recommerce/forsale/search?q={q}"
-    return _generic_probe(
+    return _paged_probe(
         "Blocket", url,
         lambda h: _parse_recommerce(h) or _parse_blocket(h),
-        lock_name, status_cb, "found via direct Blocket search")
+        lock_name, status_cb, "found via direct Blocket search", deep=deep)
 
 # ---- Willhaben (Austria) --------------------------------------------------
 def _parse_willhaben(html):
@@ -1877,8 +2013,9 @@ def search_tori_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
     # old /koko_suomi search is a hard 404 since the redesign (verified live)
     url = f"https://www.tori.fi/recommerce/forsale/search?q={q}"
-    return _generic_probe("Tori.fi (FI)", url, _parse_tori, lock_name,
-                          status_cb, "found via direct Tori.fi search")
+    return _paged_probe("Tori.fi (FI)", url, _parse_tori, lock_name,
+                        status_cb, "found via direct Tori.fi search",
+                        deep=deep)
 
 # ---- Huuto.net (Finland auctions) -----------------------------------------
 def _parse_huuto(html):
@@ -1977,8 +2114,9 @@ def search_finn_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
     # old /bap/forsale/search.html is gone since FINN's redesign (verified)
     url = f"https://www.finn.no/recommerce/forsale/search?q={q}"
-    return _generic_probe("Finn.no (NO)", url, _parse_finn, lock_name,
-                          status_cb, "found via direct Finn.no search")
+    return _paged_probe("Finn.no (NO)", url, _parse_finn, lock_name,
+                        status_cb, "found via direct Finn.no search",
+                        deep=deep)
 
 # ---- ShopGoodwill (USA auctions) ------------------------------------------
 def _parse_shopgoodwill(html):
@@ -2099,12 +2237,12 @@ def search_dba_direct(lock_name, status_cb, deep=False):
     # 2026-08-13: /soeg redirects there; same <article> markup as Finn and
     # Tori, so the shared parser reads it). Old id- anchor kept as fallback.
     url = f"https://www.dba.dk/recommerce/forsale/search?q={q}"
-    return _generic_probe(
+    return _paged_probe(
         "DBA.dk (DK)", url,
         lambda h: _parse_recommerce(h) or _ld_or_anchor(
             h, "https://www.dba.dk",
             r'<a[^>]+href="(https://www\.dba\.dk/[^"]*?id-(\d+)[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct DBA.dk search")
+        lock_name, status_cb, "found via direct DBA.dk search", deep=deep)
 
 # ---- Osta.ee (Estonia) ----------------------------------------------------
 def search_osta_direct(lock_name, status_cb, deep=False):
@@ -2289,12 +2427,12 @@ def search_mercadolibre_direct(lock_name, status_cb, deep=False):
 def search_vinted_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
     url = f"https://www.vinted.com/catalog?search_text={q}"
-    return _generic_probe(
+    return _paged_probe(
         "Vinted", url,
         lambda h: _ld_or_anchor(
             h, "https://www.vinted.com",
             r'<a[^>]+href="((?:https://www\.vinted\.com)?/items/(\d{5,})[^"]*)"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct Vinted search")
+        lock_name, status_cb, "found via direct Vinted search", deep=deep)
 
 # ---- Trade Me (New Zealand) — the eBay of NZ -------------------------------
 def search_trademe_direct(lock_name, status_cb, deep=False):
@@ -2724,78 +2862,72 @@ def run_extra_marketplace_probes(lock_name, status_cb, origin="", deep=False,
     return out
 
 BAZAAR_DATA_URLS = [
-    # Confirmed live feed (captured from the site's Network tab). This is a
-    # dedicated data subdomain that serves plain JSON, so a normal HTTP client
-    # can fetch it directly. This is the one the bazaar itself loads.
+    # One feed, hard-coded, and that is deliberate. Confirmed twice: captured
+    # from the Lock Bazaar's own Network tab, and an LPU moderator has since
+    # confirmed in writing that the LPU and Bazaar JSON URLs are static.
+    #
+    # There used to be three more entries and, behind them, a
+    # _discover_bazaar_feed() that fetched lpulocks.com, pulled up to 20 script
+    # URLs out of the HTML, downloaded each one and grepped the bundles for
+    # anything matching bazaar|listing|marketplace|forsale|data\.json — with a
+    # browser User-Agent, because the site refuses non-browser agents. Roughly
+    # 21 requests at a community-run site, from every user's machine, at the
+    # moment the feed was already having a bad day. Two of the three extra URLs
+    # were dead (both raw.githubusercontent.com paths 404) and the third was an
+    # unverified guess at a path robots.txt disallows. It bought nothing and
+    # spent someone else's bandwidth to do it.
+    #
+    # If this URL ever moves, the app says so and stops. A moved feed is a
+    # reason to ship a release, not to crawl the site.
     "https://data.lpulocks.com/lockbazaar/lockBazaarData.json",
-    # older/fallback guesses, kept in case the path ever changes
-    "https://lpulocks.com/data/lockBazaarData.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lock-trackers/main/src/data/lockBazaarData.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lock-trackers/main/public/data/lockBazaarData.json",
 ]
 
-_bazaar_cache = {"data": None, "at": None, "url": None}
+# `fail_at` is the half nobody had: the cache only ever remembered SUCCESS, so
+# a feed that was down, empty, or had changed shape was re-fetched once per
+# lock — 250 requests to data.lpulocks.com on a 250-lock hunt, same URL, no
+# backoff. The one thing a community-run host does not need while it is already
+# unwell. Failures now stick for _BAZAAR_FAIL_TTL and the feature simply says
+# it is unavailable.
+_bazaar_cache = {"data": None, "at": None, "url": None, "fail_at": None}
 
-def _discover_bazaar_feed():
-    """Find the Lock Bazaar data file URL by scraping lpulocks.com's built JS
-    for a bazaar/*.json (or similar) reference. Returns a list of candidate
-    URLs. Uses a browser User-Agent since the site blocks non-browser agents."""
-    found = []
-    ua = {"User-Agent": _BROWSER_UA,
-          "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
-    try:
-        html = requests.get("https://lpulocks.com", headers=ua, timeout=30).text
-        # Vite build references its JS as /assets/*.js and often src=/src/*.jsx
-        js = re.findall(r'(?:src|href)=[\'"]([^\'"]+\.js)[\'"]', html)
-        js += re.findall(r'[\'"](/assets/[^\'"]+\.js)[\'"]', html)
-        seen = set()
-        for ju in js[:20]:
-            full = ju if ju.startswith("http") else "https://lpulocks.com/" + ju.lstrip("/")
-            if full in seen:
-                continue
-            seen.add(full)
-            try:
-                txt = requests.get(full, headers=ua, timeout=30).text
-            except Exception:
-                continue
-            # any .json path that looks like bazaar/listing data
-            for m in re.finditer(
-                    r'["\']([^"\']*(?:bazaar|listing|marketplace|forsale|data)[^"\']*\.json)["\']',
-                    txt, re.I):
-                path = m.group(1)
-                url = path if path.startswith("http") else "https://lpulocks.com/" + path.lstrip("/")
-                if url not in found:
-                    found.append(url)
-    except Exception:
-        pass
-    return found
+# A hunt can run for hours; the Bazaar is not a live ticker. 10 minutes meant a
+# 3-hour hunt re-downloaded the whole feed ~18 times.
+_BAZAAR_OK_TTL = 3600.0
+_BAZAAR_FAIL_TTL = 900.0
+
 
 def _bazaar_dataset(status_cb):
     """Download (and briefly cache) the Lock Bazaar dataset. Returns list|None.
-    Tries the known URLs first, then any URL discovered from the live site."""
+
+    One request to one published feed, then a cache. Nothing else: this used to
+    fall back to scraping lpulocks.com's script bundles for a URL, which is the
+    behaviour an LPU moderator flagged on review."""
     now = datetime.datetime.now()
     if _bazaar_cache["data"] is not None and _bazaar_cache["at"] and (
-            (now - _bazaar_cache["at"]).total_seconds() < 600):
+            (now - _bazaar_cache["at"]).total_seconds() < _BAZAAR_OK_TTL):
         return _bazaar_cache["data"]
+    # Recently failed? Say so from memory. Asking again once per lock is how a
+    # 250-lock hunt turned one unavailable feed into 250 requests.
+    if _bazaar_cache["fail_at"] and (
+            (now - _bazaar_cache["fail_at"]).total_seconds() < _BAZAAR_FAIL_TTL):
+        return None
     ua = {"User-Agent": _BROWSER_UA, "Accept": "application/json,*/*;q=0.8"}
 
-    def _try(urls):
-        for url in urls:
-            data = _bazaar_fetch_one(url, ua, status_cb, now)
-            if data is not None:
-                return data
-        return None
+    for url in BAZAAR_DATA_URLS:
+        data = _bazaar_fetch_one(url, ua, status_cb, now)
+        if data is not None:
+            return data
 
-    # Known URLs FIRST — the confirmed data.lpulocks.com feed is normally a
-    # single instant request. Only if every known URL fails do we fall back to
-    # _discover_bazaar_feed(), which scrapes the site's JS bundles (~20 extra
-    # HTTP requests). Running discovery eagerly was the reason "Top Bazaar
-    # sellers" felt slow even when the known feed was up.
-    data = _try(BAZAAR_DATA_URLS)
-    if data is not None:
-        return data
-    status_cb("Known Bazaar feed URLs didn't respond — discovering from the site…")
-    return _try(_discover_bazaar_feed())
+    _bazaar_cache["fail_at"] = now
+
+    # Say what happened, in words, and stop. The Bazaar features degrade to
+    # "unavailable" rather than the app going looking for the data itself.
+    status_cb("The Lock Bazaar feed did not respond — Bazaar results are "
+              "unavailable this run. If this keeps happening, check for a "
+              "Lock Hunter update; the feed address may have moved.")
+    log("Bazaar feed unavailable: %s did not return usable JSON"
+        % ", ".join(BAZAAR_DATA_URLS))
+    return None
 
 def _bazaar_fetch_one(url, ua, status_cb, now):
     """Fetch + parse a single Bazaar feed URL. Returns the listing list on
@@ -2815,10 +2947,16 @@ def _bazaar_fetch_one(url, ua, status_cb, now):
             #   allEntries    = per-LOCK groups whose seller rows sit in a
             #     nested `listings` list keyed sellerName.
             # Prefer validListings — it is exactly the flat shape every
-            # matcher here expects. (The old order looked for a
-            # non-existent `listings` key and then flattened allEntries
-            # WITHOUT descending into its nested seller rows, which is
-            # why ★ for-sale sellers never showed up.)
+            # matcher here expects. (An older order flattened allEntries
+            # WITHOUT descending into its nested seller rows, which is why
+            # ★ for-sale sellers never showed up.)
+            #
+            # NOTE, checked against the live feed 2026-08-20: the top-level
+            # keys it actually serves are sellerProfiles, sellerIdMap and
+            # listings. There is no validListings today, so the SECOND branch
+            # is the one that runs. A comment here used to call `listings` a
+            # "non-existent key", which is the opposite of the truth. Both
+            # branches stay: whichever the generator emits, wins.
             if isinstance(data.get("validListings"), list) and data["validListings"]:
                 data = data["validListings"]
             elif isinstance(data.get("listings"), list) and data["listings"]:
@@ -2837,8 +2975,11 @@ def _bazaar_fetch_one(url, ua, status_cb, now):
                     if not (isinstance(e, dict) and
                             str(e.get("listingType") or "").strip()
                             in ("Tools", "Gift Certificate"))]
-        if isinstance(data, list) and data:
-            _bazaar_cache.update(data=data, at=now, url=url)
+        if isinstance(data, list):
+            # Cache an EMPTY list too. "The bazaar has no listings right now"
+            # is a real answer; treating it as failure meant re-asking for
+            # every lock in the hunt.
+            _bazaar_cache.update(data=data, at=now, url=url, fail_at=None)
             try:
                 k0 = sorted((data[0] or {}).keys())[:8]
                 log(f"Bazaar feed loaded: {len(data)} listings from "

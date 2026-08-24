@@ -56,6 +56,19 @@ _BLOCK_PHRASES = (
     "checking your browser",
 )
 
+def _rate_limited(status):
+    """429/503 mean "you are asking too often" or "I am overloaded" — both are
+    requests to STOP, not invitations to try a different TLS fingerprint.
+
+    _scrape_get used to treat them like any other bot-wall and immediately
+    re-fire the same URL on the alternate transport. On a 250-lock hunt where a
+    site returned 503 throughout, that doubled an already-large number: 27,750
+    requests, no site ever dropped, and hours of retry sleeps. A 503 is the
+    response most likely to mean a small classifieds site is having a bad hour,
+    and it was the one the app leaned on hardest."""
+    return status in (429, 503)
+
+
 def _looks_blocked(status, text):
     """Heuristic: is this response a bot-wall/challenge rather than results?
     Challenge pages are small; real search pages are big — so the phrase test
@@ -149,6 +162,12 @@ def _scrape_get(url, status_cb=lambda s: None, label="", timeout=None,
             text = ""
         last = (st, text)
         if not _looks_blocked(st, text):
+            return last
+        if _rate_limited(st):
+            # Do not re-fire. One request, one answer, move on — the batch
+            # latch upstream is what stops us coming back this hunt.
+            status_cb(f"  {label or url[:40]}: HTTP {st} (rate limited) — "
+                      f"not retrying")
             return last
         if i + 1 < len(transports):
             status_cb(f"  {label or url[:40]}: bot-wall via {tname} "

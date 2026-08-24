@@ -339,7 +339,7 @@ try:
         _PROBE_STATS, _PROBE_STATS_LOCK, _YJP_SESS, _bazaar_cache,
         _bazaar_dataset, _bazaar_fetch_one, _bz_belt, _bz_lock_id,
         _bz_lockname, _bz_make, _bz_model, _bz_price, _bz_profile_url,
-        _bz_seller, _bz_url, _discover_bazaar_feed,
+        _bz_seller, _bz_url,
         _ebay_api_params, _ebay_credentials, _ebay_cut_rewrite, _ebay_get,
         _ebay_session, _ebay_ships_to, _ebay_token, _ebay_token_cache,
         _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
@@ -1181,6 +1181,22 @@ except ImportError:
 
 
 # ---------------------------------------------------------------- GUI
+
+def _xl_safe(value):
+    """Stop a scraped string being read back as a FORMULA by Excel.
+
+    openpyxl stores a leading "=" as data_type "f" — a real formula, not text
+    — and the app offers to open the file straight afterwards. A marketplace
+    title is attacker-controlled free text, so =HYPERLINK(...) and
+    =WEBSERVICE(...) in a listing name become live cells in the user's
+    spreadsheet. A leading apostrophe is Excel's own escape and is not shown
+    in the cell. + - @ and the two tab/CR forms are included because Excel
+    treats them as formula starts too."""
+    if not isinstance(value, str):
+        return value
+    if value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
 
 class FlatButton(tk.Frame):
     """A modern flat button drawn with a tk.Label so we fully control the
@@ -3456,7 +3472,9 @@ class LockHunter(tk.Tk):
             with open(path, "w", newline="", encoding="utf-8-sig") as f:
                 w = csv.writer(f)
                 w.writerow(headers)
-                w.writerows(data)
+                # same formula-injection guard as the .xlsx path: a CSV
+                # opened in Excel evaluates a leading = just the same
+                w.writerows([[_xl_safe(c) for c in row] for row in data])
         except Exception as ex:
             messagebox.showerror("Export", f"Couldn't write the file: {ex}")
             return
@@ -3515,8 +3533,8 @@ class LockHunter(tk.Tk):
                 cell.alignment = Alignment(vertical="center")
             for name, belt, page, side in rows:
                 r = ws.max_row + 1
-                ws.cell(row=r, column=1, value=name or "")
-                ws.cell(row=r, column=2, value=belt or "")
+                ws.cell(row=r, column=1, value=_xl_safe(name or ""))
+                ws.cell(row=r, column=2, value=_xl_safe(belt or ""))
                 ws.cell(row=r, column=3,
                         value=(who if side == "they" else "You"))
             for i, w in enumerate([40, 14, 22], 1):
@@ -4238,7 +4256,8 @@ class LockHunter(tk.Tk):
             with open(path, "w", newline="", encoding="utf-8-sig") as f:
                 w = csv.writer(f)
                 w.writerow(exp["headers"])
-                w.writerows(exp["rows"])
+                w.writerows([[_xl_safe(c) for c in row]
+                             for row in exp["rows"]])
         except Exception as ex:
             messagebox.showerror("Export CSV",
                                  f"Couldn't write the file:\n{ex}")
@@ -6266,8 +6285,13 @@ class LockHunter(tk.Tk):
         steps = (
             "Your phone and this PC must be on the SAME Wi-Fi, and Lock Hunter "
             "must be open here.\n\n"
-            "1.  On your iPhone, open Safari and go to the address below.\n"
-            "2.  Share \u2192 Add to Home Screen (so it opens like an app).\n"
+            "1.  On your phone, open its browser and go to an address below.\n"
+            "      iPhone: either address works.\n"
+            "      Android: use the NUMERIC one \u2014 Android cannot look up\n"
+            "      the lockhunter.local name.\n"
+            "2.  Add it to your home screen, so it opens like an app:\n"
+            "      iPhone (Safari):  Share \u2192 Add to Home Screen\n"
+            "      Android (Chrome): \u22ee menu \u2192 Add to Home screen\n"
             "3.  If it asks for a pairing code, enter the code below.\n\n"
             "A Search tab appears in the phone app; it runs an eBay + "
             "marketplaces search here and shows the results. The first time, "
@@ -8709,10 +8733,21 @@ class LockHunter(tk.Tk):
             # listing_history was missing here, so "Times seen", "Typical
             # price" and every deal flag survived a reset that promised a
             # clean slate.
+            # hidden_listings and scrub_listings were the two still missing.
+            # Both the results view and the Excel export filter on
+            # "url NOT IN (SELECT url FROM hidden_listings)", so a listing
+            # dismissed months ago kept being filtered out of fresh searches
+            # after a reset that promised a clean slate — and it looks exactly
+            # like "the search found nothing". Same class of bug as the
+            # listing_history one noted above; same fix.
             for tbl in ("locks", "my_collection", "listings", "searches",
                         "site_health", "priority_locks", "custom_locks",
-                        "listing_history"):
-                conn.execute(f"DELETE FROM {tbl}")
+                        "listing_history", "hidden_listings",
+                        "scrub_listings"):
+                try:
+                    conn.execute(f"DELETE FROM {tbl}")
+                except sqlite3.OperationalError:
+                    pass          # table not created yet on this install
             self._broken_cache = None      # forget any red-site colouring
             self._priority_names = None
             conn.commit()
@@ -9198,6 +9233,7 @@ class LockHunter(tk.Tk):
                     f"Verification removed {before - len(results)} dead/ended "
                     f"listing(s); {len(results)} live.")))
             kept = 0
+            skipped = 0
             # ONE transaction: swap the old results for the new ones. Either
             # the user ends up with this search's results or with the ones
             # they already had — never with an empty table. Only rows OLDER
@@ -9213,8 +9249,10 @@ class LockHunter(tk.Tk):
                 # "Exclude pickup / meetup-only" box hides them at display time
                 # (_refresh_table), so it's a reversible post-scan toggle.
                 try:
-                    _insert_listing_row(conn, lock_name, it)
-                    kept += 1
+                    if _insert_listing_row(conn, lock_name, it):
+                        kept += 1
+                    else:
+                        skipped += 1
                 except sqlite3.Error as e:
                     log(f"Could not store a listing for {lock_name}: {e}")
             _prune_listing_history(conn)
@@ -9224,6 +9262,7 @@ class LockHunter(tk.Tk):
             conn.commit()
             self.q.put(("status", log(
                 f"Search done: {lock_name} -> {kept} listing(s) stored"
+                + (f", {skipped} duplicate/unusable" if skipped else "")
                 + (" (AI search failed — free results only)" if ai_failed else ""))))
         except Exception as ex:
             # Best-effort: mark the search row as errored (if we got that far).
@@ -9724,16 +9763,16 @@ class LockHunter(tk.Tk):
                 stars = (_rarity_stars(rarity_by_name[fk])
                          if fk in rarity_by_name else "")
                 r = ws.max_row + 1
-                ws.cell(row=r, column=1, value=lock_name or "")
+                ws.cell(row=r, column=1, value=_xl_safe(lock_name or ""))
                 ws.cell(row=r, column=2, value=stars)
-                ws.cell(row=r, column=3, value=title or "")
-                ws.cell(row=r, column=4, value=price_disp)
+                ws.cell(row=r, column=3, value=_xl_safe(title or ""))
+                ws.cell(row=r, column=4, value=_xl_safe(price_disp))
                 ws.cell(row=r, column=5,
                         value=(usd_val if usd_val is not None else ""))
                 if usd_val is not None:
                     ws.cell(row=r, column=5).number_format = '$#,##0.00'
-                ws.cell(row=r, column=6, value=site or "")
-                ws.cell(row=r, column=7, value=str(seller or ""))
+                ws.cell(row=r, column=6, value=_xl_safe(site or ""))
+                ws.cell(row=r, column=7, value=_xl_safe(str(seller or "")))
                 # Clickable hyperlink: display the title (or "View listing"),
                 # link to the URL — a real hyperlink, not raw text.
                 link_cell = ws.cell(row=r, column=8)

@@ -13,9 +13,11 @@ i.e. after x.N.9 go to x.(N+1).1, and after x.9.9 go to (x+1).1.1.
 
 7.0.4 was built and tested but never released: the work that followed it
 moved most of the program into this package, which is a big enough change of
-shape to be a major version, so it shipped as 8.0.1 instead. A few comments
-in the source still date a change to "v7.0.4" — that is the development line
-this release came from, not a version anyone can download.
+shape to be a major version. 8.0.1 was prepared but never released either —
+an LPU moderator's review of the Lock Bazaar feed landed first — so 8.0.2 is
+the first 8.x anyone can download. A few comments in the source still date a
+change to "v7.0.4"; that is the development line this release came from, not
+a version anyone can download.
 """
 
-VERSION = "8.0.1"
+VERSION = "8.0.2"

@@ -106,11 +106,24 @@ class _WalledBridge:
                 try:
                     self.send_response(code)
                     self.send_header("Content-Type", "application/json")
-                    self.send_header("Access-Control-Allow-Origin", "*")
-                    self.send_header("Access-Control-Allow-Headers",
-                                     "Content-Type, X-LH-Token")
-                    self.send_header("Access-Control-Allow-Methods",
-                                     "GET, POST, OPTIONS")
+                    # Only the companion extension gets CORS. "*" meant any
+                    # page you happened to be browsing could read this
+                    # server's replies — enough to fingerprint you as a Lock
+                    # Hunter user from a readable {"ok": false}, and enough to
+                    # drive the bridge outright the day a pairing code leaks.
+                    # An extension's own origin is chrome-extension://<id>,
+                    # and we cannot know the id, so echo it back when that is
+                    # what asked. A request with no Origin is not a CORS
+                    # request and needs no header at all.
+                    _org = self.headers.get("Origin") or ""
+                    if _org.startswith(("chrome-extension://",
+                                        "moz-extension://")):
+                        self.send_header("Access-Control-Allow-Origin", _org)
+                        self.send_header("Vary", "Origin")
+                        self.send_header("Access-Control-Allow-Headers",
+                                         "Content-Type, X-LH-Token")
+                        self.send_header("Access-Control-Allow-Methods",
+                                         "GET, POST, OPTIONS")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)

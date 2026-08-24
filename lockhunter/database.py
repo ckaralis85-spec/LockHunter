@@ -19,7 +19,7 @@ from lockhunter.pricing import _resolve_currency
 from lockhunter.text.location import _default_location
 from lockhunter.text.lock_filter import _looks_like_lock_listing
 from lockhunter.text.normalise import _fold, _norm_posted_at
-from lockhunter.text.urls import _canon_listing_url, _pkey
+from lockhunter.text.urls import _canon_listing_url, _pkey, is_safe_url
 
 
 
@@ -298,6 +298,12 @@ def _insert_listing_row(conn, lock_name, it):
     permanent and it feeds the deal-score median, "Times seen" and "Typical
     price". Letting non-lock noise in there is what made a generic catalog
     name like "Bond" report 663 sightings and a meaningless typical price."""
+    # Refuse anything that is not plain http(s) BEFORE it can reach the table.
+    # A stored row is one double-click away from ShellExecute on Windows, and
+    # Bazaar rows skip verify_listings entirely, so this is the only gate they
+    # ever pass through.
+    if not is_safe_url((it or {}).get("url")):
+        return False
     site = it.get("site", "")
     price = str(it.get("price", ""))
     ship = str(it.get("shipping", "unknown")).lower()

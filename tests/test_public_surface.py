@@ -43,12 +43,24 @@ def chk(name, cond, detail=""):
 
 GOLDEN = os.path.join(_paths.TESTS_DIR, "golden", "public_surface.json")
 want = json.loads(io.open(GOLDEN, encoding="utf-8").read())
-WANT = set(want["names"])
+# A name may leave the surface, but only on purpose and only on the record.
+# "removed_since" is that record: an entry has to name a real baseline name
+# that is genuinely gone, or this suite fails on the entry itself.
+REMOVED = dict(want.get("removed_since", {}))
+WANT = set(want["names"]) - set(REMOVED)
 
 print("== (A) import lock_hunter ==")
 sys.argv = ["lock_hunter.py"]            # the argv fast paths exit the process
 import lock_hunter as lh                 # noqa: E402
 chk("imports cleanly", lh is not None)
+_not_baseline = sorted(n for n in REMOVED if n not in set(want["names"]))
+chk("every declared removal was in the baseline surface", not _not_baseline,
+    str(_not_baseline))
+_still = sorted(n for n in REMOVED if hasattr(lh, n))
+chk("…and every one of them is actually gone", not _still, str(_still))
+if REMOVED:
+    print("     (%d removed on purpose: %s)"
+          % (len(REMOVED), ", ".join(sorted(REMOVED))))
 missing = sorted(n for n in WANT if not hasattr(lh, n))
 chk("all %d baseline names are exposed" % len(WANT), not missing,
     "missing %d: %s" % (len(missing), missing[:8]))

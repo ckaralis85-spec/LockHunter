@@ -92,6 +92,12 @@ lh._rates_cache.update(rates={"USD": 1.0, "EUR": 0.9, "SEK": 10.0},
 
 conn = lh.db()
 def add(lock, title, price, currency, site, url, shipping="yes"):
+    # v8.0.2: _insert_listing_row refuses anything that is not plain http(s)
+    # (a stored URL is one double-click from ShellExecute on Windows). These
+    # fixtures used bare "u1".."u8" placeholders, which are no longer storable
+    # — make them URLs. The identity of each row is unchanged.
+    if "://" not in str(url):
+        url = "https://example.invalid/%s" % url
     lh._insert_listing_row(conn, lock, {
         "title": title, "price": price, "currency": currency,
         "site": site, "url": url, "shipping": shipping})

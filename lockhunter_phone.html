@@ -254,7 +254,7 @@ a.plain{color:var(--accent); text-decoration:none}
     </div>
     <div class="msg" id="obMsg"></div>
   </div>
-  <div class="muted" style="font-size:12px">Your data stays on this phone. Add this page to your home screen (Share → Add to Home Screen) to use it like an app.</div>
+  <div class="muted" style="font-size:12px">Your data stays on this phone. Add this page to your home screen to use it like an app — iPhone: Share → Add to Home Screen. Android: ⋮ menu → Add to Home screen.</div>
 </div>
 
 <script>
@@ -1526,7 +1526,12 @@ function renderProfileCard(){
   html += `<div class="row" style="margin-top:8px">` +
           `<button class="primary small" id="profGo">${btn}</button>`;
   if (pcHas && !askBox)
-    html += `<a class="plain" href="#" id="profEdit" style="font-size:12.5px">use a different profile</a>`;
+    // v8.0.2: once the PC supplies the profile this is the ONLY way back to
+    // the box, so it has to read as a control and take a thumb rather than
+    // sit in 12.5px next to two other plain links. Same id, same words -
+    // test_profile_page pins the text and test_profile_ui taps the id.
+    html += `<a class="plain" href="#" id="profEdit" style="font-size:13px;padding:7px 10px;` +
+            `border:1px solid var(--line);border-radius:8px">use a different profile</a>`;
   if (override || (profEdit && pcHas))
     html += `<a class="plain" href="#" id="profPc" style="font-size:12.5px">` +
             (override ? `use my PC's profile` : `keep my PC's profile`) + `</a>`;
@@ -1889,6 +1894,33 @@ function setLanConn(text, kind){
   const pr = $("lanPairRow");
   if (pr) pr.style.display = (kind === "err" || !LAN.token) ? "flex" : "none";
 }
+// v8.0.2: the quiet boot sync used to REMOVE the first-run card 700 ms after
+// the PC answered, unconditionally. That card is the ONLY place a profile
+// link can be typed on a phone that holds none of its own, so on a paired
+// phone it flashed and was gone before it could be read - "the profile enter
+// is not loading at startup" - and "Clear local data" hit the same wall,
+// because the address still carries #t=: the reload re-paired, the sync
+// re-adopted the PC's profile, and the card shut again in under a second.
+// Reported on Android and reproduced identically on iOS: it is STATE, not
+// platform. A phone that already holds a profile never opens the card at
+// all, which is why the iPhone that was set up first never showed it.
+// The card now says what was loaded and WAITS. Skip (relabelled Continue)
+// keeps the PC's profile; the box above takes a different one. Only a first
+// run or a phone straight out of "Clear local data" ever sees it.
+function obAdopted(){
+  const ob = $("onboard");
+  if (!ob || !ob.classList.contains("open")) return;
+  const uid = String((S.profile && S.profile.uid) || "");
+  const m = $("obMsg");
+  // never paint over a real error (a refused pairing code writes here too)
+  if (m && String(m.className || "").indexOf("err") < 0){
+    m.textContent = "Loaded the profile your PC uses" + (uid ? " (" + uid + ")" : "") +
+      " \u2014 " + S.own.size + " owned, " + S.wish.size + " wishlist. " +
+      "Tap Continue to keep it, or paste a different profile link above.";
+    m.className = "msg ok";
+  }
+  const sk = $("obSkip"); if (sk) sk.textContent = "Continue";
+}
 // v1.8.0: one hello at a time (a second caller awaits the one in flight);
 // autoSync=false lets Sync/Compare re-establish the link without the hello
 // running its own collection sync first (they do their own right after).
@@ -1950,8 +1982,10 @@ async function _lanHello(autoSync){
         // "" — NOT the PC's link: profileLinkFor prefers what this phone has
         // saved, so a profile chosen here survives every reconnect (v1.8.4).
         if (await syncProfile("", {textContent:"", className:""}, {silent: true})) {
-          const ob = $("onboard");
-          if (ob && ob.classList.contains("open")) setTimeout(() => ob.classList.remove("open"), 700);
+          // v8.0.2: report, do not dismiss (see obAdopted). Removing the card
+          // here took away the only way to enter a profile on a phone that
+          // had not chosen one yet.
+          obAdopted();
         }
       } catch(e){}
     }
@@ -2494,12 +2528,27 @@ async function boot(){
   setupSheetSwipe();
   // (feed-status pills + "Re-test data feeds" button removed per request)
   $("wipeBtn").onclick = () => {
-    if (!confirm("Clear everything saved on this phone (profile and caches)?")) return;
-    for (const k of ["own","wish","profile","catalog","owners","bzsnap","bzseeded","obskip"]) store.del(k);
+    if (!confirm("Clear everything saved on this phone (profile, caches and the pairing with your PC)?")) return;
+    // The pairing token was NOT in this list, so "clear everything" left the
+    // phone still paired: that token can run searches on the PC, read the
+    // collection and any LPU member's profile through it, and permanently
+    // hide listings in the PC's database. Anyone handed the phone afterwards
+    // inherited all of that.
+    for (const k of ["own","wish","profile","catalog","owners","bzsnap","bzseeded","obskip",
+                     "phone_token","phone_token_bad","lan_lockonly"]) store.del(k);
+    // v8.0.2: "clear everything" means the next launch starts over, and it
+    // has to SAY so - the address still carries #t=, so this phone re-pairs
+    // on reload and the boot sync loads the PC's profile again within a
+    // second. Mark the reload as a deliberate restart; boot reads it once.
+    store.set("obfresh", 1);
     location.reload();
   };
   // onboarding
-  if (!S.profile && !store.get("obskip", false)) {
+  // v8.0.2: one-shot restart flag left by "Clear local data" (see wipeBtn).
+  // Cleared here whatever happens, so it can only ever affect one launch.
+  const obRestart = !!store.get("obfresh", false);
+  if (obRestart) store.del("obfresh");
+  if ((!S.profile && !store.get("obskip", false)) || obRestart) {
     $("onboard").classList.add("open");
     if (!LAN_MODE) {
       // v1.8.4: the hosted copy can sync now — it reads the profile itself.
@@ -2525,6 +2574,14 @@ async function boot(){
         else if (LAN.rejected){ $("obMsg").textContent = "Your PC rejected that pairing code — check it (Lock Hunter → Settings… → Phone link → Set up…) and try again."; $("obMsg").className = "msg err"; }
         else { $("obMsg").textContent = "Your PC didn't answer — check that Lock Hunter is open on the same Wi-Fi, then try again."; $("obMsg").className = "msg err"; }
       };
+    }
+    // v8.0.2: paired PC-served copy, straight after a wipe. Neither branch
+    // above fires (there IS a token, from the #t= still in the address), so
+    // the card would sit blank while the background sync quietly reloads the
+    // PC's profile. Say what happened before that lands.
+    if (obRestart && LAN_MODE && LAN.token){
+      $("obMsg").textContent = "Everything saved on this phone was cleared. Paste the lpubelts.com profile link you want this phone to use \u2014 or wait a moment and keep the one your PC uses.";
+      $("obMsg").className = "msg";
     }
     $("obGo").onclick = async () => {
       if (await syncProfile($("obUrl").value.trim(), $("obMsg")))

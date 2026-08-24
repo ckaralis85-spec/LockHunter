@@ -1,0 +1,199 @@
+Lock Hunter - DEVELOPER ONLY - Build EXE.bat 
+Started: Mon 08/24/2026  6:59:06.56 
+--- python version ---
+Python 3.14.6
+--- venv ---
+Python 3.14.6
+--- pip install ---
+Requirement already satisfied: pip in .\.venv_build\Lib\site-packages (26.1.2)
+Collecting pip
+  Using cached pip-26.2.1-py3-none-any.whl.metadata (4.6 kB)
+Using cached pip-26.2.1-py3-none-any.whl (1.8 MB)
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 26.1.2
+    Uninstalling pip-26.1.2:
+      Successfully uninstalled pip-26.1.2
+Successfully installed pip-26.2.1
+Collecting requests
+  Using cached requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting pillow
+  Using cached pillow-12.3.0-cp314-cp314-win_amd64.whl.metadata (9.3 kB)
+Collecting openpyxl
+  Using cached openpyxl-3.1.5-py2.py3-none-any.whl.metadata (2.5 kB)
+Collecting pyinstaller
+  Using cached pyinstaller-6.22.2-py3-none-win_amd64.whl.metadata (8.5 kB)
+Collecting pystray
+  Using cached pystray-0.19.5-py2.py3-none-any.whl.metadata (9.4 kB)
+Collecting charset_normalizer<4,>=2 (from requests)
+  Using cached charset_normalizer-3.5.1-cp314-cp314-win_amd64.whl.metadata (46 kB)
+Collecting idna<4,>=2.5 (from requests)
+  Using cached idna-3.19-py3-none-any.whl.metadata (9.2 kB)
+Collecting urllib3<3,>=1.26 (from requests)
+  Using cached urllib3-2.7.0-py3-none-any.whl.metadata (6.9 kB)
+Collecting certifi>=2023.5.7 (from requests)
+  Using cached certifi-2026.7.22-py3-none-any.whl.metadata (2.5 kB)
+Collecting et-xmlfile (from openpyxl)
+  Using cached et_xmlfile-2.0.0-py3-none-any.whl.metadata (2.7 kB)
+Collecting altgraph (from pyinstaller)
+  Using cached altgraph-0.17.5-py2.py3-none-any.whl.metadata (7.5 kB)
+Collecting packaging>=22.0 (from pyinstaller)
+  Using cached packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Collecting pefile>=2022.5.30 (from pyinstaller)
+  Using cached pefile-2024.8.26-py3-none-any.whl.metadata (1.4 kB)
+Collecting pyinstaller-hooks-contrib>=2026.6 (from pyinstaller)
+  Using cached pyinstaller_hooks_contrib-2026.6-py3-none-any.whl.metadata (16 kB)
+Collecting pywin32-ctypes>=0.2.1 (from pyinstaller)
+  Using cached pywin32_ctypes-0.2.3-py3-none-any.whl.metadata (3.9 kB)
+Collecting setuptools>=42.0.0 (from pyinstaller)
+  Using cached setuptools-84.0.0-py3-none-any.whl.metadata (6.6 kB)
+Collecting six (from pystray)
+  Using cached six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)
+Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Using cached charset_normalizer-3.5.1-cp314-cp314-win_amd64.whl (204 kB)
+Using cached idna-3.19-py3-none-any.whl (68 kB)
+Using cached urllib3-2.7.0-py3-none-any.whl (131 kB)
+Using cached pillow-12.3.0-cp314-cp314-win_amd64.whl (7.2 MB)
+Using cached openpyxl-3.1.5-py2.py3-none-any.whl (250 kB)
+Using cached pyinstaller-6.22.2-py3-none-win_amd64.whl (1.4 MB)
+Using cached pystray-0.19.5-py2.py3-none-any.whl (49 kB)
+Using cached certifi-2026.7.22-py3-none-any.whl (136 kB)
+Using cached packaging-26.3-py3-none-any.whl (129 kB)
+Using cached pefile-2024.8.26-py3-none-any.whl (74 kB)
+Using cached pyinstaller_hooks_contrib-2026.6-py3-none-any.whl (457 kB)
+Using cached pywin32_ctypes-0.2.3-py3-none-any.whl (30 kB)
+Using cached setuptools-84.0.0-py3-none-any.whl (818 kB)
+Using cached altgraph-0.17.5-py2.py3-none-any.whl (21 kB)
+Using cached et_xmlfile-2.0.0-py3-none-any.whl (18 kB)
+Using cached six-1.17.0-py2.py3-none-any.whl (11 kB)
+Installing collected packages: altgraph, urllib3, six, setuptools, pywin32-ctypes, pillow, pefile, packaging, idna, et-xmlfile, charset_normalizer, certifi, requests, pystray, pyinstaller-hooks-contrib, openpyxl, pyinstaller
+
+Successfully installed altgraph-0.17.5 certifi-2026.7.22 charset_normalizer-3.5.1 et-xmlfile-2.0.0 idna-3.19 openpyxl-3.1.5 packaging-26.3 pefile-2024.8.26 pillow-12.3.0 pyinstaller-6.22.2 pyinstaller-hooks-contrib-2026.6 pystray-0.19.5 pywin32-ctypes-0.2.3 requests-2.34.2 setuptools-84.0.0 six-1.17.0 urllib3-2.7.0
+Collecting curl_cffi
+  Downloading curl_cffi-0.16.1-cp310-abi3-win_amd64.whl.metadata (17 kB)
+Collecting cffi>=2.0.0 (from curl_cffi)
+  Using cached cffi-2.1.1-cp314-cp314-win_amd64.whl.metadata (2.6 kB)
+Requirement already satisfied: certifi>=2024.2.2 in .\.venv_build\Lib\site-packages (from curl_cffi) (2026.7.22)
+Collecting pycparser (from cffi>=2.0.0->curl_cffi)
+  Using cached pycparser-3.0-py3-none-any.whl.metadata (8.2 kB)
+Downloading curl_cffi-0.16.1-cp310-abi3-win_amd64.whl (2.0 MB)
+   ---------------------------------------- 2.0/2.0 MB 12.8 MB/s  0:00:00
+Using cached cffi-2.1.1-cp314-cp314-win_amd64.whl (187 kB)
+Using cached pycparser-3.0-py3-none-any.whl (48 kB)
+Installing collected packages: pycparser, cffi, curl_cffi
+
+Successfully installed cffi-2.1.1 curl_cffi-0.16.1 pycparser-3.0
+--- pyinstaller ---
+127 INFO: PyInstaller: 6.22.2, contrib hooks: 2026.6
+127 INFO: Python: 3.14.6
+155 INFO: Platform: Windows-11-10.0.26200-SP0
+155 INFO: Python environment: C:\Users\ckara\Downloads\LockHunter\.venv_build
+158 INFO: wrote C:\Users\ckara\Downloads\LockHunter\LockHunter.spec
+160 INFO: Removing temporary files and cleaning cache in C:\Users\ckara\AppData\Local\pyinstaller
+625 INFO: Module search paths (PYTHONPATH):
+['C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Scripts\\pyinstaller.exe',
+ 'C:\\Python314\\python314.zip',
+ 'C:\\Python314\\DLLs',
+ 'C:\\Python314\\Lib',
+ 'C:\\Python314',
+ 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build',
+ 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages',
+ 'C:\\Users\\ckara\\Downloads\\LockHunter']
+900 INFO: Appending 'datas' from .spec
+903 INFO: checking Analysis
+903 INFO: Building Analysis because Analysis-00.toc is non existent
+903 INFO: Looking for Python shared library...
+903 INFO: Using Python shared library: C:\Python314\python314.dll
+903 INFO: Running Analysis Analysis-00.toc
+903 INFO: Target bytecode optimization level: 0
+903 INFO: Initializing module dependency graph...
+904 INFO: Initializing module graph hook caches...
+914 INFO: Analyzing modules for base_library.zip ...
+2205 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+2612 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+2779 INFO: Processing standard module hook 'hook-math.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+2875 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+2887 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+5168 INFO: Caching module dependency graph...
+5196 INFO: Analyzing C:\Users\ckara\Downloads\LockHunter\lock_hunter.py
+5662 INFO: Processing pre-find-module-path hook 'hook-tkinter.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+5664 INFO: TclTkInfo: initializing cached Tcl/Tk info...
+6215 INFO: Processing standard module hook 'hook-_tkinter.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6264 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6306 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6312 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6320 INFO: Processing standard module hook 'hook-sqlite3.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6600 INFO: Processing standard module hook 'hook-webbrowser.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6701 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+6798 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+7102 INFO: Processing standard module hook 'hook-urllib3.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+7203 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7204 INFO: SetuptoolsInfo: initializing cached setuptools info...
+7616 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+7624 INFO: Processing standard module hook 'hook-setuptools.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+7638 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7669 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7670 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+7681 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7682 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+7844 INFO: Processing standard module hook 'hook-_osx_support.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+7850 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+7863 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+8179 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+8181 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+8769 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+8769 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+9299 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+9299 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+9716 INFO: Processing standard module hook 'hook-certifi.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+9772 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+11251 INFO: Processing standard module hook 'hook-PIL.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+11405 INFO: Processing standard module hook 'hook-PIL.Image.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+11766 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+11967 INFO: Processing standard module hook 'hook-PIL.ImageFilter.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+12440 INFO: Processing standard module hook 'hook-openpyxl.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13222 INFO: Processing standard module hook 'hook-pystray.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+13525 INFO: Processing pre-safe-import-module hook 'hook-six.moves.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+13597 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+C:\Users\ckara\Downloads\LockHunter\.venv_build\Lib\site-packages\pystray\_util\gtk.py:53: SyntaxWarning: 'return' in a 'finally' block
+  return False
+13649 INFO: Analyzing hidden import 'curl_cffi.__main__'
+13682 INFO: Processing module hooks (post-graph stage)...
+13950 INFO: Processing standard module hook 'hook-PIL.SpiderImagePlugin.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+14518 INFO: Processing standard module hook 'hook-_tkinter.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks'
+14532 INFO: Performing binary vs. data reclassification (972 entries)
+14855 INFO: Looking for ctypes DLLs
+14947 INFO: Analyzing run-time hooks ...
+14952 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14956 INFO: Including run-time hook 'pyi_rth_setuptools.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14957 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14960 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14963 INFO: Including run-time hook 'pyi_rth__tkinter.py' from 'C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+14995 INFO: Creating base_library.zip...
+15016 INFO: Looking for dynamic libraries
+15682 INFO: Extra DLL search directories (AddDllDirectory): ['C:\\Users\\ckara\\Downloads\\LockHunter\\.venv_build\\Lib\\site-packages\\curl_cffi.libs']
+15682 INFO: Extra DLL search directories (PATH): []
+16043 INFO: Warnings written to C:\Users\ckara\Downloads\LockHunter\build\LockHunter\warn-LockHunter.txt
+16092 INFO: Graph cross-reference written to C:\Users\ckara\Downloads\LockHunter\build\LockHunter\xref-LockHunter.html
+16248 INFO: checking PYZ
+16248 INFO: Building PYZ because PYZ-00.toc is non existent
+16248 INFO: Building PYZ (ZlibArchive) C:\Users\ckara\Downloads\LockHunter\build\LockHunter\PYZ-00.pyz
+16636 INFO: Building PYZ (ZlibArchive) C:\Users\ckara\Downloads\LockHunter\build\LockHunter\PYZ-00.pyz completed successfully.
+16703 INFO: checking PKG
+16703 INFO: Building PKG because PKG-00.toc is non existent
+16703 INFO: Building PKG (CArchive) LockHunter.pkg
+18859 INFO: Building PKG (CArchive) LockHunter.pkg completed successfully.
+18886 INFO: Bootloader C:\Users\ckara\Downloads\LockHunter\.venv_build\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+18886 INFO: checking EXE
+18886 INFO: Building EXE because EXE-00.toc is non existent
+18886 INFO: Building EXE from EXE-00.toc
+18886 INFO: Copying bootloader EXE to C:\Users\ckara\Downloads\LockHunter\dist\LockHunter.exe
+18932 INFO: Copying icon to EXE
+18958 INFO: Copying version information to EXE
+18984 INFO: Copying 0 resources to EXE
+18984 INFO: Embedding manifest in EXE
+19010 INFO: Appending PKG archive to EXE
+19054 INFO: Fixing EXE headers
+19229 INFO: Building EXE from EXE-00.toc completed successfully.
+19248 INFO: Build complete! The results are available in: C:\Users\ckara\Downloads\LockHunter\dist
+RESULT: success - dist\LockHunter.exe

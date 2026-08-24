@@ -8,7 +8,7 @@ independent app; the steps below walk you through each one.
 
 **You'll need:** a Windows PC (the desktop app does not run on Mac, iPhone, or
 Android — but once it runs on your PC there is a phone companion page for your
-iPhone on your home Wi-Fi; see PHONE-LIVE-SEARCH.md).
+phone, iPhone or Android, on your home Wi-Fi; see PHONE-LIVE-SEARCH.md).
 
 ## Step 1 — Open the download page
 

@@ -1,6 +1,7 @@
 # Lock Hunter — Phone Live Search (desktop v7.0.3 + phone v1.9.0)
 
-Search eBay + top marketplaces from your iPhone, on your home Wi-Fi, through your PC.
+Search eBay + top marketplaces from your phone — iPhone or Android — on your home
+Wi-Fi, through your PC.
 The phone page is already inside the v7.0.2 zip (and inside the built `.exe`), so there's
 nothing to copy or wire up by hand.
 
@@ -17,18 +18,26 @@ Open Lock Hunter → **Settings…** (top-right of the **Search** tab toolbar) �
 **Phone link** → tick **"Phone link on this Wi-Fi"**, then click **"Set up…"** next to it.
 - The first time, Windows may ask to **Allow access** — tick **Private networks** and Allow.
 - The setup window ("Phone link — live search from your phone") shows the **address** to
-  open on your phone (numeric and `lockhunter.local` forms, each with a Copy button), the
+  open on your phone (numeric and `lockhunter.local` forms, each with a Copy button —
+  Android needs the numeric one), the
   **pairing code**, and a **Test connection** button.
 
 That's the whole PC side. (Your existing GitHub Pages app is a *separate* thing — see the
 note at the bottom. You do **not** need to touch it to use phone search.)
 
-## On your iPhone — one time
+## On your phone — one time
 
-1. On the **same Wi-Fi** as the PC, open **Safari** and go to the **address** the setup
-   window shows (e.g. `http://192.168.1.20:8761`). The numeric address always works; the
-   `lockhunter.local` name works too if your network supports it.
-2. **Share → Add to Home Screen** so it opens like an app.
+Works the same on iPhone and Android; only the home-screen gesture differs.
+
+1. On the **same Wi-Fi** as the PC, open your phone's browser and go to the **address**
+   the setup window shows (e.g. `http://192.168.1.20:8761`).
+   - The **numeric** address always works, on both.
+   - The `lockhunter.local` name works on **iPhone** (iOS resolves `.local` itself).
+     On **Android** it will not — Android has no built-in `.local` lookup, so use the
+     numeric address there. Nothing is broken; it is a shortcut Android lacks.
+2. Add it to your home screen so it opens like an app:
+   - **iPhone (Safari):** Share → Add to Home Screen
+   - **Android (Chrome):** ⋮ menu → Add to Home screen (may read "Install app")
 3. Paste your **lpubelts.com profile link** on the first-run card (or later on the
    **Collection** tab) — your PC reads your owned locks and wishlist from LPU for you.
    If the PC already has a profile connected, a paired phone picks that link up by itself.
@@ -66,7 +75,8 @@ note at the bottom. You do **not** need to touch it to use phone search.)
 2. In the setup window, click **Test connection** — green ✓ means the PC side is fine and
    it's a phone/router issue; a ✗ usually means the Windows Firewall prompt was missed
    (allow Lock Hunter on **Private** networks).
-3. Try the **numeric** address instead of the `.local` name.
+3. Try the **numeric** address instead of the `.local` name. On Android this is not a
+   fallback but the normal path — the `.local` name never resolves there.
 
 ## Optional: your GitHub Pages app
 

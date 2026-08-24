@@ -60,6 +60,9 @@ SUITES = [
     ("test_public_surface", "tests/test_public_surface.py",False, "tripwire"),
     ("test_kernel",         "tests/test_kernel.py",        False, "tripwire"),
     ("test_batch_latch",  "tests/test_batch_latch.py",    False, "tripwire"),
+    ("bazaar_feed",       "tests/bazaar_feed_test.py",   False, "tripwire"),
+    ("test_paging",      "tests/test_paging.py",         False, "tripwire"),
+    ("test_v802_fixes",  "tests/test_v802_fixes.py",     False, "tripwire"),
     ("differential",     "tests/differential.py",       False, "tripwire slow git"),
     ("origin_audit",     "tests/origin_audit.py",       False, "tripwire git"),
     ("move_audit",          "tests/move_audit.py",         False, "tripwire git"),
@@ -84,6 +87,7 @@ SUITES = [
     ("e2e_server2",         "tests/e2e_server2.py",        True,  "phone,node,slow,playwright"),
     ("test_r2a",            "tests/test_r2a.cjs",          True,  "phone,node,slow,playwright"),
     ("test_profile_ui",     "tests/test_profile_ui.cjs",   True,  "phone,node,slow,playwright"),
+    ("test_phone_onboarding","tests/test_phone_onboarding.cjs", True, "phone,node,slow,playwright,profile"),
     ("test_page",           "phonepage/test_page.mjs",     False, "phone,node"),
     ("pw_test",             "phonepage/pw_test.cjs",       True,  "phone,node,slow,playwright"),
 ]

@@ -1,4 +1,4 @@
-# Publishing Lock Hunter v8.0.1 to a fresh GitHub repository
+# Publishing Lock Hunter v8.0.2 to a fresh GitHub repository
 
 Everything is committed. The only step left is the push, which needs your
 GitHub credentials — I don't handle those.
@@ -43,7 +43,7 @@ Nothing in this repo depends on which you pick.
 
 ## 1. Get the repository onto your machine
 
-Unzip `LockHunter-v8.0.1.zip`. **Keep the `.git` folder** — that's the whole
+Unzip `LockHunter-v8.0.2.zip`. **Keep the `.git` folder** — that's the whole
 repository, 34 commits and a tag. Without it you'd be publishing a folder of
 files with no history, and three test suites would stop working (they compare
 this tree against the original v7.0.3 commit).
@@ -175,9 +175,9 @@ where binaries belong.
    the app once before spending two minutes freezing it — so a half-extracted
    copy tells you, instead of producing an `.exe` that won't open.
 2. On GitHub: **Releases → Create a new release**.
-3. **Choose a tag → `v8.0.1` → Create new tag on publish**. Target `main`.
-4. **Release title**: `Lock Hunter v8.0.1`
-5. **Description**: paste the `v8.0.1` entry from section 15 of `README.txt`.
+3. **Choose a tag → `v8.0.2` → Create new tag on publish**. Target `main`.
+4. **Release title**: `Lock Hunter v8.0.2`
+5. **Description**: paste the `v8.0.2` entry from section 15 of `README.txt`.
 6. Drag `dist\LockHunter.exe` into the attachments box.
 7. **Publish release**.
 

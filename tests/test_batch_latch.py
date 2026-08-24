@@ -72,7 +72,20 @@ chk("a third refusal does not announce it again", msg3 == "", msg3)
 print("== which statuses latch ==")
 for st, should in ((403, True), (429, True), (401, True), (407, True),
                    (451, True), (0, True), (None, True),
-                   (404, False), (500, False), (503, False), (502, False),
+                   # 503 MOVED to the latching group in v8.0.2. It had been
+                   # grouped with 500/502 as "the site is broken, not
+                   # refusing us" — defensible, but net/transport already
+                   # treated 503 as a bot-wall and retried it on the
+                   # alternate transport, so the one status the latch
+                   # ignored was a status that doubled its own request
+                   # count. Measured on a 250-lock hunt with every site
+                   # 503ing: 27,750 requests and nothing ever dropped.
+                   # 500/502 stay out — those are genuine server faults,
+                   # often specific to one URL shape. 503 is a capacity
+                   # signal, and the latch lasts one batch hunt only: a
+                   # single search still tries everything.
+                   (503, True),
+                   (404, False), (500, False), (502, False),
                    (202, False), (247, False), (200, False)):
     fresh()
     P._batch_block_note("SiteX", st)

@@ -766,7 +766,10 @@ try:
     # hard-coded file (see tests/_source.py for the same lesson)
     _src = "\n".join(io.open(_p, encoding="utf-8").read()
                      for _p in _source.sources())
-    _labels = set(_re.findall(r'_generic_probe\(\s*"([^"]+)"', _src))
+    # v8.0.2: adapters with a verified page parameter call _paged_probe
+    # instead, so harvest BOTH entry points — otherwise every paged site
+    # looks like an unknown label.
+    _labels = set(_re.findall(r'_(?:generic|paged)_probe\(\s*"([^"]+)"', _src))
     _labels |= {"eBay"} | {"eBay (%s)" % d.replace("www.ebay.", "") for d in
                            list(lh.ORIGIN_EBAY.values()) + lh._EBAY_GLOBAL}
     _labels |= {"OLX (%s)" % d.replace("www.olx.", "") for d in

@@ -2,7 +2,7 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v8.0.1         (lock_hunter.py)
+ Desktop app  : Lock Hunter v8.0.2         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
  Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
  This README  : 2026-08-20
@@ -11,7 +11,7 @@
  Other documents in this zip (both the source zip and the
  release zip made by package_release.bat carry them):
    HOW-TO-INSTALL.md ................ download + run the .exe, step by step
-   PHONE-LIVE-SEARCH.md ............. searching from your iPhone on your Wi-Fi
+   PHONE-LIVE-SEARCH.md ............. searching from your phone on your Wi-Fi
    PHOTO-SCRUB.md ................... the "photo wall" sweep for no-name locks
    chrome-extension\README-INSTALL.md the walled-sites Chrome extension
    DISCLAIMER.md, LICENSE ........... the legal bits (MIT licence)
@@ -549,8 +549,10 @@ never needs any of it.
 
 PHONE LINK  (Settings... -> Phone link)  - PHONE-LIVE-SEARCH.md
   Tick "Phone link on this Wi-Fi", press "Set up..." and open
-  the shown address on your iPhone (same Wi-Fi), enter the
-  pairing code once, add it to the Home Screen. Your phone can
+  the shown address on your phone (same Wi-Fi), enter the
+  pairing code once, add it to the home screen. iPhone and
+  Android both work; on Android use the numeric address, as
+  Android cannot look up the lockhunter.local name. Your phone can
   then run live searches (single lock, your PC's priority
   list, batch hunts of the priority list or wishlist) with the
   PC doing the work and the results coming back with photos,
@@ -771,7 +773,7 @@ touches your collection.
 
 RUN FROM SOURCE - see section 2 B. The program is
 lock_hunter.py PLUS the lockhunter\ folder beside it, WITH all
-of its sub-folders (v8.0.1 moved most of the program in there;
+of its sub-folders (v8.0.2 moved most of the program in there;
 lock_hunter.py is now the window and the entry point) - keep
 them together, the .py alone will not run. lockhunter_phone.html is the phone page it serves;
 assets\ holds the icons; chrome-extension\ is the Chrome
@@ -816,7 +818,90 @@ label unique - the site-health tracking keys on it.
  15. WHAT'S NEW
 ------------------------------------------------------------
 
-v8.0.1 (desktop) + phone page v1.9.0 - 2026-08-20
+v8.0.2 (desktop) + phone page v1.9.0 - 2026-08-20
+
+  Wishlist and priority hunts now look past page one.
+  Marketplace search pages are sorted by relevance or how
+  recently something was listed - not by how interesting it
+  is to a collector - so on a busy site the lock you want
+  can sit on page three. Lock Hunter only ever asked for
+  page one, so those listings were not missed, they were
+  never requested. A hunt now walks up to three pages on
+  Tradera, Blocket, Tori.fi, Finn.no, DBA.dk and Vinted,
+  and stops the moment a page adds nothing new. A single
+  search is unchanged - one page, same speed as before -
+  because that is the search you sit and wait for.
+
+  The six sites were not guessed. Each one uses the page
+  address the nightly photo sweep has been walking for
+  months, and Lock Hunter checks its own work: if a page
+  comes back with the same listings as the one before it,
+  that site is left on one page for the rest of the run.
+
+  Lock Hunter asks other people's servers for a lot less.
+  A code review measured what a 250-lock hunt actually
+  sends when sites are unhappy, and the numbers were bad.
+  If a site answered "503 - too busy", Lock Hunter treated
+  that as a bot wall, immediately retried on a second
+  connection, and never stopped asking for the rest of the
+  hunt: 27,750 requests in the worst case. It now takes a
+  503 at its word - one request, and that site is set aside
+  for the rest of the batch. eBay was exempt from that rule
+  entirely and is not any more. A hunt started from your
+  phone never applied the rule at all, and now does, with a
+  400-lock ceiling so one tap cannot start a five-figure
+  sweep with the screen off. If the Lock Bazaar feed is
+  down, it is asked once and the answer remembered, instead
+  of being asked again for every lock. And the LPU catalogue
+  - 2.6 MB, downloaded at every single launch - is now
+  fetched only when it has actually changed.
+
+  Two things a hostile listing could do, it cannot now.
+  A Lock Bazaar seller writes their own link, and Bazaar
+  rows skip the usual link check and sort to the top of your
+  results. A link that was not an ordinary web address -
+  something pointing at a file on your PC or a network share
+  - is now refused before it is ever stored, and refused
+  again if anything tries to open it. Separately, a listing
+  title starting with "=" was being written into exported
+  spreadsheets as a live formula; exports now escape it.
+
+  "Clear all" really does clear everything. Listings you had
+  dismissed with "never show again" survived a reset and
+  went on quietly filtering your searches - which looked
+  exactly like a search finding nothing. The photo-scrub
+  table survived too. Both are cleared now.
+
+  "Clear local data" on the phone now un-pairs it. It wiped
+  your collection and caches but left the pairing token, so
+  a phone you had wiped could still search your PC, read
+  your collection and hide listings on it.
+
+  The Chrome extension bridge no longer answers every web
+  page. It replied to any origin that asked, which let any
+  site you happened to be visiting see that you run Lock
+  Hunter. Only the extension gets an answer now.
+
+  The phone page works on Android as well as iPhone. It
+  always did - nothing in it was iPhone-only - but every
+  instruction said "iPhone" and "Safari", so Android owners
+  had no reason to think so. The setup window and the guides
+  now name both, with each one's Add-to-Home-Screen step. One
+  real difference: the lockhunter.local shortcut only works
+  on iPhone, because Android has no built-in way to look that
+  name up. Android should use the numeric address, which the
+  setup window has always shown next to it.
+
+  The Lock Bazaar feed is now read from its published
+  address and nothing else. If that address ever stopped
+  answering, Lock Hunter used to go looking for a new one by
+  downloading lpulocks.com and reading through the site's
+  own program files - about twenty extra requests aimed at a
+  community-run site at the exact moment it was already
+  struggling. An LPU moderator reviewing the code pointed
+  out that the address should simply be fixed, and confirmed
+  it is. If the feed does not answer now, Lock Hunter says
+  so and carries on without it.
 
   The program was reorganised. Everything it does now
   lives in the lockhunter\ folder next to lock_hunter.py,
@@ -832,6 +917,19 @@ v8.0.1 (desktop) + phone page v1.9.0 - 2026-08-20
   copy says so instead of producing an .exe that will not
   open. The major version number changed because the
   program's shape did, not because the features did.
+
+  The Lock Bazaar feed is now read from its published
+  address and nowhere else. It used to keep three spare
+  addresses behind that one and, if all four failed, go
+  and read the Lock Bazaar website's own program files
+  to work out where the data had moved to - about
+  twenty extra requests aimed at a community-run site,
+  from every copy of Lock Hunter, at the exact moment
+  that site was already struggling. An LPU moderator
+  reviewing the code pointed at it, and has since
+  confirmed the address is fixed. If the feed ever does
+  go quiet, Lock Hunter now says so and carries on
+  without the Bazaar results instead of going looking.
 
   Two things a live 185-lock batch hunt turned up.
   * Njuskalo (Croatia) was never actually searching.
@@ -910,7 +1008,7 @@ v7.0.2 (desktop) + phone page v1.8.5 - 2026-08-19
     if that site sends a cross-origin header, and LPU's does
     not - so the phone cannot ask LPU's profile service
     itself. (Nothing is wrong with the link or the token: the
-    same address opened in Safari answers. A *page* asking is
+    same address opened in the phone's browser answers. A *page* asking is
     what the browser blocks.) Lock Hunter has no such
     restriction, so the phone hands this PC the member id from
     your link and the PC does the read, through the endpoint

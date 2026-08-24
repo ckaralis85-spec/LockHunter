@@ -65,6 +65,11 @@ class _PhoneServer:
         GET  /api/status?job= -> {state, progress[], results[], count}  (gated)
     """
     PORTS = (8761, 8762, 8763, 8764, 8765)
+    # One tap, one screen-off phone, ~55 requests per lock on a deep
+    # sweep. A class attribute, not a module constant: several suites
+    # extract this class by text and exec it, and a module-level name
+    # is invisible to them (MAX_PROGRESS is here for the same reason).
+    MAX_BATCH_LOCKS = 400
     MAX_PROGRESS = 200
 
     def __init__(self, token, page_bytes=b"", version="", profile=None,
@@ -327,7 +332,14 @@ class _PhoneServer:
         """Start a BATCH hunt (v6.2.3, per Ferf: batch hunting from the
         phone): one job that sweeps every lock on the PC's priority list or
         wishlist, sequentially, deep. Same one-at-a-time rule as single
-        searches; cancellable between locks."""
+        searches; cancellable between locks.
+
+        Capped at MAX_BATCH_LOCKS. A deep sweep is ~55 requests per lock, so
+        an uncapped wishlist of a few thousand is a five-figure request count
+        started by one tap on a phone, with the screen off. The cap is
+        deliberately generous — it is a guard against the accidental, not a
+        limit on real use."""
+        locks = list(locks or [])[:self.MAX_BATCH_LOCKS]
         with self._lock:
             if self._active is not None:
                 return None, self._active
@@ -382,6 +394,25 @@ class _PhoneServer:
             _kind = (self._jobs.get(jid) or {}).get("batch")
         baseline = (self._call_safe(self._get_baseline, default=None)
                     if _kind == "wishlist" else None)
+        # Arm the batch latch, exactly as the desktop hunt does.
+        #
+        # The latch is what stops a hunt re-probing a site that has already
+        # refused it twice. Only lock_hunter.py armed it, so the phone's batch
+        # — which loops the same locks through the same sweep with deep=True —
+        # never dropped anything. Measured against an all-403 estate: desktop
+        # 1,950 requests, phone 26,750. The phone is the surface most likely to
+        # be left running on a home connection, so it was the wrong one to
+        # leave unlatched.
+        try:
+            from lockhunter.marketplaces.probes import (
+                batch_block_arm as _arm, batch_block_disarm as _disarm)
+        except Exception:
+            _arm = _disarm = None
+        if _arm:
+            try:
+                _arm()
+            except Exception:
+                pass
         try:
             total = len(locks)
             for i, itm in enumerate(locks):
@@ -439,6 +470,14 @@ class _PhoneServer:
                     j["state"] = "error"
                     j["progress"].append(f"batch failed: {ex}")
         finally:
+            if _disarm:
+                try:
+                    _dropped, _saved = _disarm()
+                    if _dropped:
+                        status_cb("Dropped %d site(s) that kept refusing: %s"
+                                  % (len(_dropped), ", ".join(sorted(_dropped))))
+                except Exception:
+                    pass
             with self._lock:
                 if self._active == jid:
                     self._active = None

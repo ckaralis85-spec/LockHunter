@@ -114,6 +114,14 @@ def open_url(url):
     Belt and braces for _leave_bundle_dir: a launched browser inherits the
     launcher's current directory and holds it open for as long as it runs, so
     never launch one from inside the one-file unpack folder."""
+    # Belt and braces on the scheme too. Storage refuses non-http(s) now, but
+    # open_url is reached from the scrub gallery, the Bazaar column and the
+    # phone as well, and on Windows webbrowser.open is ShellExecute — it will
+    # cheerfully run a UNC path or a registered protocol handler.
+    from lockhunter.text.urls import is_safe_url
+    if not is_safe_url(url):
+        log(f"Refused to open a non-web link: {str(url)[:120]!r}")
+        return False
     try:
         _leave_bundle_dir()
     except Exception:

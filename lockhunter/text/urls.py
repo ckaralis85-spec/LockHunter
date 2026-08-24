@@ -75,3 +75,34 @@ def _pkey(s):
     title matching and useless as an identity, so names are keyed on a plain
     case-folded, whitespace-collapsed form instead."""
     return " ".join(str(s or "").casefold().split())
+
+
+# Schemes a listing URL is allowed to have. Everything else — file://, UNC
+# paths, javascript:, ms-search:, anything a Windows ShellExecute would happily
+# act on — is refused.
+#
+# Why this needs its own gate rather than relying on the verifier: listings
+# from the LPU Lock Bazaar are EXEMPT from verify_listings (they are trusted
+# not to be dead links), and the Bazaar is the one source whose URLs are
+# member-submitted free text. Those rows also sort to the top of the results
+# table. So the single source that skipped validation was the single source a
+# stranger can write to. open_url on Windows is webbrowser.open -> os.startfile
+# -> ShellExecute, and a UNC path there leaks a NetNTLM hash on one click with
+# no dialog in between.
+_SAFE_URL_SCHEMES = ("http://", "https://")
+
+
+def is_safe_url(url):
+    """True if this is a plain http(s) URL we are willing to store or open."""
+    u = str(url or "").strip()
+    if not u:
+        return False
+    low = u.lower()
+    if not low.startswith(_SAFE_URL_SCHEMES):
+        return False
+    # "http:/\\evil" and friends: require a real authority after the scheme,
+    # and refuse embedded control characters, which some launchers strip.
+    rest = u.split("://", 1)[1] if "://" in u else ""
+    if not rest or rest[0] in "/\\?#":
+        return False
+    return not any(ord(c) < 32 or ord(c) == 127 for c in u)

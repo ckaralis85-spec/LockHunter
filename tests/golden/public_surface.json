@@ -6,7 +6,8 @@
   "_incomplete_install",
   "_package_home",
   "_package_modules",
-  "_self"
+  "_self",
+  "_xl_safe"
  ],
  "added_since_note": "Names that lock_hunter.py defines today and the pre-refactor baseline did not. Every one is refactor machinery, not new public API. tests/test_public_surface.py fails on anything not listed.",
  "count": 503,
@@ -514,5 +515,8 @@
   "verify_listings",
   "write_crash_log",
   "write_scrub_gallery"
- ]
+ ],
+ "removed_since": {
+  "_discover_bazaar_feed": "fetched lpulocks.com and up to 20 of its script bundles hunting for the Bazaar JSON URL. Removed after an LPU moderator reviewed the code and confirmed the feed URL is static. tests/bazaar_feed_test.py."
+ }
 }

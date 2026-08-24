@@ -12,6 +12,8 @@ import urllib.error
 from lockhunter.belts import _canonical_belt
 from lockhunter.database import db, reconcile_custom_locks
 from lockhunter.logging_setup import log
+from lockhunter import paths as _paths
+from lockhunter.config import _write_json_atomic
 
 
 
@@ -119,6 +121,51 @@ def _upsert_catalog_rows(rows, prune=False):
         conn.close()
     return n
 
+class _CatalogUnchanged(Exception):
+    """The dataset has not changed since we last synced it."""
+
+
+def _dataset_cache_path():
+    import os
+    return os.path.join(_paths.APP_DIR, "lpu_dataset_etag.json")
+
+
+def _local_catalog_size():
+    """How many locks we actually hold. A conditional request is only honest
+    if the answer we are claiming to already have is really here."""
+    try:
+        conn = db()
+        try:
+            return int(conn.execute(
+                "SELECT COUNT(*) FROM locks").fetchone()[0] or 0)
+        finally:
+            conn.close()
+    except Exception:
+        return 0
+
+
+def _read_dataset_validators():
+    """{url: {"etag":…, "modified":…}} from the last successful sync."""
+    import io as _io
+    import json as _json
+    try:
+        with _io.open(_dataset_cache_path(), encoding="utf-8") as fh:
+            out = _json.load(fh)
+        return out if isinstance(out, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_dataset_validator(url, resp):
+    try:
+        all_v = _read_dataset_validators()
+        all_v[url] = {"etag": resp.headers.get("ETag") or "",
+                      "modified": resp.headers.get("Last-Modified") or ""}
+        _write_json_atomic(_dataset_cache_path(), all_v)
+    except Exception:
+        pass
+
+
 def _sync_from_lpu_dataset(status_cb):
     """PRIMARY catalog source: the belt explorer's data.json. Returns
     (count, source_url); raises on any failure so the caller can fall back to
@@ -126,26 +173,72 @@ def _sync_from_lpu_dataset(status_cb):
     status_cb("Downloading the LPU catalog (belt-explorer dataset)...")
     data, used = None, None
     last_err = None
+    # data.json is ~2.6 MB and this runs on EVERY launch. Without a
+    # conditional request that is 2.6 MB of a community repo's bandwidth per
+    # start, per install, for a file that changes a few times a week. The
+    # server already sends an ETag; we simply never asked. On 304 there is
+    # nothing to do — the catalogue in the database IS the last response.
+    _validators = _read_dataset_validators()
+    # Only ask "has it changed?" when we still HAVE the previous answer. The
+    # database is wiped by "Clear all", by _recover_broken_db moving a damaged
+    # file aside, and by anyone deleting lockhunter.db — none of which touch
+    # this validator file. Without this guard the server says 304, the sync
+    # says "nothing to do", and the catalogue stays empty on every launch
+    # forever, with no way out but deleting a file by hand.
+    if _local_catalog_size() < 100:
+        _validators = {}
     for u in LPU_DATASET_URLS:
         try:
-            r = requests.get(u, timeout=60,
-                             headers={"User-Agent": "LockHunter/1.0"})
+            _hdrs = {"User-Agent": "LockHunter/1.0"}
+            _v = _validators.get(u) or {}
+            if _v.get("etag"):
+                _hdrs["If-None-Match"] = _v["etag"]
+            elif _v.get("modified"):
+                _hdrs["If-Modified-Since"] = _v["modified"]
+            r = requests.get(u, timeout=60, headers=_hdrs)
+            if r.status_code == 304:
+                if _local_catalog_size() < 100:
+                    # Should be unreachable given the guard above; if it ever
+                    # happens, a full fetch is the safe answer, not an empty
+                    # catalogue.
+                    log("LPU dataset 304 but the local catalogue is empty — "
+                        "refetching in full")
+                    _hdrs.pop("If-None-Match", None)
+                    _hdrs.pop("If-Modified-Since", None)
+                    r = requests.get(u, timeout=60, headers=_hdrs)
+                else:
+                    status_cb("LPU catalog unchanged since the last sync.")
+                    log("LPU dataset unchanged (HTTP 304) — skipped %s" % u)
+                    raise _CatalogUnchanged(u)
             if r.status_code == 200:
                 data = r.json()
                 used = u
+                _save_dataset_validator(u, r)
                 break
             last_err = f"HTTP {r.status_code}"
+        except _CatalogUnchanged:
+            raise
         except Exception as ex:
             last_err = str(ex)
     if not isinstance(data, list) or len(data) < 100:
         raise RuntimeError(last_err or "dataset empty/unexpected")
     # rarity numbers are a nice-to-have: never fail the sync over them
     counts = {}
+    # Same courtesy for the rarity counts: same repo, same ETag support.
+    # A 304 here just means "keep the numbers already in the database".
     for u in LPU_OWNERCOUNT_URLS:
         try:
-            r = requests.get(u, timeout=30,
-                             headers={"User-Agent": "LockHunter/1.0"})
+            _hdrs = {"User-Agent": "LockHunter/1.0"}
+            _v = _validators.get(u) or {}
+            if _v.get("etag"):
+                _hdrs["If-None-Match"] = _v["etag"]
+            elif _v.get("modified"):
+                _hdrs["If-Modified-Since"] = _v["modified"]
+            r = requests.get(u, timeout=30, headers=_hdrs)
+            if r.status_code == 304:
+                break
             if r.status_code == 200 and isinstance(r.json(), dict):
+                _save_dataset_validator(u, r)
                 counts = {str(k): int(v) for k, v in r.json().items()
                           if isinstance(v, (int, float))}
                 break
@@ -197,6 +290,22 @@ def sync_lpu_catalog(status_cb):
     page exactly as before. Returns (count, source_url)."""
     try:
         return _sync_from_lpu_dataset(status_cb)
+    except _CatalogUnchanged as unchanged:
+        # NOT a failure, and emphatically not a reason to go and scrape the
+        # HTML page instead: nothing has changed, so the catalogue we already
+        # have is current. Report what is on disk.
+        # db() hands back a raw connection; `with` on it is a TRANSACTION
+        # scope, not a close. Close it explicitly.
+        n = 0
+        try:
+            conn = db()
+            try:
+                n = conn.execute("SELECT COUNT(*) FROM locks").fetchone()[0]
+            finally:
+                conn.close()
+        except Exception:
+            n = 0
+        return n, str(unchanged)
     except Exception as ex:
         status_cb(f"Belt-explorer dataset unavailable ({ex}) — falling back "
                   f"to the all-locks page...")
