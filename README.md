@@ -1,11 +1,11 @@
 # Lock Hunter
 
 A Windows desktop app for lock collectors. It finds locks for sale across eBay,
-the LPU Lock Bazaar and 48 national marketplaces worldwide — all searched at the
+the LPU Lock Bazaar and 46 national marketplaces worldwide — all searched at the
 same time — built around the official
 [LPU (Lockpickers United) belt catalog](https://lpubelts.com).
 
-**Desktop v8.0.2 · phone companion page v1.9.0 · Chrome companion 1.0.0**
+**Desktop v8.0.3 · phone companion page v1.9.0 · Chrome companion 1.0.1**
 
 > ⚠️ **Please read the [Disclaimer](DISCLAIMER.md).** Lock Hunter is a personal,
 > hobbyist tool, not affiliated with LPU, lpubelts.com, eBay, or any marketplace.
@@ -35,17 +35,23 @@ at once:
 - **eBay** — a direct search of its public pages (plus the official eBay Browse
   API when the developer's `EBAY_CLIENT_ID` / `EBAY_CLIENT_SECRET` environment
   variables are set — there is no in-app setting for that).
-- **48 marketplaces in 30+ countries, each in its own language** — Catawiki,
+- **46 marketplaces in 30+ countries, each in its own language** — Catawiki,
   Leboncoin, Kleinanzeigen, Delcampe, Ricardo, Marktplaats, Tradera, Subito,
   Blocket, Willhaben, Etsy, 2dehands, Buyee, Yahoo Auctions Japan, Mercari Japan,
   Tori.fi, Huuto.net, Gumtree UK, Gumtree AU, Wallapop, Milanuncios, Finn.no,
   ShopGoodwill, GovDeals, LiveAuctioneers, Yad2, Avito, Taobao, Bland.is,
-  DoneDeal, DBA.dk, Osta.ee, SS.com, Skelbiu, Kufar, Bazoš (CZ + SK), Jófogás,
+  DBA.dk, Osta.ee, SS.com, Kufar, Bazoš (CZ + SK), Jófogás,
   Njuškalo, KupujemProdajem, Maltapark, Sahibinden, Bazaraki, Allegro, Mercado
   Libre, Vinted, Trade Me and OLX (its country domain follows the lock's origin).
-  No API keys — public search pages. Six of them (Leboncoin, Etsy, Allegro,
-  DoneDeal, Gumtree AU, Skelbiu) wall off automated searches and answer only
-  through the optional [Chrome extension](chrome-extension/README-INSTALL.md).
+  No API keys — public search pages. Four of them (Leboncoin, Etsy, Allegro,
+  Gumtree AU) wall off automated searches and answer only through the optional
+  [Chrome extension](chrome-extension/README-INSTALL.md), and Mercari JP was
+  added to that list in v8.0.3 — it answers HTTP 200 on every search and no
+  reader can get a single row out of it, so a real browser is the fallback.
+  DoneDeal and Skelbiu were dropped in v8.0.3 for the opposite reason: both
+  refused the direct probe outright and returned nothing at all through the
+  extension, so each cost a request per lock and a browser tab per lock for
+  no result.
 - **Facebook Marketplace** — optional, opt-in, single-lock searches only, public
   listings, no login, up to 6 country markets picked from the lock's likely
   origin, capped at 3 searches per hour.
@@ -148,10 +154,16 @@ to jump to the Search tab with that lock selected.
 ### Compare tab
 
 Paste any collector's lpubelts.com profile link and press **Compare** for a
-**two-way** trade check: locks **they own that are on your wishlist**, and locks
-**you own that are on their wishlist**, with belts. Export as CSV / Excel /
-clipboard (Lock name, Belt, Who has it); **LPU profile search** opens the LPU
-leaderboard so you can find a collector's link. **Nothing to set up**: the other
+**two-way** trade check. **Show:** switches what their half of the table lists —
+**their locks on my wishlist** (the trade view) or **their locks I don't own**
+(everything of theirs you're missing, whether or not you'd wishlisted it).
+Either way the second group is unchanged: locks **you own that are on their
+wishlist**. Locks you already own never appear. The two views are the same
+answer filtered two ways, so switching between them is instant and never
+re-reads their profile — and the choice is remembered. Export as CSV / Excel /
+clipboard (Lock name, Belt, Who has it, On my wishlist) — you get the view
+you're looking at; **LPU profile search** opens the LPU leaderboard so you can
+find a collector's link. **Nothing to set up**: the other
 member's id is pulled out of the pasted link and LPU's profile service is asked
 for their collection — the same call, with Lock Hunter's own service token, that
 loads your own profile (no database read; a repeat within 10 minutes is served
@@ -182,7 +194,7 @@ per new version; connect any time from **Update profile** (Locks tab) or
   lock-worded listing: the unnamed and mislabelled locks a normal search can't
   find. On demand or nightly at a time you set.
 - **Walled sites — Chrome extension** ([guide](chrome-extension/README-INSTALL.md))
-  — searches Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU and Skelbiu inside
+  — searches Leboncoin, Etsy, Allegro, Gumtree AU and Mercari JP inside
   your own Chrome and drops the listings into the results; loopback only.
 - **AI web search** and **Facebook Marketplace** — see above; both off by default.
 
@@ -238,6 +250,47 @@ and macOS Pythons include it). Dependencies (`requirements.txt`): `requests`
 (strongly recommended — gives every scraping probe a real Chrome TLS fingerprint
 so marketplaces serve results instead of bot-walling; the app still runs without
 it).
+
+## Checking the marketplaces (`CHECK-SITES.bat`)
+
+A hunt's log can say a site returned nothing. It cannot say *why*, and the
+three reasons need opposite responses: the site refused us (nothing to fix),
+the site had no results (nothing to fix), or the site had results our parser
+could no longer read (**our** bug, and the only one that stays broken until
+someone acts). Mercari JP sat in the third bucket across two entire hunts —
+HTTP 200 on every search, zero rows out of every one — and nothing in the log
+told it apart from a quiet day.
+
+Run **`CHECK-SITES.bat`** from the source folder (it needs `lock_hunter.py`, so
+not an exe-only install). It asks every marketplace once, using the app's own
+URLs, transports and parsers, and writes `site-check-report.txt`:
+
+```
+SITE                     VERDICT        HTTP    BYTES  PARSED  WHY
+Mercari JP               STALE PARSER    200   184220       0  page HAS listings (38 item-shaped link(s)) but our parser read 0
+Tradera                  BLOCKED         403     1024       0  HTTP 403
+Catawiki                 EMPTY           200    91043       0  page says "no results" — no results for this query
+Etsy                     OK              200   210881      48  48 parsed, 3 matched the query
+```
+
+| Verdict | Meaning |
+|---|---|
+| `OK` | the adapter read listings and some matched |
+| `NO MATCH` | it read listings, none matched. Normal for one narrow query |
+| `EMPTY` | the site said "no results" in its own words. Healthy |
+| `BLOCKED` | non-200 — the site refused us |
+| `WALLED` | a captcha / consent / sign-in page instead of results |
+| `JS SHELL` | 200, but nothing on the page to read. Needs the extension |
+| `STALE PARSER` | 200, the page **has** listings, our parser read none |
+
+Double-click it and it asks which lock to search with (Enter takes the default,
+`padlock`); from a prompt you can pass one instead —
+`CHECK-SITES.bat "Abloy PL 350"`. Add `--save-html pages` to keep the raw pages
+beside the report.
+
+Anything in the last bucket is printed again at the bottom with the URL and the
+link shapes the parser should now be matching — enough to fix an adapter from
+the report alone.
 
 ## Build the .exe yourself
 

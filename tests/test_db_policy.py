@@ -129,7 +129,7 @@ lh._OTHER_PROFILE_CACHE.clear(); calls.clear(); SCRIPT["mode"] = "ok"
 own, wish, uid = lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{OTHER}?name=Georgia_Jim&collection=Any", lambda s: None, other=True)
 chk("other member (Compare) -> ONE request to the SAME service with the app token and THEIR id — no Firestore",
     len(calls) == 1 and calls[0][1] == lh.LPU_PROFILE_API and calls[0][2] == {"token": "cdfac03d", "id": OTHER}
-    and own == {"3f73d2ce", "533c7408", "s9"} and wish == {"07034c0f"} and uid == OTHER, calls)
+    and own == {"3f73d2ce", "533c7408"} and wish == {"07034c0f"} and uid == OTHER, calls)
 calls.clear(); msgs = []
 own2, wish2 = lh.fetch_other_profile(OTHER, msgs.append)
 chk("C8: second compare of the same member within 10 min -> ZERO requests, same data, says so",
@@ -153,7 +153,7 @@ chk("no per-member key needed for anything: config.json untouched by the reads",
 # ---- (d) phone compare proxy
 lh._OTHER_PROFILE_CACHE.clear(); calls.clear(); SCRIPT["mode"] = "ok"
 own, wish = lh._phone_fetch_profile(OTHER)
-chk("phone compare proxy -> same service call, app token", own == {"3f73d2ce", "533c7408", "s9"} and len(calls) == 1 and calls[0][2]["token"] == "cdfac03d")
+chk("phone compare proxy -> same service call, app token", own == {"3f73d2ce", "533c7408"} and len(calls) == 1 and calls[0][2]["token"] == "cdfac03d")
 
 # ---- (d2) C18: the phone's collection read reports failures instead of "empty"
 _orig_db = lh.db

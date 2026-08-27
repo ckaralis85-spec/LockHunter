@@ -132,6 +132,8 @@ def canonical_profile_url(profile_url):
 #     {"status": "200 OK",
 #      "collections": {"own": [...], "safelocksOwn": [...], "wishlist": [...]},
 #      "userId": "<uid>"} ]
+#   Lock Hunter reads "own" and "wishlist". safelocksOwn is deliberately
+#   ignored (v8.0.3) — see the note on the _lpu_api_ids call below.
 #
 # The payload is located BY SHAPE, never by array index, so if they add a
 # third element (or reorder) this keeps working.
@@ -218,7 +220,19 @@ def fetch_profile_via_api(uid, token, status_cb=lambda s: None, timeout=30):
             f"the profile service returned a different member ({got}) than "
             f"the one requested ({uid}) — not using it")
     cols = payload.get("collections") or {}
-    own = _lpu_api_ids(cols, "own", "safelocksOwn")
+    # v8.0.3: "own" ONLY. safelocksOwn used to be folded in here, which made
+    # the header read 670 where lpubelts.com said 668 — Ferf's two safe locks,
+    # counted twice over. LPU keeps safes on their own track (the SAFES tab on
+    # a profile) with their own dataset, and Lock Hunter does not sync that
+    # dataset: neither of his two safe ids exists in the 957-entry belt
+    # catalogue. So they had no name, no belt and no page — the Locks tab
+    # could not list them, the belt maths skipped them, Compare dropped them
+    # as not-in-catalogue, and a hunt cannot search for something with no
+    # name. Two phantom entries whose only effect was an owned count that
+    # disagreed with LPU. Ferf: "Keep safes off of the import and lock
+    # hunter." If safes ever become first-class, the work is to sync their
+    # dataset too, not to re-merge the ids.
+    own = _lpu_api_ids(cols, "own")
     wish = _lpu_api_ids(cols, "wishlist")
     # v6.2.11 (review B1): an EMPTY collection is a valid answer, not an
     # error. Through v6.2.10 this raised "returned an empty collection" — a

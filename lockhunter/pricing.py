@@ -189,8 +189,8 @@ _SITE_CURRENCY = {
     "Marktplaats": "EUR", "2dehands": "EUR", "Subito": "EUR",
     "Willhaben": "EUR", "Milanuncios (ES)": "EUR",
     "Wallapop (ES)": "EUR", "Tori.fi (FI)": "EUR", "Huuto.net (FI)": "EUR",
-    "Osta.ee (EE)": "EUR", "SS.com (LV)": "EUR", "Skelbiu (LT)": "EUR",
-    "DoneDeal (IE)": "EUR", "Maltapark (MT)": "EUR", "Bazaraki (CY)": "EUR",
+    "Osta.ee (EE)": "EUR", "SS.com (LV)": "EUR",
+    "Maltapark (MT)": "EUR", "Bazaraki (CY)": "EUR",
     "Njuškalo (HR)": "EUR", "Bazoš (SK)": "EUR", "Bazoš (CZ)": "CZK",
 }
 

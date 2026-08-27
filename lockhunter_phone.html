@@ -215,6 +215,14 @@ a.plain{color:var(--accent); text-decoration:none}
     <div class="row" style="margin-top:8px">
       <button class="primary grow" id="cmpBtn">Compare</button>
     </div>
+    <!-- v8.0.2: the two views, mutually exclusive (a lock on your wishlist is
+         one you don't own, so "on my wishlist" is a subset of "I don't own
+         it"). Switching redraws from the answer already in hand - it never
+         asks the PC again. -->
+    <div class="row" id="cmpModeRow" style="margin-top:10px;gap:14px;flex-wrap:wrap;font-size:14px">
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="cmpmode" id="cmpModeWish" value="wish"> Their locks on my wishlist</label>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="radio" name="cmpmode" id="cmpModeAll" value="notmine"> Their locks I don&rsquo;t own</label>
+    </div>
     <div class="msg" id="cmpMsg"></div>
   </div>
   <div id="cmpOut"></div>
@@ -865,7 +873,11 @@ const LHC = (() => {
     if (!cols || (Array.isArray(cols) && !cols.length)) cols = {};
     else if (typeof cols !== "object" || Array.isArray(cols))
       throw new Error("unexpected response shape from the profile service");
-    return { own: lpuIds(cols, ["own", "safelocksOwn"]),
+    // v8.0.3: "own" only, matching the desktop. Safes live on their own LPU
+    // track and Lock Hunter syncs no safe catalogue, so a safe id would have
+    // no name, no belt and no page here either — it would only inflate the
+    // count. (Kept a twin of lock_hunter.py's _lpu_api_ids call.)
+    return { own: lpuIds(cols, ["own"]),
              wish: lpuIds(cols, ["wishlist"]) };
   }
 
@@ -1771,8 +1783,13 @@ async function runCompare(){
     if (!theirs.own.size && !theirs.wish.size)
       throw new Error("that profile has no owned or wishlist locks saved (or it's private)");
     // Trade check — mirrors the desktop app's Compare (_compare_worker):
-    //   theyHave = THEIR owned ∩ YOUR wishlist  (locks you want that they have)
+    //   theySide = THEIR owned MINUS yours (each tagged: is it on my wishlist?)
     //   youHave  = YOUR owned  ∩ THEIR wishlist  (locks they want that you have)
+    // v8.0.2: theySide keeps EVERY lock of theirs you don't own, not just the
+    // wishlist hits, so the view toggle is a redraw and never a second
+    // /api/compare. Locks you already own are dropped here - neither view is
+    // about those. Unknown ids fall out of .map(lk) as undefined and are
+    // filtered by bySort, the same drop rule the desktop applies.
     const lk = id => S.byId.get(id);
     // desktop's default Compare sort is name only (_render_compare keyf =
     // (r[0] or "").lower()); belt-rank is the desktop's opt-in column mode.
@@ -1780,29 +1797,62 @@ async function runCompare(){
       const xn = String(x.name||"").toLowerCase(), yn = String(y.name||"").toLowerCase();
       return xn < yn ? -1 : xn > yn ? 1 : 0;
     });
-    const theyHave = bySort([...theirs.own].filter(id => S.wish.has(id)).map(lk));
+    const theySide = bySort([...theirs.own].filter(id => !S.own.has(id)).map(lk))
+                       .map(l => ({lock: l, wish: S.wish.has(l.id)}));
     const youHave  = bySort([...S.own].filter(id => theirs.wish.has(id)).map(lk));
     const nm = $("cmpUrl").value.match(/[?&]name=([^&]+)/);
     const who = nm ? decodeURIComponent(nm[1]).replace(/_/g," ").trim() || "They" : "They";
     const whoP = (who === "They") ? "their" : who + "’s";
-    S.cmpResults = {uid, who, theyHave, youHave};
-    msg.textContent = (theyHave.length || youHave.length)
-      ? `Trade check: they have ${theyHave.length} you want · you have ${youHave.length} they want`
-      : `No overlap — none of ${whoP} owned locks are on your wishlist, and nothing you own is on ${whoP} wishlist.`;
-    msg.className = "msg " + ((theyHave.length || youHave.length) ? "ok" : "");
-    const sec = (title, arr) => arr.length
-      ? `<div class="grphead">${title} (${arr.length})</div>` +
-        arr.map(l => `<div class="orow tap" data-lock="${esc(l.id)}"><div class="grow">${esc(l.name)}` +
-          (l.version ? ` <span class="muted" style="font-size:11px">${esc(l.version)}</span>` : "") +
-          `</div>${beltPill(l)}<span class="stars">${LHC.starsTxt(l.count)}</span></div>`).join("")
-      : "";
-    $("cmpOut").innerHTML =
-      sec(`${esc(who)} has — on your wishlist`, theyHave) +
-      sec(`You have — on ${esc(whoP)} wishlist`, youHave) +
-      ((!theyHave.length && !youHave.length)
-        ? `<div class="muted" style="padding:8px">This shows locks you want that they own, and locks you own that they want. Sync your wishlist first if it's empty.</div>` : "");
+    S.cmpResults = {uid, who, whoP, theySide, youHave, theirOwnN: theirs.own.size};
+    renderCompare();
   } catch(ex) { msg.textContent = "Compare failed: " + ex.message; msg.className = "msg err"; }
   finally { $("cmpBtn").disabled = !LAN_MODE; }   // web copy: stays disabled (C20)
+}
+// v8.0.2: which Compare view is showing. Stored, so the choice survives a
+// reload the way the desktop's does - and wiped by "Clear local data" with
+// everything else. An unrecognised stored value falls back rather than
+// rendering an empty table (mirrors _compare_mode_ok on the desktop).
+function cmpMode(){
+  return store.get("cmp_mode", "wish") === "notmine" ? "notmine" : "wish";
+}
+// Draw Compare from the answer already in S.cmpResults. Split out of
+// runCompare precisely so the toggle costs a repaint and nothing else.
+function renderCompare(){
+  const msg = $("cmpMsg"), out = $("cmpOut");
+  const R = S.cmpResults;
+  if (!R || !out) return;
+  const wide = (cmpMode() === "notmine");
+  // "They" is the fallback when the pasted link carries no ?name=, and it is
+  // plural — "They has 3 locks" read like a bug. Everything else is one
+  // person's name and takes the singular.
+  const anon = (R.who === "They");
+  const HAS = anon ? "have" : "has", OWNS = anon ? "own" : "owns";
+  const theyHave = wide ? R.theySide.map(x => x.lock)
+                        : R.theySide.filter(x => x.wish).map(x => x.lock);
+  const youHave = R.youHave;
+  const whoP = R.whoP || "their";
+  if (msg){
+    msg.textContent = (theyHave.length || youHave.length)
+      ? (wide
+          ? `${R.who} ${OWNS} ${theyHave.length} lock(s) you don't have · you have ${youHave.length} they want`
+          : `Trade check: they have ${theyHave.length} you want · you have ${youHave.length} they want`)
+      : (wide
+          ? `Nothing new — you already own every lock ${whoP === "their" ? "they" : R.who} has, and nothing you own is on ${whoP} wishlist.`
+          : `No overlap — none of ${whoP} owned locks are on your wishlist, and nothing you own is on ${whoP} wishlist.`);
+    msg.className = "msg " + ((theyHave.length || youHave.length) ? "ok" : "");
+  }
+  const sec = (title, arr) => arr.length
+    ? `<div class="grphead">${title} (${arr.length})</div>` +
+      arr.map(l => `<div class="orow tap" data-lock="${esc(l.id)}"><div class="grow">${esc(l.name)}` +
+        (l.version ? ` <span class="muted" style="font-size:11px">${esc(l.version)}</span>` : "") +
+        `</div>${beltPill(l)}<span class="stars">${LHC.starsTxt(l.count)}</span></div>`).join("")
+    : "";
+  out.innerHTML =
+    sec(wide ? `${esc(R.who)} ${HAS} — that you don't own`
+             : `${esc(R.who)} ${HAS} — on your wishlist`, theyHave) +
+    sec(`You have — on ${esc(whoP)} wishlist`, youHave) +
+    ((!theyHave.length && !youHave.length)
+      ? `<div class="muted" style="padding:8px">This shows locks you want that they own, and locks you own that they want. Sync your wishlist first if it's empty.</div>` : "");
 }
 /* ---------- render-all + nav ---------- */
 function renderAll(){
@@ -2517,6 +2567,20 @@ async function boot(){
   $("lockFind").oninput = renderLocks;
   $("lockShow").onchange = renderLocks;
   $("cmpBtn").onclick = runCompare;
+  // v8.0.2: the view toggle. Redraw only - runCompare is NOT called, so
+  // switching after a compare never goes back to the PC.
+  {
+    const cur = cmpMode();
+    for (const [id, val] of [["cmpModeWish", "wish"], ["cmpModeAll", "notmine"]]){
+      const el = $(id); if (!el) continue;
+      el.checked = (cur === val);
+      el.onchange = () => {
+        if (!el.checked) return;
+        store.set("cmp_mode", val);
+        renderCompare();
+      };
+    }
+  }
   if (!LAN_MODE) {   // web copy: Compare runs through the PC — say so up front, disable the button (C20)
     const wn = $("cmpWebNote");
     if (wn){ wn.style.display = ""; wn.textContent = "Compare runs through Lock Hunter on your PC. Open the copy served by your PC (Settings… → Phone link → Set up…) to use it."; }
@@ -2535,7 +2599,8 @@ async function boot(){
     // hide listings in the PC's database. Anyone handed the phone afterwards
     // inherited all of that.
     for (const k of ["own","wish","profile","catalog","owners","bzsnap","bzseeded","obskip",
-                     "phone_token","phone_token_bad","lan_lockonly"]) store.del(k);
+                     "phone_token","phone_token_bad","lan_lockonly",
+                     "cmp_mode"]) store.del(k);
     // v8.0.2: "clear everything" means the next launch starts over, and it
     // has to SAY so - the address still carries #t=, so this phone re-pairs
     // on reload and the boot sync loads the PC's profile again within a

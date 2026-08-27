@@ -8,7 +8,7 @@ Needs a display. On Windows just run it; on a headless box use:
     xvfb-run -a python3 ui_test.py
 It SKIPS (exit 0) when no display or no tkinter is available, so it is safe
 to run anywhere."""
-import os, sys, tempfile, types
+import os, re, sys, tempfile, types
 import _bootstrap                      # noqa: F401  (sets sys.path)
 _bootstrap.use_real_tk()               # this suite drives a REAL Tk window
 try:
@@ -1256,8 +1256,14 @@ chk("not 'connected' until the extension polls", app._bridge_connected() is Fals
 _tok = app._bridge_token(); _port = app._bridge.port
 _r = _urlreq.urlopen(f"http://127.0.0.1:{_port}/hello?token={_tok}", timeout=10)
 _hello = _json.loads(_r.read().decode())
-chk("/hello returns the 6 walled sites",
-    _r.status == 200 and len(_hello.get("sites", [])) == 6, str(_hello.get("sites")))
+# The COUNT is not the point and pinning it just breaks on the next site
+# added or dropped (it has now been six, four and five). What matters is that
+# the bridge advertises exactly the list the app holds — a mismatch there is
+# how a site silently gets searched, or silently does not.
+from lockhunter.walled.bridge import _WALLED_SEARCHES as _WS   # noqa: E402
+chk("/hello returns exactly the app's walled sites",
+    _r.status == 200 and sorted(_hello.get("sites", [])) == sorted(_WS),
+    "%s vs %s" % (sorted(_hello.get("sites", [])), sorted(_WS)))
 try:
     _urlreq.urlopen(f"http://127.0.0.1:{_port}/hello?token=WRONG", timeout=10)
     _bad = 200
@@ -1271,9 +1277,9 @@ _wg0 = getattr(app, "_search_gen", 0)
 app._dispatch_walled(["Fichet 787 A2P"])
 chk("dispatch enqueued exactly one job", app._bridge._jobs.qsize() == 1)
 _job = app._bridge._jobs.get()
-chk("job carries the bumped gen and all 6 walled targets",
-    _job["gen"] == _wg0 + 1 and len(_job["targets"]) == 6,
-    f"gen {_job['gen']} / {len(_job['targets'])} targets")
+chk("job carries the bumped gen and one target per walled site",
+    _job["gen"] == _wg0 + 1 and len(_job["targets"]) == len(_WS),
+    f"gen {_job['gen']} / {len(_job['targets'])} targets, {len(_WS)} sites")
 chk("target url is the real leboncoin search",
     any("leboncoin.fr/recherche?text=Fichet" in t["url"] for t in _job["targets"]))
 app._update_walled_status(); app.update()
@@ -1310,6 +1316,165 @@ for _w in _tops:
     except Exception: pass
 app._bridge_stop()
 chk("bridge stops cleanly", app._bridge is None)
+app.withdraw()
+
+
+# ---------- v8.0.3: "0 results" must say WHY ----------
+# Ferf's screenshot: the log said "Search done: Maglok -> 5 listing(s) stored"
+# and the table said "0 results", with every visible filter switched off. The
+# rows were there; something was hiding them, and nothing on screen named it.
+# "Never show again" is the worst offender because its only control lives on
+# another tab — a row hidden months ago is indistinguishable from a search
+# that found nothing, and the two need opposite responses.
+app.deiconify(); app.update()
+_c = lh.db()
+_c.execute("DELETE FROM listings")
+_c.execute("DELETE FROM hidden_listings")
+for _i in range(5):
+    _c.execute("INSERT INTO listings(lock_name,title,price,currency,site,url,"
+               "found_at) VALUES(?,?,?,?,?,?,datetime('now'))",
+               ("Maglok", "MAGLOK padlock %d" % _i, "20", "USD", "eBay",
+                "http://mag/%d" % _i))
+_c.commit(); _c.close()
+app.filter_var.set("")
+for _v in ("lockonly_var", "hide_old_var", "shipto_var", "pickup_var"):
+    if getattr(app, _v, None) is not None:
+        getattr(app, _v).set(False)
+app.site_filter_var.set("All sites")
+app.price_min_var.set(""); app.price_max_var.set("")
+app._refresh_table()
+chk("baseline: nothing hidden, so the count reads plainly",
+    app.results_count_var.get() == "5 results", app.results_count_var.get())
+
+# Hide all five the way the right-click menu does.
+lh.hide_listings(["http://mag/%d" % i for i in range(5)])
+app._refresh_table(); app.update()
+_lbl = app.results_count_var.get()
+_note = app.results_note_var.get()
+chk("the table is empty", not app.tree.get_children())
+# The explanation lives in the SELECTED LOCK column, NOT beside the word
+# RESULTS: there it grew long enough to shove the filter row off the right
+# edge of the window (Ferf, screenshot, "Can not see the rest").
+chk("the count beside RESULTS stays short", _lbl == "0 results", _lbl)
+chk("...the note says how many were stored", "0 of 5 stored" in _note, _note)
+chk("...and names 'Never show again' as what hid them",
+    "Never show again" in _note and "5 hidden" in _note, _note)
+chk("...and says where that filter's off-switch is",
+    "Locks tab" in _note, _note)
+chk("...and the note is packed into the SELECTED LOCK column",
+    app.results_note.winfo_manager() == "pack"
+    and str(app.results_note.winfo_parent()).endswith(
+        str(app.results_note.master).split(".")[-1]),
+    app.results_note.winfo_manager())
+
+# Un-hide: back to a plain count, no leftover explanation.
+lh.clear_hidden()
+app._refresh_table(); app.update()
+chk("clearing the hidden list restores every row",
+    len(app.tree.get_children()) == 5, app.results_count_var.get())
+chk("...and the count goes back to plain", app.results_count_var.get() == "5 results",
+    app.results_count_var.get())
+chk("...and the note disappears entirely, leaving no gap",
+    app.results_note_var.get() == ""
+    and app.results_note.winfo_manager() == "",
+    app.results_note.winfo_manager())
+
+# Each filter names ITSELF, so the note points at the control to undo.
+app.filter_var.set("Abloy")
+app._refresh_table()
+chk("the Filter box names itself when it hides rows",
+    "the Filter box" in app.results_note_var.get(), app.results_note_var.get())
+chk("...and only 'Never show again' sends you to the Locks tab",
+    "Locks tab" not in app.results_note_var.get(), app.results_note_var.get())
+app.filter_var.set("")
+
+if getattr(app, "lockonly_var", None) is not None:
+    _c = lh.db()
+    _c.execute("INSERT INTO listings(lock_name,title,price,currency,site,url,"
+               "found_at) VALUES(?,?,?,?,?,?,datetime('now'))",
+               ("Maglok", "Maglok t-shirt", "9", "USD", "Etsy", "http://mag/9"))
+    _c.commit(); _c.close()
+    app.lockonly_var.set(True)
+    app._refresh_table()
+    chk("'Lock results only' names itself too",
+        "Lock results only" in app.results_note_var.get(),
+        app.results_note_var.get())
+    app.lockonly_var.set(False)
+
+# Two filters at once must PARTITION the rows, never double-count: a row both
+# would have hidden belongs to the first one that did.
+lh.hide_listings(["http://mag/0", "http://mag/1"])
+app.filter_var.set("Maglok")
+app._refresh_table()
+_lbl = app.results_note_var.get()
+_nums = [int(x) for x in re.findall(r"(\d+) hidden", _lbl)]
+_m = re.search(r"(\d+) of (\d+)", _lbl)
+_shown, _tot = int(_m.group(1)), int(_m.group(2))
+chk("the hidden counts add up to exactly what is missing",
+    _shown + sum(_nums) == _tot,
+    "%s -> shown %d + hidden %s vs %d" % (_lbl, _shown, _nums, _tot))
+app.filter_var.set("")
+lh.clear_hidden()
+_c = lh.db(); _c.execute("DELETE FROM listings"); _c.commit(); _c.close()
+app._refresh_table()
+chk("a genuinely empty table still just says '0 results'",
+    app.results_count_var.get() == "0 results", app.results_count_var.get())
+chk("...with no explanation attached to it",
+    app.results_note_var.get() == "", app.results_note_var.get())
+app.withdraw()
+
+
+# ---------- v8.0.3: the phone link offers ONE address ----------
+# It used to show two — the numeric one and http://lockhunter.local:<port> —
+# and the instructions had to explain that the second silently does not work
+# on Android. Two addresses for one thing, one of which fails on half the
+# phones, is a choice nobody should be asked to make (Ferf: "its confusing to
+# have two in the phone link"). The mDNS responder still runs, so anyone who
+# already put the name on their home screen keeps working; it is simply not
+# offered as an option any more.
+app.deiconify(); app.update()
+app._phone_setup_dialog(); app.update()
+_pw = [w for w in app.winfo_children() if isinstance(w, lh.tk.Toplevel)][-1]
+def _walk(w):
+    yield w
+    try:
+        kids = w.winfo_children()
+    except Exception:
+        kids = []
+    for k in kids:
+        for sub in _walk(k):
+            yield sub
+
+
+_labels, _entries = [], []
+for _w in _walk(_pw):
+    try:
+        _labels.append(str(_w.cget("text")))
+    except Exception:
+        pass
+    if isinstance(_w, lh.tk.Entry):
+        try:
+            _entries.append(_w.get())
+        except Exception:
+            pass
+_blob = " | ".join(_labels + _entries)
+chk("the phone dialog opens", bool(_labels))
+chk("no lockhunter.local anywhere in it — field, label or instructions",
+    "lockhunter.local" not in _blob, _blob[:400])
+chk("...and the 'or (name)' row is gone",
+    not any("or (name)" in t for t in _labels), _labels)
+chk("the numeric address is still offered",
+    any(re.match(r"http://[\d.]+:\d+/#t=", e) or "<your-PC-IP>" in e
+        for e in _entries), _entries)
+chk("...exactly one address field, plus the pairing code",
+    len([e for e in _entries if e.startswith("http://")]) == 1, _entries)
+chk("the instructions no longer explain which phone gets which address",
+    not any("Android cannot look up" in t for t in _labels))
+chk("...but still say the two must share a Wi-Fi",
+    any("SAME Wi-Fi" in t for t in _labels))
+for _w in [w for w in app.winfo_children() if isinstance(w, lh.tk.Toplevel)]:
+    try: _w.destroy()
+    except Exception: pass
 app.withdraw()
 
 

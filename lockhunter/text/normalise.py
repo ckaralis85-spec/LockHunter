@@ -147,6 +147,29 @@ _BRAND_ALIASES = [
     {"corbin russwin", "corbin", "russwin"},
     {"abloy protec", "abloy protec2", "protec2", "protec 2"},
     {"emhart", "emha"},
+    # DO NOT add {"maglok", "magic lock"} here. It was added in v8.0.3 and
+    # taken straight back out, and the reasoning that put it in was sound
+    # right up to the point where it met a marketplace.
+    #
+    # The reasoning: jp.mercari.com/item/m52283696831 is "Toyo Tetsusen Kogyo
+    # Magic Lock DOM-500K" — a magnetic knob lock with no keyhole, the LPU
+    # catalogue's Maglok down to the mechanism — and the word "maglok" is
+    # nowhere in its text, only on the box in the photo. So teach the app that
+    # the two names mean the same lock.
+    #
+    # What actually happened: "magic lock" is a MAGIC TRICK. eBay answered the
+    # query with 120 rows and the search went from 5 results to 12, the new
+    # seven being "Vintage Toysmith Magic Lock Box Pocket Magic Tricks",
+    # "Magic Lock Box By James Israel Van Epps", a gun case and a chastity
+    # cage. Every one of them a correct token match, and every one of them
+    # past "Lock results only" too, because "Magic Lock Box" contains the word
+    # lock. This is the Keil lesson in a second language: an alias is only
+    # safe when the phrase means the lock and nothing else. One real listing
+    # on a Japanese site does not buy seven junk ones on eBay.
+    #
+    # If this is ever worth another try, it needs a phrase that cannot mean a
+    # party trick — "toyo magic lock", or the model number DOM-500K, which the
+    # LPU catalogue does not carry for this lock.
 ]
 
 _ALIAS_INDEX = {}

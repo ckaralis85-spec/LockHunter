@@ -133,6 +133,69 @@ def open_url(url):
         log(f"Could not open {url}: {e}")
         return False
 
+
+def open_local_file(path):
+    """Open a file THIS APP just wrote, using the OS file association.
+
+    v8.0.3. open_url refuses anything that is not http(s) — correct for a URL
+    that arrived from a marketplace listing, and the reason the scrub gallery
+    stopped opening in v8.0.2: it is a file:// link, so open_url logged
+    "Refused to open a non-web link" and returned False, and the caller
+    ignored the return value. No dialog, no browser, nothing. The four
+    "Open the file now?" export paths had the same fallback and were broken
+    the same way anywhere os.startfile does not exist.
+
+    The scheme guard was never the right tool here. It exists to stop a
+    hostile string from a web page reaching ShellExecute; a path this app
+    computed, or one the user just picked in a Save dialog, is neither. So
+    this is a separate door with its own, narrower rules:
+
+      * it must be a real, existing FILE on this machine — not a URL, not a
+        directory, not a registered protocol handler;
+      * UNC paths are refused outright (\\server\share\...), because that
+        is the one local-looking string that makes ShellExecute reach the
+        network, and nothing this app writes lives there;
+      * it goes to the OS file association, never to a browser — an .xlsx
+        should land in Excel, and it keeps open_url the estate's single
+        browser launcher, which audit_fixes_test pins by location.
+
+    Returns True only when the opener was actually invoked, so callers can
+    stop pretending a refused open succeeded."""
+    p = str(path or "").strip()
+    if not p:
+        log("Refused to open an empty file path")
+        return False
+    if p.startswith("\\\\") or p.startswith("//"):
+        log(f"Refused to open a network path: {p[:120]!r}")
+        return False
+    try:
+        full = os.path.realpath(os.path.abspath(p))
+    except Exception as e:
+        log(f"Could not resolve {p[:120]!r}: {e}")
+        return False
+    if not os.path.isfile(full):
+        log(f"Refused to open, not a file on this machine: {full[:120]!r}")
+        return False
+    try:
+        _leave_bundle_dir()
+    except Exception:
+        pass
+    try:
+        starter = getattr(os, "startfile", None)
+        if starter is not None:              # Windows
+            starter(full)
+        else:                                # macOS / Linux
+            import subprocess
+            opener = "open" if sys.platform == "darwin" else "xdg-open"
+            subprocess.Popen([opener, full],
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+        return True
+    except Exception as e:
+        log(f"Could not open {full[:120]!r}: {e}")
+        return False
+
+
 def _refresh_stable_icons():
     """Keep the STABLE icon copies under ~/.lockhunter/assets in sync with the
     icons this build ships, and maintain a CONTENT-HASHED copy of the .ico

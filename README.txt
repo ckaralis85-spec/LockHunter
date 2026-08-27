@@ -2,10 +2,10 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v8.0.2         (lock_hunter.py)
+ Desktop app  : Lock Hunter v8.0.3         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
- Chrome add-on: Walled Sites Companion 1.0.0 (chrome-extension\)
- This README  : 2026-08-20
+ Chrome add-on: Walled Sites Companion 1.0.1 (chrome-extension\)
+ This README  : 2026-08-25
  Source + releases: https://github.com/ckaralis85-spec/LockHunter
 
  Other documents in this zip (both the source zip and the
@@ -39,7 +39,7 @@
 ------------------------------------------------------------
 
 Lock Hunter is a Windows desktop app for lock collectors. It
-finds locks for sale across eBay, the LPU Lock Bazaar and 48
+finds locks for sale across eBay, the LPU Lock Bazaar and 46
 national marketplaces in 30+ countries, all searched at the
 same time, and it is built around the official LPU
 (Lockpickers United) belt catalog from lpubelts.com: every
@@ -274,21 +274,23 @@ THE SEARCH CARD ("SEARCH A LOCK")
   WHAT ONE SEARCH DOES. The LPU Lock Bazaar feed is read
   first (its rows always sit at the top of the table). Then,
   all at the same time: eBay (a direct page search; the eBay
-  API too if the developer keys are set), and 48 marketplaces
+  API too if the developer keys are set), and 46 marketplaces
   in their own languages - Catawiki, Leboncoin, Kleinanzeigen,
   Delcampe, Ricardo, Marktplaats, Tradera, Subito, Blocket,
   Willhaben, Etsy, 2dehands, Buyee, Yahoo Auctions JP, Mercari
   JP, Tori.fi, Huuto.net, Gumtree UK, Gumtree AU, Wallapop,
   Milanuncios, Finn.no, ShopGoodwill, GovDeals, LiveAuctioneers,
-  Yad2, Avito, Taobao, Bland.is, DoneDeal, DBA.dk, Osta.ee,
-  SS.com, Skelbiu, Kufar, Bazos (CZ and SK), Jofogas, Njuskalo,
+  Yad2, Avito, Taobao, Bland.is, DBA.dk, Osta.ee,
+  SS.com, Kufar, Bazos (CZ and SK), Jofogas, Njuskalo,
   KupujemProdajem, Maltapark, Sahibinden, Bazaraki, Allegro,
   Mercado Libre, Vinted, Trade Me and OLX (in-app texts round
   this to "~46"). Then Facebook and/or the AI search if ticked.
-  Six of the sites (Leboncoin, Etsy, Allegro, DoneDeal, Gumtree
-  AU, Skelbiu) wall off automated searches; they answer only
-  through the optional Chrome extension (section 10) and are
-  otherwise simply empty. Lock names are expanded (aliases,
+  Five of the sites (Leboncoin, Etsy, Allegro, Gumtree AU and
+  Mercari JP) answer only through the optional Chrome
+  extension (section 10) and are otherwise simply empty. The
+  first four wall off automated searches outright; Mercari
+  answers every search with HTTP 200 and nothing readable in
+  it, which comes to the same thing. Lock names are expanded (aliases,
   part numbers, "the same lock in three spellings"), matches
   are accepted from the title OR the description, dead/ended
   links are verified and dropped, and the whole result set
@@ -487,16 +489,29 @@ A two-way trade check with any collector - just their link.
 
   Paste the other collector's lpubelts.com profile link
   (https://lpubelts.com/#/profile/<their-id>...) and press
-  "Compare". You get TWO groups: locks THEY own that are on
-  YOUR wishlist, and locks YOU own that are on THEIR wishlist
-  - everything you need to build a trade offer, with belts
-  (Black tiers included). Sort by Lock or Belt; DOUBLE-CLICK
-  a lock (or right-click -> Open LPU page) to see it on
-  lpubelts.com. "Export" offers Copy to clipboard, Save as
-  CSV..., Save as Excel... (columns: Lock name, Belt, Who has
-  it). Don't have someone's link? "LPU profile search" opens
-  the LPU locks leaderboard - find the collector, open their
-  profile, copy the address bar.
+  "Compare". You get TWO groups: their locks, and locks YOU
+  own that are on THEIR wishlist - everything you need to
+  build a trade offer, with belts (Black tiers included).
+
+  "Show:" picks what their group lists:
+    - Their locks on my wishlist - the trade view: only the
+      ones you had already flagged as wanted.
+    - Their locks I don't own - everything of theirs you are
+      missing, wishlisted or not. Good for browsing a big
+      collection for things you didn't know existed.
+  Locks you ALREADY own never appear in either. Your own
+  group is the same in both. Both views come out of the one
+  answer, so switching is instant and never re-reads their
+  profile, and the choice is remembered next time.
+
+  Sort by Lock or Belt; DOUBLE-CLICK a lock (or right-click
+  -> Open LPU page) to see it on lpubelts.com. "Export"
+  offers Copy to clipboard, Save as CSV..., Save as Excel...
+  (columns: Lock name, Belt, Who has it, On my wishlist) and
+  exports the view you are looking at. Don't have someone's
+  link? "LPU profile search" opens the LPU locks leaderboard
+  - find the collector, open their profile, copy the address
+  bar.
 
   How it reads them: the member id is pulled out of the link
   and LPU's profile service is asked for that member's Owned
@@ -551,8 +566,7 @@ PHONE LINK  (Settings... -> Phone link)  - PHONE-LIVE-SEARCH.md
   Tick "Phone link on this Wi-Fi", press "Set up..." and open
   the shown address on your phone (same Wi-Fi), enter the
   pairing code once, add it to the home screen. iPhone and
-  Android both work; on Android use the numeric address, as
-  Android cannot look up the lockhunter.local name. Your phone can
+  Android both work, from the same address. Your phone can
   then run live searches (single lock, your PC's priority
   list, batch hunts of the priority list or wishlist) with the
   PC doing the work and the results coming back with photos,
@@ -584,8 +598,9 @@ PHOTO SCRUB  (Search tab, "Photo scrub:" row)  - PHOTO-SCRUB.md
 
 WALLED SITES - CHROME EXTENSION  (Settings...)  - see
   chrome-extension\README-INSTALL.md
-  Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU and Skelbiu
-  block automated searches. The optional companion extension
+  Leboncoin, Etsy, Allegro, Gumtree AU and Mercari JP
+  block automated searches (Mercari answers, but with nothing
+  a reader can use). The optional companion extension
   runs those searches inside your own Chrome and drops the
   listings into the results like any other site. WHERE THE
   FOLDER IS: chrome-extension\ sits next to this README in
@@ -773,7 +788,7 @@ touches your collection.
 
 RUN FROM SOURCE - see section 2 B. The program is
 lock_hunter.py PLUS the lockhunter\ folder beside it, WITH all
-of its sub-folders (v8.0.2 moved most of the program in there;
+of its sub-folders (v8.0.3 moved most of the program in there;
 lock_hunter.py is now the window and the entry point) - keep
 them together, the .py alone will not run. lockhunter_phone.html is the phone page it serves;
 assets\ holds the icons; chrome-extension\ is the Chrome
@@ -818,7 +833,280 @@ label unique - the site-health tracking keys on it.
  15. WHAT'S NEW
 ------------------------------------------------------------
 
-v8.0.2 (desktop) + phone page v1.9.0 - 2026-08-20
+v8.0.3 (desktop) + phone page v1.9.0 - 2026-08-25
+
+  (8.0.1 and 8.0.2 were prepared but never released, so
+  everything below is new since 8.0.0.)
+
+  "Open gallery" opens again. From v8.0.2 it did nothing
+  at all - no browser, no error, nothing. That release
+  taught the link opener to refuse anything that is not a
+  normal web address, so a lock listing could never talk
+  the browser into running something local. The gallery is
+  a page Lock Hunter writes on your own machine, so it got
+  refused along with everything else, and because the
+  refusal was not an error nothing was shown to say so.
+  There are now two doors: web links still go through the
+  strict one, and files Lock Hunter itself wrote open with
+  whatever program you normally use for them - so a saved
+  spreadsheet lands in Excel instead of a browser tab. If
+  an open ever fails now it says so and tells you where
+  the file is.
+
+  Results from the browser extension are checked against
+  the lock name now. The six sites that answer through the
+  Chrome extension were the only ones whose listings went
+  into your table WITHOUT being checked against the lock
+  you searched for - every other site parses a page, keeps
+  the rows whose title names the lock, and throws the rest
+  away. So a hunt for "abloy 260" could come back with a
+  Cliq Go cylinder and a LOB combination lock sitting under
+  it, and Gumtree Australia's default page - the same 32
+  listings no matter what you searched - went in whole.
+  "Locks only" did not save you from it: that filter asks
+  "is this a lock", not "is this THE lock". Both filters
+  run now, and the status line tells you what was dropped:
+  "Allegro - 64 listing(s) (12 new, 52 didn't match)".
+
+  A site that keeps answering strangely is left alone. A
+  batch hunt already drops a site that refuses twice in a
+  row. But some sites answer with something that is neither
+  a refusal nor a result - Gumtree UK returns a made-up
+  "247", Buyee an empty "202" - and those were not on the
+  list, so they were asked once per lock for the whole
+  hunt. They now get dropped after ten in a row. Ten, not
+  two, because a few sites answer a no-results search with
+  "404" and one of them alternates: any single real answer
+  clears the count, so a site that still works is never
+  dropped.
+
+  One-word lock names stop dragging in the world. "Keil" is
+  a lock maker; it is also the German word for wedge. One
+  hunt came back with 331 wedges, wedge cushions and canvas
+  stretchers out of 387 results - every one of them a
+  correct match on the word. A name with a model number
+  ("Abloy 260") has something to hold on to; a single plain
+  word does not, so for those - and only those - the
+  listing has to read like a lock as well. This is not the
+  "Lock results only" box, which still shows and hides what
+  was already collected.
+
+  ...and that rule then went too far, so it now counts
+  first. "Maglok" is one plain word too - and it is a word
+  in no language at all, so every title carrying it is
+  evidence. Titles like "MAGLOK", "Vintage Maglok" and
+  "Maglok 3005" were being thrown away for lacking wording
+  they had no reason to carry, on a lock you own, without a
+  word in the log. Keil and Maglok cannot be told apart by
+  the title. What tells them apart is how MANY: an ordinary
+  word fills a marketplace's first page, a coined brand name
+  returns a handful. So the rule now applies per site and
+  only above a flood mark - a few matches are kept, a page
+  full are dropped - and when it does drop them the log says
+  which site and how many. Keeping some junk is undoable
+  with one checkbox; losing a real listing is not.
+
+  Two adapters fixed from the first live site check.
+  Maltapark had moved its listing id out of the query
+  string and into the path (?adid=123 became
+  /item/details/123), so a search page with 73 listings on
+  it read as zero. Bazos asked for a relative link and the
+  page has none - its cross-category search links straight
+  out to the category subdomains (pc.bazos.cz,
+  sport.bazos.cz), absolute. Both now read what the page
+  actually contains, and neither mistakes a category or
+  section link for a listing.
+
+  MAGLOK is what is printed on the box. The listings call it
+  something else. The Mercari listing that started all of
+  this is titled "Toyo Tetsusen Kogyo Magic Lock DOM-500K" -
+  a magnetic knob lock with no keyhole, which is the
+  catalogue's Maglok down to the mechanism - and the word
+  "maglok" appears nowhere in its text. It is on the box, in
+  the photograph. So Mercari was right to say it had no
+  matching products, and the matcher was right to reject the
+  title. Nothing was broken.
+
+  Teaching it that "Magic Lock" means Maglok was tried, and
+  undone the same day. "Magic lock" is a magic trick. eBay
+  answered with 120 rows and one search went from 5 results
+  to 12 - pocket magic boxes, a wooden puzzle, a gun case, a
+  chastity cage - every one a correct match on the words,
+  and every one past "Lock results only" too, because "Magic
+  Lock Box" contains the word lock. Seven pieces of junk is
+  not worth one listing on a Japanese site. The alias is
+  gone and the reason is written where the next person will
+  find it.
+
+  The phone link shows ONE address. It used to offer the
+  numeric one and http://lockhunter.local:8761 side by side,
+  with a paragraph explaining that the second silently does
+  not work on Android. Two addresses for one thing, one of
+  which fails on half the phones, is a choice you should
+  never have been asked to make. The numeric address works
+  everywhere and is now the only one shown. If you already
+  added the lockhunter.local form to your home screen it
+  keeps working - the name is still answered, it is just no
+  longer offered.
+
+  The results count says less, and the SELECTED LOCK panel
+  says more. "0 of 7 stored - 7 hidden by 'Never show
+  again'" was correct but it sat beside the word RESULTS and
+  pushed the filter row off the right edge of the window.
+  The count is a count again; the explanation moved to the
+  left-hand panel under "Open Lock Bazaar", where there is
+  room for it to wrap, and it names the Locks tab when the
+  hidden list is what did it.
+
+  Mercari JP is not broken, and has been taken back off the
+  extension. The site check answered the question two rounds
+  of guessing could not: it replies in Japanese that there
+  are no matching products - to "padlock" and to "Maglok"
+  alike. It is answering correctly, so a browser tab per
+  lock bought the same empty answer, which is what got
+  DoneDeal and Skelbiu removed. The extension is back to
+  four sites. Update it in Chrome (chrome://extensions,
+  Reload on Lock Hunter Companion).
+
+  Fourteen other sites cannot be read by any parser at all -
+  six show a captcha or consent wall and eight draw their
+  listings with JavaScript after the page arrives - and the
+  report names every one, so putting a site on the extension
+  is now a decision with evidence behind it.
+
+  One thing the site check cannot tell you from a single
+  search: a site with NO results, that does not say so in
+  words the checker knows, looks exactly like a site whose
+  page is empty for any other reason. The report says so at
+  the bottom. Re-run with a word that has results
+  everywhere ("padlock") and anything that answers is fine.
+
+  "0 results" now says why. A search could store listings
+  and show none of them, because every display filter is
+  reversible and one of them - the right-click "Never show
+  again" - has no control anywhere near the results table.
+  "0 results" under a log line reading "5 listing(s) stored"
+  was a dead end. The count now reads "0 of 5 stored - 5
+  hidden by 'Never show again'", naming whichever filter
+  did it (the Filter box, Lock results only, older than 6
+  months, the price range, the site filter, ships-to-me,
+  pickup-only). Clear the hides with the button on the
+  Locks tab.
+
+  Safe locks are no longer counted as locks you own. If
+  your lpubelts profile has any, Lock Hunter was adding
+  them to your owned total - so the header said 670 where
+  lpubelts.com said 668. LPU keeps safes on their own
+  track, with their own list of models that Lock Hunter
+  does not download, so those entries had no name, no belt
+  and no page: they could not be shown on the Locks tab,
+  did not count towards a belt, were skipped by Compare,
+  and could not be searched for. They only moved the
+  number. Your owned count now matches lpubelts exactly.
+  Nothing to clean up - the next "Update profile" rewrites
+  the list and they drop out. The phone page does the same.
+
+  DoneDeal and Skelbiu are gone. They returned nothing at
+  all on every search of a recent 56-lock hunt - refused
+  outright when asked directly, and empty through the
+  browser extension, which was their only other route. That
+  is one wasted request and one wasted browser tab per lock
+  each. The search now covers 46 marketplaces. Skelbiu stays
+  in the nightly photo scrub, which reads it a different way
+  and still gets pages back.
+
+  Mercari JP was added to the extension, for the opposite
+  reason. It is not refusing us: it answers HTTP 200 on
+  every search, and no reader gets a single row out of it -
+  56 locks across two hunts, no exceptions. A site that is
+  up and talking but unreadable is exactly what a real
+  browser fixes, whatever the cause turns out to be. The
+  extension now covers five sites (Leboncoin, Etsy, Allegro,
+  Gumtree AU, Mercari JP), still capped at 25 locks a hunt,
+  so it opens fewer tabs than the six it started with.
+  Update the extension in Chrome to pick this up - it needs
+  a new site permission and will not read Mercari without
+  it (chrome://extensions, Reload on Lock Hunter Companion).
+
+  When a walled site comes back empty it now says why.
+  "0 listing(s)" is also what a genuinely empty search
+  looks like, so there was no way to tell a site that had
+  changed its layout from one that was refusing us. The log
+  now adds what the page held: "0 listing(s) - page had 412
+  links, 9k chars" points at a layout change, while a short
+  page or "sign-in/consent wording" points at a block.
+
+  The browser extension stops when Lock Hunter does. A
+  batch hunt hands the extension up to a hundred pages to
+  open (25 locks across its four sites), which takes longer
+  than the hunt itself. Nothing ever told it to stop: if
+  you closed Lock Hunter, it carried on opening tabs for
+  another quarter of an hour, and starting a second hunt
+  left the first one running as well. It now checks, in
+  between tabs, that the program is still there and still
+  wants that hunt - and stops the moment either is untrue.
+  UPDATE THE EXTENSION for this one: Chrome → Extensions →
+  Reload on Lock Hunter Companion (it becomes 1.0.1).
+
+  "Open log" was broken the same way as the gallery and is
+  fixed too. It
+  hands over a plain Windows file path rather than a web
+  address, so the same rule refused it and the button did
+  nothing. Every place in the program that opens something
+  has now been checked one by one - there are eighteen,
+  six of them open a file rather than a web page, and all
+  six go through the file opener now. A test walks that
+  list on every run and fails the build if a new one ever
+  points the wrong way.
+
+  The same click was also quietly throwing away your
+  finds. Opening the gallery marks it "seen", which is
+  what lets the next scrub clear out the old photos - and
+  it was marking it seen even when nothing had opened. So
+  a night's finds could be deleted by the next run without
+  anyone ever having looked at them. It only counts as
+  seen now if the gallery actually opened. The same
+  problem affected "Open the file now?" after an export on
+  Mac and Linux; that is fixed too.
+
+  Compare can now show you everything a collector owns
+  that you do not - not just the overlap with your wish
+  list. "Show:" above the table picks between the two:
+    - Their locks on my wishlist - the trade view, and
+      what Compare has always done.
+    - Their locks I don't own - the whole of their
+      collection minus yours, whether or not you had
+      thought to wishlist it. Useful for browsing a big
+      collector for things you did not know existed.
+  Locks you already own never appear in either. The second
+  group - locks YOU own that are on THEIR wish list - is
+  the same in both, because that is your half of a trade.
+  Switching between the two is instant and does not read
+  their profile again: both views come out of the one
+  answer Compare already has, so you can flip back and
+  forth as often as you like without another request to
+  LPU. Your choice is remembered, and Export gives you
+  whatever you are looking at, with a new "On my wishlist"
+  column so the wider list still tells you which ones you
+  actually wanted. The phone's Compare has the same two
+  buttons and behaves the same way.
+
+  The phone stopped hiding the profile box. On a phone
+  paired to your PC, the first-run card opened and then
+  shut itself about three-quarters of a second later - the
+  moment the PC answered and your collection loaded - so
+  there was no time to type a profile link into it. Using
+  "Clear local data" to start over hit the same wall: the
+  address still carries the pairing code, so the phone
+  re-paired on reload and the card closed again. The card
+  now says what it loaded and waits for you: "Continue"
+  keeps the profile your PC uses, or you can paste a
+  different one. On the Collection tab, "use a different
+  profile" is a proper button instead of a line of small
+  print. Reported on Android; it happened on iPhone too -
+  a phone that already has a profile never sees the card
+  at all, which is why an iPhone set up months ago never
+  ran into it.
 
   Wishlist and priority hunts now look past page one.
   Marketplace search pages are sorted by relevance or how
@@ -1085,7 +1373,7 @@ v7.0.2 (desktop) + phone page v1.8.3 - 2026-08-18 - bug update
     by site), and if it hides everything the screen now says
     so instead of "Nothing yet…". "Newest first" really uses
     the listing date now, inside each group - only a couple of
-    the 48 marketplaces publish one, so sorting the whole list
+    the 46 marketplaces publish one, so sorting the whole list
     by it would push a months-old ad from those sites above
     everything found today, and above the Lock Bazaar. Groups
     stay in the PC's order; undated listings keep it too.
@@ -1257,7 +1545,7 @@ v6.2.11 (desktop) + phone page v1.8.0 - 2026-08-17
     collection read as such.
   * This README rewritten from the code; the other guides
     corrected (Settings lives on the Search tab; the phone
-    runs the same 48-site sweep as the desktop; Vinted scrub
+    runs the same 46-site sweep as the desktop; Vinted scrub
     uses "hänglås" only; the extension is set up in
     Settings...; first-run and tray notes in HOW-TO-INSTALL).
 

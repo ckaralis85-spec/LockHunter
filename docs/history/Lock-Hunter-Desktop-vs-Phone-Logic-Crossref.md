@@ -61,7 +61,7 @@ These match the desktop for all realistic inputs (quoted both sides, checked edg
 | LPU slug | `lpuSlug` | `_lpu_slug` | ASCII-alnum kept, space/`/`→`_`, everything else dropped |
 | Catalog mapping | `mapCatalog` | `_sync_from_lpu_dataset` loop | All 7 shared fields identical (incl. the `0`-owner-count preservation and the thumbnail→fullsize→http-guard image pick) |
 | Firestore value decode | `fsValue`/`decodeFields` | `_fs_value` | Same 6 value types; both fall through to null on timestamp/reference/null types |
-| Profile → own/wish/anon | `profileFromFields` | `import_lpu_profile` / `_profile_from_fields` | Owned = `own`+`safelocksOwn`; wishlist = `wishlist`; anon = `privacyAnonymous` |
+| Profile → own/wish/anon | `profileFromFields` | `import_lpu_profile` / `_profile_from_fields` | Owned = `own` (v8.0.3: `safelocksOwn` is ignored on BOTH sides — LPU keeps safes on a separate track whose dataset Lock Hunter does not sync); wishlist = `wishlist`; anon = `privacyAnonymous` |
 | Leaderboard parse + rank | `parseLeaderboard`/`rankLeaders` | `fetch_leaderboard`/`load_top_owners` | Same 6 wrapper keys, same filter (`privacyNoLeaderboard`, own>0), same own-desc sort |
 | Compare trade math | `runCompare` core | `_compare_worker` | **theyHave = their-owned ∩ your-wishlist; youHave = your-owned ∩ their-wishlist** — identical, and both drop ids not in your catalog |
 | Bazaar snapshot key | `bzEntryKey` | `_bazaar_entry_key` | Exact port (url→`u:`, else `c:seller|lock|price-digits`) |

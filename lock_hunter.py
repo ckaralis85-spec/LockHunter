@@ -345,7 +345,8 @@ try:
         _ebay_zero_results, _fb_extract, _fb_markets_for, _fb_photo,
         _fb_session, _fb_walk_listings, _flatten_bazaar_entries,
         _generic_probe, _lbc_fetch, _lbc_reset_session, _parse_2dehands,
-        batch_block_arm, batch_block_disarm, batch_block_dropped,
+        batch_block_arm, batch_block_disarm, batch_block_drop_reason,
+        batch_block_dropped,
         _parse_avito, _parse_blocket, _parse_buyee, _parse_catawiki,
         _parse_delcampe, _parse_ebay_api_items, _parse_ebay_search,
         _parse_ebay_search_diag, _parse_ebay_search_loose,
@@ -364,7 +365,7 @@ try:
         search_bazaraki_direct, search_bazos_cz_direct,
         search_bazos_sk_direct, search_bland_direct, search_blocket_direct,
         search_buyee_direct, search_catawiki_direct, search_dba_direct,
-        search_delcampe_direct, search_donedeal_direct, search_ebay_api,
+        search_delcampe_direct, search_ebay_api,
         search_ebay_direct, search_etsy_direct, search_facebook_marketplace,
         search_finn_direct, search_govdeals_direct, search_gumtree_au_direct,
         search_gumtree_uk_direct, search_huuto_direct, search_jofogas_direct,
@@ -375,7 +376,7 @@ try:
         search_mercari_jp_direct, search_milanuncios_direct,
         search_njuskalo_direct, search_olx_direct, search_osta_direct,
         search_ricardo_direct, search_sahibinden_direct,
-        search_shopgoodwill_direct, search_skelbiu_direct,
+        search_shopgoodwill_direct,
         search_sscom_direct, search_subito_direct, search_taobao_direct,
         search_tori_direct, search_trademe_direct, search_tradera_direct,
         search_vinted_direct, search_wallapop_direct, search_willhaben_direct,
@@ -408,12 +409,14 @@ try:
     )
     from lockhunter.phone.server import _PhoneServer      # noqa: E402
     from lockhunter.walled.bridge import (                # noqa: E402
-        _WALLED_HUNT_CAP, _WALLED_SEARCHES, _WalledBridge, _walled_targets,
+        _WALLED_HUNT_CAP, _WALLED_SEARCHES, _WalledBridge,
+        _walled_sites_phrase, _walled_targets,
     )
     from lockhunter.belts import (                # noqa: E402
         BELT_RANK, CANONICAL_BELTS, _BELT_COLORS, _UNRANKED_GREY,
         _belt_bar_color, _belt_rank, _belt_swatch_color, _canonical_belt,
-        _compare_display_row, _disp_belt, _lock_id_from_page, _rarity_stars,
+        _compare_display_row, _compare_filter, _compare_mode_ok, _disp_belt,
+        _lock_id_from_page, _rarity_stars, COMPARE_MODES, COMPARE_MODE_DEFAULT,
     )
     from lockhunter.catalog import (                # noqa: E402
         LPU_DATASET_URLS, LPU_OWNERCOUNT_URLS, _CATALOG_PRUNE_FLOOR,
@@ -446,7 +449,7 @@ try:
         _leave_bundle_dir, _refresh_desktop_shortcuts, _refresh_stable_icons,
         _single_instance_acquire, _single_instance_serve,
         _single_instance_signal, _single_knock, _sweep_stale_bundle_dirs,
-        open_url,
+        open_local_file, open_url,
     )
     from lockhunter.search.ai import (                # noqa: E402
         API_URL, API_VERSION, COUNTRY_MARKETS, GLOBAL_MARKET_URLS,
@@ -2255,6 +2258,16 @@ class LockHunter(tk.Tk):
                   background=[("active", self.C_PANEL)],
                   indicatorcolor=[("selected", self.C_ACCENT), ("!selected", self.C_FIELD)],
                   foreground=[("active", self.C_ACCENT)])
+        # v8.0.2: the Compare view toggles. Radio, not check, because the two
+        # views are mutually exclusive — "on my wishlist" is a strict subset
+        # of "they own it, I don't". Same colours as TCheckbutton so the two
+        # kinds of control don't look like they come from different apps.
+        style.configure("TRadiobutton", background=self.C_PANEL, foreground=self.C_TEXT,
+                        font=f_body, focuscolor=self.C_PANEL)
+        style.map("TRadiobutton",
+                  background=[("active", self.C_PANEL)],
+                  indicatorcolor=[("selected", self.C_ACCENT), ("!selected", self.C_FIELD)],
+                  foreground=[("active", self.C_ACCENT)])
         # inputs: flat, padded, subtle border that turns amber on focus
         style.configure("TEntry", fieldbackground=self.C_FIELD, foreground=self.C_TEXT,
                         insertcolor=self.C_ACCENT, insertwidth=2,
@@ -3107,8 +3120,10 @@ class LockHunter(tk.Tk):
         desc.pack(fill="x", pady=(0, 10))
         tk.Label(
             desc,
-            text=("Enter someone else's LPU profile link to see which locks "
-                  "they own that are on your wishlist."),
+            text=("Enter someone else's LPU profile link, then choose what to "
+                  "show: only the locks they own that are on your wishlist, or "
+                  "every lock they own that you don't. Switching between the "
+                  "two never re-reads their profile."),
             bg=self.C_PANEL, fg=self.C_MUTE, font=("Segoe UI", 10),
             justify="left", wraplength=620).pack(side="left", anchor="w")
         # Where to FIND a profile link to paste: the LPU locks leaderboard
@@ -3136,6 +3151,24 @@ class LockHunter(tk.Tk):
         self.compare_count_var = tk.StringVar(value="")
         tk.Label(ctrl, textvariable=self.compare_count_var, bg=self.C_PANEL,
                  fg=self.C_MUTE, font=LF).pack(side="right", padx=(0, 12))
+
+        # v8.0.2: the two views. The worker keeps every lock of theirs you
+        # don't own and tags each row with whether it's on your wishlist, so
+        # both of these are a pure redraw — no network, no second LPU read.
+        self._compare_mode = _compare_mode_ok(
+            self.cfg.get("compare_mode", COMPARE_MODE_DEFAULT))
+        self.compare_mode_var = tk.StringVar(value=self._compare_mode)
+        modes = tk.Frame(body, bg=self.C_PANEL)
+        modes.pack(fill="x", pady=(0, 8))
+        tk.Label(modes, text="Show:", bg=self.C_PANEL, fg=self.C_MUTE,
+                 font=LF).pack(side="left", padx=(0, 8))
+        ttk.Radiobutton(modes, text="Their locks on my wishlist",
+                        value="wish", variable=self.compare_mode_var,
+                        command=self._set_compare_mode).pack(side="left",
+                                                             padx=(0, 14))
+        ttk.Radiobutton(modes, text="Their locks I don't own",
+                        value="notmine", variable=self.compare_mode_var,
+                        command=self._set_compare_mode).pack(side="left")
 
         self.compare_who_var = tk.StringVar(value="")
         tk.Label(body, textvariable=self.compare_who_var, bg=self.C_PANEL,
@@ -3262,17 +3295,37 @@ class LockHunter(tk.Tk):
                 "SELECT lock_id FROM my_collection WHERE status='wishlist'")}
             my_own = {r[0] for r in conn.execute(
                 "SELECT lock_id FROM my_collection WHERE status='own'")}
-            they_have = own & my_wish    # their owned locks on MY wishlist
+            # v8.0.2: keep EVERY lock of theirs you don't already own, not
+            # just the wishlist hits. The two view toggles filter these rows
+            # in place; the old code computed `own & my_wish` and threw the
+            # rest away, so "everything they own that I don't" wasn't a filter
+            # of anything kept — it was data that had already been discarded,
+            # and switching to it would have meant reading LPU a second time.
+            # Locks you ALREADY own are dropped here and never shown: neither
+            # view is about those.
+            they_side = own - my_own     # their owned locks you don't have
             you_have = my_own & wish     # MY owned locks on THEIR wishlist
             rows = []
-            wanted = they_have | you_have
+            wanted = they_side | you_have
             if wanted:
-                qmarks = ",".join("?" * len(wanted))
-                info = {r[0]: (r[1], r[2], r[3], r[4]) for r in conn.execute(
-                    f"SELECT id, name, belt, belt_full, page_url FROM locks "
-                    f"WHERE id IN ({qmarks})", tuple(wanted))}
-                for lid in they_have:
-                    r = _compare_display_row(lid, info, "they")
+                # Chunked, because `wanted` is now the size of their whole
+                # collection (hundreds of locks) rather than a handful of
+                # matches. SQLite caps host parameters per statement —
+                # 999 on builds older than 3.32 — and one oversized IN(...)
+                # would raise OperationalError for exactly the big collectors
+                # this view is most useful on.
+                info = {}
+                wanted_list = list(wanted)
+                for i in range(0, len(wanted_list), 400):
+                    part = wanted_list[i:i + 400]
+                    qmarks = ",".join("?" * len(part))
+                    for r in conn.execute(
+                            f"SELECT id, name, belt, belt_full, page_url "
+                            f"FROM locks WHERE id IN ({qmarks})", tuple(part)):
+                        info[r[0]] = (r[1], r[2], r[3], r[4])
+                for lid in they_side:
+                    r = _compare_display_row(lid, info, "they",
+                                             lid in my_wish)
                     if r is not None:
                         rows.append(r)
                 for lid in you_have:
@@ -3297,9 +3350,14 @@ class LockHunter(tk.Tk):
 
     def _render_compare(self):
         """Draw the Compare results as TWO groups — locks they own that are on
-        your wishlist, then locks you own that are on their wishlist — each
-        under a header row, honoring the current header sort within groups."""
-        rows = list(getattr(self, "_compare_rows", []))
+        your wishlist (or every lock of theirs you don't own, depending on the
+        view), then locks you own that are on their wishlist — each under a
+        header row, honoring the current header sort within groups.
+
+        v8.0.2: the view toggle is applied HERE, to rows already in memory."""
+        rows = self._compare_visible_rows()
+        wide = (getattr(self, "_compare_mode", COMPARE_MODE_DEFAULT)
+                == "notmine")
         scol, srev = getattr(self, "_compare_sort", ("name", False))
         if scol == "belt":
             keyf = lambda r: (_belt_rank(r[1]), r[1] or "",
@@ -3317,14 +3375,19 @@ class LockHunter(tk.Tk):
         you_rows = sorted([r for r in rows if r[3] == "you"],
                           key=keyf, reverse=srev)
         i = 0
+        # "They" is the fallback when the pasted link carries no ?name=, and
+        # it takes the plural — "They HAS" read like a bug.
+        has = "HAVE" if who == "They" else "HAS"
+        they_head = (f"{who} {has} \u2014 that you don't own ({len(they_rows)})"
+                     if wide else
+                     f"{who} {has} \u2014 on your wishlist ({len(they_rows)})")
         for header, group in (
-                (f"{who} HAS \u2014 on your wishlist ({len(they_rows)})",
-                 they_rows),
+                (they_head, they_rows),
                 (f"YOU HAVE \u2014 on {who}'s wishlist ({len(you_rows)})",
                  you_rows)):
             self.compare_tree.insert("", "end", values=(header, "", ""),
                                      tags=("grp",))
-            for name, belt, page, _side in group:
+            for name, belt, page, _side, _wish in group:
                 iid = self.compare_tree.insert(
                     "", "end", values=(f"    {name}", belt, ""),
                     tags=("even" if i % 2 else "odd",))
@@ -3335,15 +3398,38 @@ class LockHunter(tk.Tk):
         total = getattr(self, "_compare_total", 0)
         n1, n2 = len(they_rows), len(you_rows)
         if n1 or n2:
+            owns = "own" if who == "They" else "owns"
+            lead = (f"{who} {owns} {n1} lock(s) you don't have"
+                    if wide else
+                    f"Trade check with {who}: they have {n1} lock(s) you want")
             self.compare_who_var.set(
-                f"Trade check with {who}: they have {n1} lock(s) you want "
-                f"\u00b7 you have {n2} they want.")
+                f"{lead} \u00b7 you have {n2} they want.")
+        elif wide:
+            self.compare_who_var.set(
+                f"Nothing new: you already own every one of {who}'s "
+                f"{total} locks, and nothing you own is on their wishlist.")
         else:
             self.compare_who_var.set(
                 f"No overlap: none of {who}'s {total} owned locks are on "
                 f"your wishlist, and nothing you own is on their wishlist.")
         self.compare_count_var.set(f"{n1} + {n2} match(es)")
         self._update_compare_sort_indicator()
+
+    def _set_compare_mode(self):
+        """Switch Compare view. A REDRAW, never a re-run: the results already
+        in hand hold every lock they own that you don't, so this costs one
+        table repaint and no request to LPU or to the PC."""
+        self._compare_mode = _compare_mode_ok(self.compare_mode_var.get())
+        self.cfg["compare_mode"] = self._compare_mode
+        save_cfg(self.cfg)
+        self._render_compare()
+
+    def _compare_visible_rows(self):
+        """The rows the current view shows. ONE source of truth for the table
+        and for every export, so what you save is what you're looking at."""
+        return _compare_filter(getattr(self, "_compare_rows", []),
+                               getattr(self, "_compare_mode",
+                                       COMPARE_MODE_DEFAULT))
 
     def _sort_compare(self, col):
         cur_col, rev = getattr(self, "_compare_sort", ("name", False))
@@ -3371,7 +3457,7 @@ class LockHunter(tk.Tk):
     def _compare_export_choose(self):
         """Ask how to export the current Compare results: copy to clipboard,
         save as CSV, or save as Excel."""
-        rows = getattr(self, "_compare_rows", [])
+        rows = self._compare_visible_rows()
         who = getattr(self, "_compare_who", "") or "them"
         if not rows:
             messagebox.showinfo(
@@ -3392,8 +3478,8 @@ class LockHunter(tk.Tk):
                  fg=self.C_ACCENT, font=("Segoe UI Semibold", 13)).pack(
                      anchor="w", padx=20, pady=(18, 2))
         tk.Label(win,
-                 text=(f"{len(rows)} matching lock(s) between you and "
-                       f"{who} (both directions). Choose a format:"),
+                 text=(f"{len(rows)} lock(s) in the view you're looking at "
+                       f"(you and {who}, both directions). Choose a format:"),
                  bg=self.C_PANEL, fg=self.C_TEXT, font=("Segoe UI", 10),
                  justify="left", wraplength=360, anchor="w").pack(
                      anchor="w", padx=20)
@@ -3419,11 +3505,16 @@ class LockHunter(tk.Tk):
         """(headers, rows) for text export — lock name, belt, and which side
         of the trade has it (no link, per request)."""
         who = getattr(self, "_compare_who", "") or "They"
-        headers = ["Lock name", "Belt", "Who has it"]
+        headers = ["Lock name", "Belt", "Who has it", "On my wishlist"]
         out = []
-        for name, belt, page, side in getattr(self, "_compare_rows", []):
+        # v8.0.2: export the VIEW, not the whole set — someone who switched to
+        # "their locks I don't own" and hit Export got the wishlist-only rows
+        # back otherwise. The wishlist column keeps the wide view useful: it
+        # is what separates "I want this" from "I merely lack it".
+        for name, belt, page, side, wish in self._compare_visible_rows():
             out.append([name or "", belt or "",
-                        who if side == "they" else "You"])
+                        who if side == "they" else "You",
+                        "yes" if (side == "they" and wish) else ""])
         return headers, out
 
     def _compare_copy_clipboard(self):
@@ -3482,15 +3573,21 @@ class LockHunter(tk.Tk):
                 "Export complete",
                 f"Exported {len(data)} matching lock(s) between you and "
                 f"{who} to:\n{path}\n\nOpen the file now?"):
-            try:
-                os.startfile(path)   # Windows: open in Excel
-            except Exception:
-                open_url("file://" + path.replace("\\", "/"))
+            # v8.0.3: one opener. The old fallback handed a file:// URL to
+            # open_url, which refuses non-http(s) — so on anything without
+            # os.startfile this button did nothing at all.
+            # And SAY SO when it fails: throwing the answer away is what
+            # turned the same problem into a silent one everywhere else.
+            if not open_local_file(path):
+                messagebox.showwarning(
+                    "Export",
+                    "The file was saved, but couldn't be opened from here."
+                    "\n\nIt is at:\n" + str(path))
 
     def _export_compare_xlsx(self):
         """Export the current Compare results (both trade directions) to an
         Excel file."""
-        rows = getattr(self, "_compare_rows", [])
+        rows = self._compare_visible_rows()
         who = getattr(self, "_compare_who", "") or "them"
         if not rows:
             messagebox.showinfo(
@@ -3522,7 +3619,7 @@ class LockHunter(tk.Tk):
             wb = openpyxl.Workbook()
             ws = wb.active
             ws.title = "Compare"
-            headers = ["Lock name", "Belt", "Who has it"]
+            headers = ["Lock name", "Belt", "Who has it", "On my wishlist"]
             ws.append(headers)
             hdr_font = Font(bold=True, color="FFFFFF")
             hdr_fill = PatternFill("solid", fgColor="C58A2E")
@@ -3531,13 +3628,15 @@ class LockHunter(tk.Tk):
                 cell.font = hdr_font
                 cell.fill = hdr_fill
                 cell.alignment = Alignment(vertical="center")
-            for name, belt, page, side in rows:
+            for name, belt, page, side, wish in rows:
                 r = ws.max_row + 1
                 ws.cell(row=r, column=1, value=_xl_safe(name or ""))
                 ws.cell(row=r, column=2, value=_xl_safe(belt or ""))
                 ws.cell(row=r, column=3,
                         value=(who if side == "they" else "You"))
-            for i, w in enumerate([40, 14, 22], 1):
+                ws.cell(row=r, column=4,
+                        value=("yes" if (side == "they" and wish) else ""))
+            for i, w in enumerate([40, 14, 22, 16], 1):
                 ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = w
             ws.freeze_panes = "A2"
             wb.save(path)
@@ -3549,10 +3648,16 @@ class LockHunter(tk.Tk):
                 "Export complete",
                 f"Exported {n} matching lock(s) between you and {who} to:\n"
                 f"{path}\n\nOpen the file now?"):
-            try:
-                os.startfile(path)   # Windows: open in Excel
-            except Exception:
-                open_url("file://" + path.replace("\\", "/"))
+            # v8.0.3: one opener. The old fallback handed a file:// URL to
+            # open_url, which refuses non-http(s) — so on anything without
+            # os.startfile this button did nothing at all.
+            # And SAY SO when it fails: throwing the answer away is what
+            # turned the same problem into a silent one everywhere else.
+            if not open_local_file(path):
+                messagebox.showwarning(
+                    "Export",
+                    "The file was saved, but couldn't be opened from here."
+                    "\n\nIt is at:\n" + str(path))
 
     # ---------- OWNERS TAB ----------
 
@@ -4267,10 +4372,16 @@ class LockHunter(tk.Tk):
                 "Export complete",
                 f"Exported {len(exp['rows'])} row(s) to:\n{path}\n\n"
                 "Open the file now?"):
-            try:
-                os.startfile(path)   # Windows: open in Excel
-            except Exception:
-                open_url("file://" + path.replace("\\", "/"))
+            # v8.0.3: one opener. The old fallback handed a file:// URL to
+            # open_url, which refuses non-http(s) — so on anything without
+            # os.startfile this button did nothing at all.
+            # And SAY SO when it fails: throwing the answer away is what
+            # turned the same problem into a silent one everywhere else.
+            if not open_local_file(path):
+                messagebox.showwarning(
+                    "Export",
+                    "The file was saved, but couldn't be opened from here."
+                    "\n\nIt is at:\n" + str(path))
 
     def _owners_open_profile(self, _e):
         sel = self.owners_tree.selection()
@@ -4745,6 +4856,16 @@ class LockHunter(tk.Tk):
         self.bazaar_btn = FlatButton(detail, "Open Lock Bazaar",
                                      command=self._open_bazaar_for_lock, kind="outline")
         self.bazaar_btn.pack(fill="x"); self.bazaar_btn.set_enabled(False)
+        # Why the table is emptier than the search was. This started life
+        # beside the word RESULTS and grew long enough ("0 of 7 stored — 7
+        # hidden by "Never show again"") to shove the filter row off the right
+        # edge of the window. It belongs here: this column has the room, the
+        # text can wrap, and nothing else has to move to fit it.
+        self.results_note_var = tk.StringVar(value="")
+        self.results_note = tk.Label(
+            detail, textvariable=self.results_note_var, bg=self.C_PANEL,
+            fg=self.C_ACCENT, font=("Segoe UI", 9), wraplength=190,
+            justify="center")
 
         # Build the RESULTS card WITHOUT the stock title bar so the heading and
         # the Clear results / Open log buttons share ONE line, and the filter
@@ -4816,7 +4937,13 @@ class LockHunter(tk.Tk):
         self._site_menu_state = None      # last (choices, broken) rendered
         # utility buttons LAST (they clip first on very narrow windows)
         FlatButton(titlerow, "Open log",
-                   command=lambda: open_url(LOG_PATH),
+                   # v8.0.3: the LOG is a file on disk, not a web link.
+                   # open_url refuses anything that is not http(s) and
+                   # returns False rather than raising, so from v8.0.2
+                   # this button did nothing at all. Same miss as the
+                   # scrub gallery — and invisible to the grep that
+                   # caught that one, because there is no "file:" in it.
+                   command=lambda: open_local_file(LOG_PATH),
                    kind="subtle").pack(side="right")
         FlatButton(titlerow, "Clear results", command=self._clear_results,
                    kind="subtle").pack(side="right", padx=(0, 8))
@@ -6271,7 +6398,13 @@ class LockHunter(tk.Tk):
         ip = getattr(self, "_phone_ip", "") or _lan_ip() or "<your-PC-IP>"
         token = self._phone_token()
         url_ip = f"http://{ip}:{port}/#t={token}"
-        url_local = f"http://lockhunter.local:{port}/#t={token}"
+        # v8.0.3: the lockhunter.local form is NOT offered here any more.
+        # Two addresses for one thing, one of which silently does not work on
+        # Android, is a choice the user should never have been asked to make
+        # (Ferf: "its confusing to have two in the phone link"). The numeric
+        # address works on every phone. The mDNS responder still runs, so
+        # anyone who already put lockhunter.local on their home screen keeps
+        # working — it is simply not advertised as an option.
         win = tk.Toplevel(self)
         win.title("Phone link \u2014 live search from your phone")
         win.configure(bg=self.C_BG)
@@ -6285,10 +6418,8 @@ class LockHunter(tk.Tk):
         steps = (
             "Your phone and this PC must be on the SAME Wi-Fi, and Lock Hunter "
             "must be open here.\n\n"
-            "1.  On your phone, open its browser and go to an address below.\n"
-            "      iPhone: either address works.\n"
-            "      Android: use the NUMERIC one \u2014 Android cannot look up\n"
-            "      the lockhunter.local name.\n"
+            "1.  On your phone, open its browser and go to the address "
+            "below.\n"
             "2.  Add it to your home screen, so it opens like an app:\n"
             "      iPhone (Safari):  Share \u2192 Add to Home Screen\n"
             "      Android (Chrome): \u22ee menu \u2192 Add to Home screen\n"
@@ -6323,7 +6454,6 @@ class LockHunter(tk.Tk):
             FlatButton(row, "Copy", command=_copy, kind="outline").pack(side="left")
 
         _labeled_copy(frm, "Address:", url_ip)
-        _labeled_copy(frm, "or (name):", url_local)
         _labeled_copy(frm, "Pairing code:", token)
 
         test_row = tk.Frame(frm, bg=self.C_BG)
@@ -6623,15 +6753,27 @@ class LockHunter(tk.Tk):
     def _open_scrub_gallery(self):
         try:
             path = write_scrub_gallery()
-            # Proper file URI: percent-encodes spaces/#/%, handles drive
-            # letters AND UNC/redirected profiles (\\server\share\...),
-            # which naive "file:///" + replace() mangles.
-            from urllib.request import pathname2url
-            open_url("file:" + pathname2url(path))
+            # v8.0.3: the OS file association, not open_url. open_url refuses
+            # anything that is not http(s) — right for a listing URL, wrong
+            # for the gallery this app just wrote — and it returns False
+            # rather than raising, so from v8.0.2 the click did nothing at
+            # all: no browser, no dialog, only a line in the log.
+            opened = open_local_file(path)
+            if not opened:
+                # Never silent again. The log line names the reason.
+                messagebox.showwarning(
+                    "Photo scrub",
+                    "Couldn't open the gallery. It is written and waiting "
+                    "at:\n\n" + str(path) + "\n\nOpen it in your browser "
+                    "from there. (Details are in lockhunter.log.)")
+                return
             # Mark the gallery as VIEWED: per Ferf's storage rule, the next
             # scrub (manual or nightly) wipes the old rows + thumbnails when
             # the gallery has been opened since the last run finished —
             # viewed results are disposable, unviewed ones are kept.
+            # ONLY on a real open (v8.0.3): every refused click used to set
+            # this too, quietly marking a night's finds disposable so the
+            # next run deleted photos nobody had ever seen.
             self.cfg["scrub_opened_at"] = \
                 datetime.datetime.now().isoformat(timespec="seconds")
             save_cfg(self.cfg)
@@ -6758,10 +6900,13 @@ class LockHunter(tk.Tk):
                    command=_nested(self._prompt_profile_link),
                    kind="outline").pack(side="right")
 
+        # v8.0.3: the site names are READ from _WALLED_SEARCHES, not typed
+        # here. This sentence still named DoneDeal and Skelbiu months after
+        # both were removed, and named no site that had been added. A list
+        # that is retyped in six places is a list that is wrong in five.
         r2 = _section("Walled sites \u2014 Chrome extension",
-                      "Searches Leboncoin, Etsy, Allegro, DoneDeal, Gumtree "
-                      "AU and Skelbiu in your real Chrome via the companion "
-                      "extension.")
+                      "Searches %s in your real Chrome via the companion "
+                      "extension." % _walled_sites_phrase())
         ttk.Checkbutton(r2, text="Search walled sites via my extension",
                         variable=self.walled_var,
                         command=_nested(self._toggle_walled_ext)
@@ -7245,6 +7390,21 @@ class LockHunter(tk.Tk):
         if not lock or not isinstance(rows, list):
             return 0
         added = 0
+        skipped = 0
+        # v8.0.3: check the title against the lock NAME, exactly as every
+        # direct probe does (_generic_probe: _match_tokens(title, tokens)).
+        # This loop never did. Whatever the extension handed back was filed
+        # against whichever lock was being searched, so Allegro's page-one
+        # results for "abloy 260" arrived carrying a Cliq Go cylinder and a
+        # LOB combination lock, and Gumtree AU's default page — the SAME 32
+        # rows returned for eight different locks — went in wholesale.
+        # "Locks only" did not save it: that runs the lock/not-lock
+        # classifier, which is why the junk still carried a [lock] tag. The
+        # name was simply never looked at.
+        # Title-only on purpose: reader.js sends title/price/currency/url/
+        # location and no description, so there is no second field to fall
+        # back to the way _generic_probe does.
+        tokens = _lock_tokens(lock)
         now_iso = datetime.datetime.now().isoformat(timespec="seconds")
         try:
             conn = db()
@@ -7255,6 +7415,9 @@ class LockHunter(tk.Tk):
                     url = str(r.get("url") or "").strip()
                     title = str(r.get("title") or "").strip()
                     if not url or not title:
+                        continue
+                    if tokens and not _match_tokens(title, tokens):
+                        skipped += 1
                         continue
                     if _insert_listing_row(conn, lock, {
                             "site": site, "title": title,
@@ -7281,9 +7444,18 @@ class LockHunter(tk.Tk):
             return 0
         if added:
             self.q.put(("refresh_table", None))
+        # Say what was dropped. A silent filter is how the old behaviour
+        # went unnoticed for so long — in the other direction.
+        # v8.0.3: on a shut-out, print what the extension saw. "0 listing(s)"
+        # alone cannot tell a stale selector from a soft block (DoneDeal and
+        # Skelbiu returned 0 on all six queries of a 56-lock hunt and there was
+        # nothing to go on).
+        why = str(payload.get("why") or "").strip()[:120] if not rows else ""
         self.q.put(("status", log(
             f"Walled sites: {site} → {len(rows)} listing(s) for "
-            f"“{lock}” ({added} new).")))
+            f"“{lock}” ({added} new"
+            + (f", {skipped} didn't match" if skipped else "") + ")"
+            + (f" — page had {why}" if why else "") + ".")))
         return added
 
     def _bridge_captcha(self, payload):
@@ -7361,9 +7533,10 @@ class LockHunter(tk.Tk):
                  bg=self.C_BG, fg=self.C_ACCENT,
                  font=("Segoe UI Semibold", 12)).pack(anchor="w")
         steps = (
-            "Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU and Skelbiu block "
+            "%s block "
             "automated searches. The companion Chrome extension searches them "
             "in your real browser and drops the results into the table here.\n\n"
+            % _walled_sites_phrase() +
             "One-time setup — no Chrome Web Store needed:\n"
             "   1.  Find the “chrome-extension” folder: it is next to "
             "README.txt in the Lock Hunter zip (the release zip "
@@ -8041,11 +8214,14 @@ class LockHunter(tk.Tk):
             try:
                 _dropped, _saved = batch_block_disarm()
                 if _dropped:
-                    log("Batch hunt: %d site(s) dropped after refusing twice "
-                        "— %s. That skipped %d probe(s)."
+                    # v8.0.3: say how many failures each one actually took.
+                    # "after refusing twice" was true only for the unambiguous
+                    # refusals; anything else needs ten in a row now.
+                    log("Batch hunt: %d site(s) dropped after repeated "
+                        "failures — %s. That skipped %d probe(s)."
                         % (len(_dropped),
                            ", ".join("%s (%s)" % (
-                               _s, "no response" if _st == 0 else "HTTP %d" % _st)
+                               _s, batch_block_drop_reason(_st))
                                for _s, _st in sorted(_dropped.items())),
                            _saved))
             except Exception:
@@ -9803,10 +9979,16 @@ class LockHunter(tk.Tk):
                 "Export complete",
                 f"Exported {n} listing(s) to:\n{path}\n\nOpen the file now?"
                 + note):
-            try:
-                os.startfile(path)   # Windows: open in Excel
-            except Exception:
-                open_url("file://" + path.replace("\\", "/"))
+            # v8.0.3: one opener. The old fallback handed a file:// URL to
+            # open_url, which refuses non-http(s) — so on anything without
+            # os.startfile this button did nothing at all.
+            # And SAY SO when it fails: throwing the answer away is what
+            # turned the same problem into a silent one everywhere else.
+            if not open_local_file(path):
+                messagebox.showwarning(
+                    "Export",
+                    "The file was saved, but couldn't be opened from here."
+                    "\n\nIt is at:\n" + str(path))
 
     def _refresh_table(self):
         # Reset the tick-tracking set BEFORE clearing rows: deleting selected
@@ -9819,16 +10001,18 @@ class LockHunter(tk.Tk):
         self._row_images = {}
         self._visible_titles = []   # raw titles on screen (for translation)
         # posted_at is appended LAST so rec[0..10] indices used below stay put.
-        qy = ("SELECT lock_name,title,price,currency,condition,site,"
-              "location,shipping,found_at,url,image_url,posted_at "
-              "FROM listings WHERE 1=1")
-        # "Never show again" (right-click): those exact listings stay stored
-        # but never render, until Clear all (Locks tab) empties the table.
-        qy += " AND url NOT IN (SELECT url FROM hidden_listings)"
-        params = []
+        # v8.0.3: every SQL-side display filter as (label, KEEP-clause,
+        # params), built ONCE and used twice — to compose the query, and to
+        # count what each one removed. Ferf hit "0 results" under a log line
+        # reading "5 listing(s) stored" and had no way to find out which
+        # filter ate them; "Never show again" in particular has no control
+        # anywhere near this table. A filter that hides rows without saying so
+        # is indistinguishable from a search that found nothing.
+        _flt = [("\u201cNever show again\u201d",
+                 "url NOT IN (SELECT url FROM hidden_listings)", [])]
         f = self.filter_var.get().strip()
         if f:
-            qy += " AND lock_name LIKE ?"; params.append(f"%{f}%")
+            _flt.append(("the Filter box", "lock_name LIKE ?", ["%%%s%%" % f]))
         # "Ships to me" display filter: when ticked, hide only eBay rows we've
         # CONFIRMED won't ship to the user's country (shipto='no'). Unknown /
         # unchecked rows and every non-eBay row stay visible — never hide on
@@ -9838,18 +10022,49 @@ class LockHunter(tk.Tk):
             # COALESCE so a NULL (not-yet-probed) shipto is treated as "keep",
             # not hidden — SQL NULL would otherwise make NOT(...) evaluate NULL
             # and drop the row.
-            qy += " AND NOT (site LIKE 'eBay%' AND COALESCE(shipto,'')='no')"
+            _flt.append(("\u201conly eBay that ships to me\u201d",
+                         "NOT (site LIKE 'eBay%' AND "
+                         "COALESCE(shipto,'')='no')", []))
         # "Exclude pickup / meetup-only" display filter: when ticked, hide rows
         # the source marked as local-pickup-only (shipping='no'). Unknown/ships
         # rows stay. Reversible post-scan — the rows are stored either way.
         if getattr(self, "pickup_var", None) is not None and self.pickup_var.get():
-            qy += " AND LOWER(COALESCE(shipping,'')) <> 'no'"
+            _flt.append(("\u201cexclude pickup / meetup-only\u201d",
+                         "LOWER(COALESCE(shipping,'')) <> 'no'", []))
+        qy = ("SELECT lock_name,title,price,currency,condition,site,"
+              "location,shipping,found_at,url,image_url,posted_at "
+              "FROM listings WHERE 1=1")
+        params = []
+        for _lbl, _cl, _pp in _flt:
+            qy += " AND (%s)" % _cl
+            params += _pp
         # Default order: LPU Lock Bazaar first, then newest first.
         _RESULT_CEILING = 10000   # safety ceiling only; real result sets are
         #                           far smaller and show in full
         qy += (" ORDER BY (CASE WHEN site='LPU Lock Bazaar' THEN 0 ELSE 1 END),"
                f" found_at DESC LIMIT {_RESULT_CEILING}")
         conn = db()
+        # What each filter removed, in order, as a PARTITION: each count is of
+        # rows that passed every earlier filter and failed this one, so the
+        # numbers never double-count a row two filters would both have hidden.
+        _sup = []
+        _kept, _kp = "1=1", []
+        for _lbl, _cl, _pp in _flt:
+            try:
+                _gone = conn.execute(
+                    "SELECT COUNT(*) FROM listings WHERE (%s) AND NOT (%s)"
+                    % (_kept, _cl), tuple(_kp + _pp)).fetchone()[0]
+            except sqlite3.Error:
+                _gone = 0
+            if _gone:
+                _sup.append((_lbl, _gone))
+            _kept += " AND (%s)" % _cl
+            _kp += _pp
+        try:
+            _stored = conn.execute(
+                "SELECT COUNT(*) FROM listings").fetchone()[0]
+        except sqlite3.Error:
+            _stored = 0
         rows = list(conn.execute(qy, params))
         # "Lock results only" display filter (reversible post-scan toggle):
         # hide token-matching rows that don't look like actual lock/key
@@ -9859,6 +10074,7 @@ class LockHunter(tk.Tk):
         # rec[1]=title, rec[5]=site. Mirrors the old scrape-time rule, just
         # applied at display so the box can flip on/off without re-searching.
         if getattr(self, "lockonly_var", None) is not None and self.lockonly_var.get():
+            _was = len(rows)
             rows = [
                 rec for rec in rows
                 if str(rec[5] or "") == "LPU Lock Bazaar"
@@ -9868,14 +10084,20 @@ class LockHunter(tk.Tk):
                          or _has_lock_context(
                              _strip_css_junk(str(rec[1] or "")))))
             ]
+            if len(rows) < _was:
+                _sup.append(("\u201cLock results only\u201d", _was - len(rows)))
         # "Hide listings older than 6 months" display filter (reversible):
         # drop rows whose source gave a posted date (rec[11]) older than the
         # cutoff. Unknown/'' dates are KEPT — never hide on doubt. rec[11] is
         # the appended posted_at column.
         if getattr(self, "hide_old_var", None) is not None and self.hide_old_var.get():
             _cut = _posted_cutoff_iso()
+            _was = len(rows)
             rows = [rec for rec in rows
                     if not _row_is_old(rec[11] if len(rec) > 11 else "", _cut)]
+            if len(rows) < _was:
+                _sup.append(("\u201colder than 6 months\u201d",
+                             _was - len(rows)))
         # Rarity stars per catalog lock NAME for the Rarity column. When the
         # same name exists at several belts, the rarest variant's count is
         # used. Custom (non-catalog) searches simply show no stars.
@@ -9920,7 +10142,10 @@ class LockHunter(tk.Tk):
                     if pmax is not None and u > pmax:
                         return False
                     return True
+                _was = len(rows)
                 rows = [r for r in rows if _in_band(r)]
+                if len(rows) < _was:
+                    _sup.append(("the price range", _was - len(rows)))
 
         # --- Site filter: fill the dropdown from sites present now, then
         # narrow to the chosen one. Populated BEFORE applying so the list keeps
@@ -9938,7 +10163,10 @@ class LockHunter(tk.Tk):
                 self.site_filter_var.set("All sites")
             sel_site = self.site_filter_var.get()
             if sel_site and sel_site != "All sites":
+                _was = len(rows)
                 rows = [r for r in rows if str(r[5] or "") == sel_site]
+                if len(rows) < _was:
+                    _sup.append(("the site filter", _was - len(rows)))
 
         # --- Deal score: median USD price per lock from listing_history.
         # Chunk the IN() query to stay under SQLite's host-parameter limit.
@@ -9965,7 +10193,10 @@ class LockHunter(tk.Tk):
         conn.close()
 
         # Update the visible count (after ALL filters). If we somehow hit the
-        # ceiling, say so honestly instead of silently truncating.
+        # ceiling, say so honestly instead of silently truncating. And when
+        # filters removed anything, say what — "0 results" alone reads as "the
+        # search found nothing", which is a different problem with a different
+        # fix, and the user cannot tell them apart from here.
         _n = len(rows)
         if hasattr(self, "results_count_var"):
             if _n >= _RESULT_CEILING:
@@ -9973,6 +10204,34 @@ class LockHunter(tk.Tk):
             else:
                 self.results_count_var.set(
                     f"{_n:,} result" + ("" if _n == 1 else "s"))
+        # ...and the explanation goes in the SELECTED LOCK column, where there
+        # is room for it. Shown only when something was actually hidden, and
+        # unpacked entirely otherwise so it never leaves a gap.
+        if hasattr(self, "results_note_var"):
+            if _sup:
+                _txt = ("Showing %s of %s stored.\n%s."
+                        % (f"{_n:,}", f"{_stored:,}",
+                           "\n".join("%s hidden by %s" % (f"{_c:,}", _l)
+                                      for _l, _c in _sup)))
+                # "Never show again" is the one filter with no control near
+                # the results, so say where its off-switch lives.
+                if any("Never show again" in _l for _l, _ in _sup):
+                    _txt += "\nClear those on the Locks tab."
+                self.results_note_var.set(_txt)
+                try:
+                    # winfo_manager(), not winfo_ismapped(): "is it packed" is
+                    # the question, and ismapped() is also False whenever the
+                    # window happens to be withdrawn or the tab is not front.
+                    if not self.results_note.winfo_manager():
+                        self.results_note.pack(fill="x", pady=(10, 0))
+                except Exception:
+                    pass
+            else:
+                self.results_note_var.set("")
+                try:
+                    self.results_note.pack_forget()
+                except Exception:
+                    pass
 
         rates = cached_rates if usd_on else None
 

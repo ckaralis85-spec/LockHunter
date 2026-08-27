@@ -90,8 +90,9 @@ def _rarity_stars(owner_count):
         stars = 1
     return "\u2605" * stars
 
-def _compare_display_row(lid, info, side):
-    """One Compare-tab row (name, belt, page_url, side), or None to HIDE it.
+def _compare_display_row(lid, info, side, wish=False):
+    """One Compare row (name, belt, page_url, side, on_my_wishlist), or None
+    to HIDE it.
 
     `info` maps catalog id -> (name, belt, belt_full, page_url). When the id
     ISN'T in the local catalog — a lock LPU has retired, or a track this build
@@ -99,13 +100,54 @@ def _compare_display_row(lid, info, side):
     request such rows are DROPPED entirely (returns None) rather than shown as
     a bare "(not in your catalog · <id>)" line. The group counts, the trade
     summary and the export all follow, because they're all derived from the
-    surviving rows."""
+    surviving rows.
+
+    v8.0.2: `wish` rides along on a "they" row to say whether it is on YOUR
+    wishlist. Compare now keeps EVERY lock they own that you don't, and the
+    two view toggles filter those rows in place — without the flag on the row,
+    switching views would mean reading their profile from LPU a second time."""
     hit = info.get(lid)
     if not hit:
         return None
     name, belt, belt_full, page = hit
     return (name or lid, _disp_belt(belt, belt_full) or "—",
-            page or "", side)
+            page or "", side, bool(wish))
+
+
+# The two Compare views, and they are mutually exclusive on purpose: a lock on
+# your wishlist is by definition one you do NOT own (my_collection keys on
+# lock_id with a single status), so "on my wishlist" is a strict SUBSET of
+# "they own it and I don't". Showing both at once would just repeat rows.
+COMPARE_MODES = ("wish", "notmine")
+COMPARE_MODE_DEFAULT = "wish"
+
+
+def _compare_mode_ok(mode):
+    """The stored/passed view name, or the default when it is anything else.
+    Config files and localStorage both survive downgrades, so an unknown value
+    has to fall back rather than render an empty table."""
+    return mode if mode in COMPARE_MODES else COMPARE_MODE_DEFAULT
+
+
+def _compare_filter(rows, mode):
+    """The rows one Compare view shows, out of the full set the worker kept.
+
+    "you" rows — locks YOU own that are on THEIR wishlist — are the other half
+    of a trade and are never filtered: they show in both views. A row whose
+    side is neither is dropped rather than guessed at, so a future third side
+    cannot leak into a view by accident.
+
+    Pure, and shared by the renderer AND the export, so what you export is
+    always exactly what you are looking at."""
+    wish_only = (_compare_mode_ok(mode) == "wish")
+    out = []
+    for r in rows:
+        side = r[3] if len(r) > 3 else ""
+        if side == "you":
+            out.append(r)
+        elif side == "they" and not (wish_only and not (len(r) > 4 and r[4])):
+            out.append(r)
+    return out
 
 def _lock_id_from_page(url):
     """Pull the LPU lock id (hex) out of a .../locks/<id>.html page URL."""

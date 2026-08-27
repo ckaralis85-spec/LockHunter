@@ -12,8 +12,15 @@ importScripts("reader.js");
 const PORTS = [8756, 8757, 8758, 8759, 8760];
 // The only sites we will ever open — a defense-in-depth allowlist so a
 // spoofed/compromised local bridge can't drive the browser to arbitrary URLs.
+// v8.0.3: kept IN SYNC with _WALLED_SEARCHES in lockhunter/walled/bridge.py
+// and with host_permissions in manifest.json. All three have to agree or a
+// site silently does nothing: the app sends the job, allowedUrl() rejects it
+// here, or Chrome refuses the injection. donedeal.ie and skelbiu.lt were
+// dropped from the app and lingered here. jp.mercari.com was added and then
+// removed again once a live site check showed the site answering honestly.
+// test_log_findings.py compares all three lists so they cannot drift.
 const WALLED_HOSTS = ["leboncoin.fr", "etsy.com", "allegro.pl",
-                      "donedeal.ie", "gumtree.com.au", "skelbiu.lt"];
+                      "gumtree.com.au"];
 let polling = false;               // reset to false whenever the SW restarts
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
@@ -103,26 +110,55 @@ async function searchTarget(t, token, port) {
       out = await waitPastCaptcha(tab.id, 90000);
     }
     const rows = out.rows || [];
-    return { rows, status: out.captcha ? "captcha" : (rows.length ? "ok" : "empty") };
+    return { rows, why: out.why || "",
+             status: out.captcha ? "captcha" : (rows.length ? "ok" : "empty") };
   } finally {
     try { await chrome.tabs.remove(tab.id); } catch (e) {}
   }
 }
 
+// v8.0.3: is the app still there, and does it still want THIS job?
+// A job is up to 100 targets (25 locks x 4 sites) and takes far longer than
+// the desktop hunt that started it. Before, nothing here ever asked: a failed
+// results POST was explicitly ignored ("app may have closed; keep going"), so
+// closing Lock Hunter left the extension opening browser tabs for another
+// quarter of an hour, and starting a second hunt left the first one running
+// too. One cheap loopback GET between tabs settles both.
+async function jobStillWanted(port, token, gen) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await sleep(1200);            // one retry: don't abandon a job
+    try {                                       // over a single hiccup
+      const r = await fetch(
+        `http://127.0.0.1:${port}/hello?token=${encodeURIComponent(token)}`,
+        { method: "GET", cache: "no-store" });
+      if (!r.ok) continue;
+      const j = await r.json();
+      // An older build sends no gen — then "the app answered" is all we can
+      // check, and that alone already stops the runaway-after-close case.
+      if (typeof j.gen !== "number" || typeof gen !== "number") return true;
+      return j.gen === gen;
+    } catch (e) { /* not answering — try once more, then give up */ }
+  }
+  return false;
+}
+
 async function runJob(job, token, port) {
   const targets = (job && job.targets) || [];
   for (const t of targets) {
-    let rows = [], status = "error";
+    if (!(await jobStillWanted(port, token, job && job.gen))) return;
+    let rows = [], status = "error", why = "";
     try {
       const res = await searchTarget(t, token, port);
-      rows = res.rows; status = res.status;
+      rows = res.rows; status = res.status; why = res.why || "";
     } catch (e) { status = "error"; }
     try {
       await postJSON(port, token, "results", {
         gen: job.gen, site: t.site, lock: t.lock, url_searched: t.url,
-        rows, status
+        rows, status, why
       });
-    } catch (e) { /* app may have closed; keep going */ }
+    } catch (e) {
+      return;      // the bridge is loopback: a network error means it is gone
+    }
     // politeness: a small, jittered gap between navigations
     await sleep(1500 + Math.floor(Math.random() * 1500));
   }

@@ -48,6 +48,7 @@ from lockhunter.text.html_extract import (
     _offer_price, _sanitize_title, _script_json_blobs,
 )
 from lockhunter.text.urls import _EBAY_ITM_RE, _canon_ebay_url
+from lockhunter.text.lock_filter import _has_lock_context
 from lockhunter.text.normalise import (
     _alias_variants, _fold, _lock_tokens, _match_tokens, _norm_posted_at,
     _norm_sizes, _origin_for_lock,
@@ -619,6 +620,23 @@ def search_ebay_api(lock_name, status_cb, deep=False, origin=""):
             continue
     return out
 
+# How many token-matching titles WITHOUT lock wording it takes, on ONE site,
+# before a one-word search name is treated as an ordinary word rather than a
+# model name. Keil filled the German sites' 50-row parse cap; Maglok returns a
+# handful anywhere. Anything under this is kept, because dropping a real
+# listing is the worse mistake and the "Lock results only" box can still hide
+# them at display time. Deliberately well clear of both numbers.
+_ONE_WORD_FLOOD = 15
+
+
+def _one_word_query(tokens):
+    """True for a search whose whole identity is a single plain word — no
+    model number, no second word. Those are the queries that need help: see
+    the _has_lock_context call in _generic_probe."""
+    return (isinstance(tokens, (list, tuple)) and len(tokens) == 1
+            and str(tokens[0]).isalpha())
+
+
 def _query_variants(term, origin="", deep=False):
     """The set of search strings to actually fire for one component: the term
     as written, brand-alias swaps, and (on origin-native sites) a native-
@@ -695,6 +713,16 @@ _PROBE_STATS = {}
 # and never dropped for the batch.
 _BATCH_BLOCK_STATUSES = (0, 401, 403, 407, 429, 451, 503)
 _BATCH_BLOCK_STRIKES = 2
+# v8.0.3: an AMBIGUOUS non-200 must not latch on two — several sites answer a
+# no-results search with 404, and Yahoo Auctions JP genuinely alternates
+# between 404 and results (that is why 404/202/247/500/502 are not in the
+# list above, and they stay out). But "not proof of refusal" is not "ask
+# forever": in a 56-lock hunt Gumtree UK answered HTTP 247 on every single
+# lock from batch 6 to the end, Buyee 202 on all 56, and neither was ever
+# dropped. A site that has answered non-200 on TEN different lock names in a
+# row is not about to start on the eleventh, and any single 200 clears the
+# count — so an alternating site like Yahoo Auctions JP never reaches this.
+_BATCH_BLOCK_SOFT_STRIKES = 10
 _BATCH_BLOCK_LOCK = threading.Lock()
 _BATCH_BLOCK = {"armed": False, "strikes": {}, "dropped": {}, "saved": 0}
 
@@ -721,6 +749,19 @@ def batch_block_disarm():
     return dropped, saved
 
 
+def batch_block_drop_reason(st):
+    """How a site earned its drop, in words: the status and how many times in
+    a row it took. v8.0.3 — the end-of-hunt line used to say every site was
+    "dropped after refusing twice", which stopped being true when ambiguous
+    statuses got their own, much higher threshold. Gumtree UK's HTTP 247 and
+    Yahoo Auctions JP's 404 are dropped on ten, not two, and a log that says
+    otherwise sends you looking for the wrong thing."""
+    st = 0 if st in (None, 0) else int(st)
+    need = (_BATCH_BLOCK_STRIKES if st in _BATCH_BLOCK_STATUSES
+            else _BATCH_BLOCK_SOFT_STRIKES)
+    return "%s \u00d7%d" % ("no response" if st == 0 else "HTTP %d" % st, need)
+
+
 def batch_block_dropped():
     """{site: status} for the sites latched off so far in this batch."""
     with _BATCH_BLOCK_LOCK:
@@ -738,12 +779,16 @@ def _batch_block_note(site, http):
             return ""
         if site in _BATCH_BLOCK["dropped"]:
             return ""
-        if st not in _BATCH_BLOCK_STATUSES:
+        if st == 200:
             _BATCH_BLOCK["strikes"].pop(site, None)   # it answered; forgive
             return ""
+        # An unambiguous refusal latches on two; anything else non-200 needs
+        # to repeat ten times (see _BATCH_BLOCK_SOFT_STRIKES).
+        need = (_BATCH_BLOCK_STRIKES if st in _BATCH_BLOCK_STATUSES
+                else _BATCH_BLOCK_SOFT_STRIKES)
         n = _BATCH_BLOCK["strikes"].get(site, 0) + 1
         _BATCH_BLOCK["strikes"][site] = n
-        if n < _BATCH_BLOCK_STRIKES:
+        if n < need:
             return ""
         _BATCH_BLOCK["dropped"][site] = st
     return ("Batch hunt: dropping %s for the rest of this batch — "
@@ -777,10 +822,15 @@ def _probe_stats_reset():
         _PROBE_STATS.clear()
 
 def _probe_stats_note(site, http=None, parsed=0, matched=0, error="",
-                      add=False):
+                      add=False, oneword=0):
     """Record one probe outcome. add=True SUMS parsed/matched into the
     site's existing entry (multi-page probes like Leboncoin call once per
-    page); a 200 from any page keeps the site marked reachable."""
+    page); a 200 from any page keeps the site marked reachable.
+
+    `oneword` is how many token-matching rows the one-word flood rule threw
+    away here. It is carried so the summary can NAME that, which the first
+    cut of the rule did not: rows dropped for a reason the user never chose,
+    counted nowhere, looked exactly like rows that were never there."""
     with _PROBE_STATS_LOCK:
         if add and site in _PROBE_STATS:
             prev = _PROBE_STATS[site]
@@ -790,10 +840,12 @@ def _probe_stats_note(site, http=None, parsed=0, matched=0, error="",
                 "parsed": int(prev.get("parsed") or 0) + int(parsed),
                 "matched": int(prev.get("matched") or 0) + int(matched),
                 "error": prev.get("error") or error,
+                "oneword": int(prev.get("oneword") or 0) + int(oneword),
             }
         else:
             _PROBE_STATS[site] = {"http": http, "parsed": int(parsed),
-                                  "matched": int(matched), "error": error}
+                                  "matched": int(matched), "error": error,
+                                  "oneword": int(oneword)}
     # Outside the stats lock: every probe that learns an HTTP status reports
     # it here, which makes this the one place the latch has to watch.
     msg = _batch_block_note(site, http)
@@ -806,19 +858,25 @@ def _probe_stats_note(site, http=None, parsed=0, matched=0, error="",
 def _probe_summary_lines(order, results_by_name):
     """Compact per-sweep log lines. Line 1: sites that produced candidates.
     Line 2 (only when there is something to say): the NOTABLE zeros —
-    HTTP failures / errors, and sites whose parser found rows that the token
-    filter then rejected — plus a count of the boring nothing-parsed rest."""
+    HTTP failures / errors, sites whose parser found rows that the token
+    filter then rejected, and (v8.0.3) the sites that fetched fine and parsed
+    NOTHING, by name. That last group used to be a bare count; a permanently
+    dead adapter hid inside it, indistinguishable from a site that simply had
+    no results for this lock."""
     with _PROBE_STATS_LOCK:
         stats = dict(_PROBE_STATS)
-    hits, filtered, httpbad, boring = [], [], [], 0
+    hits, filtered, httpbad, boring, flooded = [], [], [], [], []
     for name in order:
+        _ow = int((stats.get(name) or {}).get("oneword") or 0)
+        if _ow:
+            flooded.append("%s(%d)" % (name, _ow))
         n = len(results_by_name.get(name) or [])
         st = stats.get(name)
         if n:
             hits.append(f"{name}={n}")
             continue
         if st is None:                     # probe with its own plumbing (OLX)
-            boring += 1
+            boring.append(name)
             continue
         if st.get("error"):
             httpbad.append(f"{name}({st['error']})")
@@ -827,7 +885,7 @@ def _probe_summary_lines(order, results_by_name):
         elif st.get("parsed"):
             filtered.append(f"{name}({st['parsed']} parsed/0 matched)")
         else:
-            boring += 1
+            boring.append(name)
     lines = [f"Probe summary: {len(hits)} of {len(order)} sites returned "
              f"candidates" + (" — " + ", ".join(hits) if hits else "")]
     bits = []
@@ -835,8 +893,23 @@ def _probe_summary_lines(order, results_by_name):
         bits.append("blocked/error: " + ", ".join(httpbad))
     if filtered:
         bits.append("parsed but all filtered: " + ", ".join(filtered))
+    if flooded:
+        # Rows the one-word flood rule discarded. They were token matches; the
+        # only thing against them was that the search name is a single ordinary
+        # word and the title carried no lock wording. That is a judgement call,
+        # so it gets said out loud rather than folded into a zero.
+        bits.append("one-word name read as an ordinary word, rows dropped: "
+                    + ", ".join(flooded))
     if boring:
-        bits.append(f"nothing parsed: {boring} site(s)")
+        # v8.0.3: NAME them. This used to be a bare count, and that is how
+        # Mercari JP went unnoticed: it answered HTTP 200 on every search of
+        # two whole hunts and its parser read zero rows out of every one, but
+        # it only ever showed up inside "nothing parsed: 30 site(s)" — which
+        # looks exactly like a site that genuinely had no results. A site that
+        # fetches fine and parses nothing, search after search, is a broken
+        # adapter, and you cannot see that until it has a name.
+        bits.append("nothing parsed (%d): %s"
+                    % (len(boring), ", ".join(boring)))
     dropped = batch_block_dropped()
     if dropped:
         bits.append("%d dropped earlier in this batch: %s"
@@ -959,6 +1032,7 @@ def _generic_probe(site_name, url, parse_fn, lock_name, status_cb, note,
     description and title-only matching missed both)."""
     tokens = _lock_tokens(lock_name)
     out, seen = [], set()
+    noctx = []          # one-word query, title has no lock wording — see below
     try:
         status_cb(f"Probing {site_name} directly…")
         if fetch is not None:
@@ -994,6 +1068,27 @@ def _generic_probe(site_name, url, parse_fn, lock_name, status_cb, note,
                     via_desc = True   # tokens split across title+description
                 else:
                     continue
+            # v8.0.3: a catalog name that is ONE plain word carries no model
+            # number to discriminate on, so the token alone is not evidence.
+            # "Keil" is a lock maker AND the German for wedge: it returned 331
+            # of one 56-lock hunt's 387 results — wedges, wedge cushions,
+            # canvas stretchers. The token matcher was right every time; the
+            # word simply means something else.
+            #
+            # But the first cut of this dropped such titles OUTRIGHT, and that
+            # was too blunt by half: "Maglok" is also one plain word, and it is
+            # not a word in any language — so "MAGLOK", "Vintage Maglok" and
+            # "Maglok 3005" were thrown away for lacking wording they had no
+            # reason to carry, silently, on a lock Ferf owns. Keil and Maglok
+            # are indistinguishable by title. What separates them is VOLUME: an
+            # ordinary word fills a marketplace's whole first page, a coined
+            # brand name returns a handful. So hold these rows aside and decide
+            # per site once the page is read — see below.
+            if _one_word_query(tokens) and not _has_lock_context(title):
+                if link not in seen:
+                    seen.add(link)
+                    noctx.append((title, price, link, img, via_desc, posted))
+                continue
             # Lock-context filtering (drop same-name non-lock items, e.g. a
             # "Sol" lock model vs. "Sol" sunglasses) now happens at DISPLAY time
             # in _refresh_table, so the "Lock results only" box is a reversible
@@ -1013,9 +1108,38 @@ def _generic_probe(site_name, url, parse_fn, lock_name, status_cb, note,
                 "image": img, "preverified": True,
                 "posted_at": _norm_posted_at(posted),
             })
+        # The one-word rows held aside above. A site answering a genuine
+        # one-word model name returns a few; a site answering an ordinary word
+        # returns its whole first page, which is what Keil did on the German
+        # sites (their parsers cap at 50 and it filled the cap). Below the
+        # flood mark they are kept — losing a real listing is the worse error,
+        # and the "Lock results only" box still hides them on demand. At or
+        # above it they go, and the log SAYS so, by site and count: the first
+        # cut of this dropped them in silence and that is how it took a user
+        # noticing a missing padlock to find out.
+        if noctx:
+            if len(noctx) < _ONE_WORD_FLOOD:
+                for _t, _p, _l, _i, _vd, _po in noctx:
+                    matched += 1
+                    out.append({
+                        "title": _t.strip(), "price": _p, "currency": "",
+                        "condition": "used", "site": site_name, "url": _l,
+                        "location": "", "shipping": "unknown",
+                        "notes": note + ("  ·  matched in description"
+                                         if _vd else ""),
+                        "image": _i or _img_near_link(text, _l),
+                        "preverified": True,
+                        "posted_at": _norm_posted_at(_po),
+                    })
+                noctx = []
+            else:
+                status_cb("  %s: %d one-word matches with no lock wording — "
+                          "dropped (\"%s\" reads as an ordinary word here)"
+                          % (site_name, len(noctx), lock_name))
         status_cb(f"  {site_name}: {len(items)} parsed, {matched} matched")
         _probe_stats_note(site_name, http=200, parsed=len(items),
-                          matched=matched, add=stats_add)
+                          matched=matched, add=stats_add,
+                          oneword=len(noctx))
     except Exception as ex:
         status_cb(f"  {site_name}: probe error {ex}")
         _probe_stats_note(site_name, error=type(ex).__name__, add=stats_add)
@@ -1839,7 +1963,14 @@ def _parse_mercari_jp(html):
     if out:
         return out
     seen = set()
-    for m in re.finditer(r'<a[^>]+href="(/item/(m?\d+))"[^>]*>(.*?)</a>',
+    # v8.0.3: quote-agnostic, and href may be the FIRST attribute. The old
+    # pattern demanded [^>]+ before href (so <a href=...> with nothing in
+    # front never matched) and a double quote (so a templating change to
+    # single quotes would silently kill the adapter while the page stayed
+    # perfectly readable). Neither requirement was ever load-bearing; both
+    # are ways to stop parsing a page that has not changed in any way that
+    # matters. Same shape, fewer excuses to miss it.
+    for m in re.finditer(r'<a[^>]*\shref=["\'](/item/(m?\d+))["\'][^>]*>(.*?)</a>',
                          html, re.S | re.I):
         href, iid, inner = m.group(1), m.group(2), m.group(3)
         if iid in seen:
@@ -2220,16 +2351,6 @@ def search_bland_direct(lock_name, status_cb, deep=False):
                                "https://bland.is"),
         lock_name, status_cb, "found via direct Bland.is search")
 
-# ---- DoneDeal (Ireland) ---------------------------------------------------
-def search_donedeal_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.donedeal.ie/all?words={q}"
-    return _generic_probe(
-        "DoneDeal (IE)", url,
-        lambda h: _ld_or_anchor(h, "https://www.donedeal.ie",
-                                r'<a[^>]+href="(/[a-z0-9-]+/[^"]*?/(\d{5,}))"[^>]*>(.*?)</a>'),
-        lock_name, status_cb, "found via direct DoneDeal search")
-
 # ---- DBA.dk (Denmark) -----------------------------------------------------
 def search_dba_direct(lock_name, status_cb, deep=False):
     q = urllib.parse.quote_plus(lock_name.strip())
@@ -2267,15 +2388,15 @@ def search_sscom_direct(lock_name, status_cb, deep=False):
                                "https://www.ss.com"),
         lock_name, status_cb, "found via direct SS.com search")
 
-# ---- Skelbiu (Lithuania) --------------------------------------------------
-def search_skelbiu_direct(lock_name, status_cb, deep=False):
-    q = urllib.parse.quote_plus(lock_name.strip())
-    url = f"https://www.skelbiu.lt/skelbimai/?keywords={q}"
-    return _generic_probe(
-        "Skelbiu (LT)", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/skelbimai/[^"]*?-(\d{5,})\.html)"[^>]*>(.*?)</a>',
-                               "https://www.skelbiu.lt"),
-        lock_name, status_cb, "found via direct Skelbiu search")
+# ---- Skelbiu (Lithuania) --- REMOVED in v8.0.3 ----------------------------
+# Both DoneDeal and Skelbiu are gone from the search, at Ferf's call. Neither
+# had produced a single result in a long time and both cost a request per
+# lock: the direct probe answered HTTP 403 every time, and the browser
+# extension — their only other route — returned 0 listings on every query of a
+# 56-lock hunt. That is 2 direct probes plus 50 browser tabs per hunt for
+# nothing. Skelbiu's PARSER stays (_parse_skelbiu): the nightly photo scrub
+# still walks the site and that is a different code path with its own
+# fixtures.
 
 # ---- Kufar (Belarus) ------------------------------------------------------
 def search_kufar_direct(lock_name, status_cb, deep=False):
@@ -2292,9 +2413,20 @@ def _search_bazos(lock_name, status_cb, tld):
     q = urllib.parse.quote_plus(lock_name.strip())
     url = f"https://www.bazos.{tld}/search.php?hledat={q}"
     base = f"https://www.bazos.{tld}"
+    # v8.0.3, from a live CHECK-SITES run: this asked for a RELATIVE href and
+    # the page has none. Bazoš splits its categories across subdomains and the
+    # cross-category search links straight out to them, absolute:
+    #     https://pc.bazos.cz/inzerat/183771234/nejaky-zamek.php
+    #     https://sport.bazos.cz/inzerat/...
+    # so /inzerat/ never appeared at the start of an href and the adapter read
+    # zero rows off a page that had listings on it. Both forms now match;
+    # _anchor_scan already leaves an absolute url alone and prefixes a
+    # relative one, so nothing downstream changes.
+    href_re = (r'<a[^>]+href="((?:https?://[a-z0-9-]+\.bazos\.%s)?'
+               r'/inzerat/(\d+)/[^"]*)"[^>]*>(.*?)</a>' % tld)
     return _generic_probe(
         f"Bazoš ({tld.upper()})", url,
-        lambda h: _anchor_scan(h, r'<a[^>]+href="(/inzerat/(\d+)/[^"]*)"[^>]*>(.*?)</a>', base),
+        lambda h: _anchor_scan(h, href_re, base),
         lock_name, status_cb, f"found via direct Bazoš.{tld} search")
 
 def search_bazos_cz_direct(lock_name, status_cb, deep=False):
@@ -2344,8 +2476,15 @@ def search_kupujem_direct(lock_name, status_cb, deep=False):
 # ---- Maltapark (Malta) — ad id lives in the query string, keep it ---------
 def _parse_maltapark(html):
     out, seen = [], set()
-    for m in re.finditer(r'<a[^>]+href="([^"]*?adid=(\d+)[^"]*)"[^>]*>(.*?)</a>',
-                         html, re.S | re.I):
+    # v8.0.3, from a live CHECK-SITES run: the listing id used to travel in the
+    # query string (?adid=123) and now travels in the path (/item/details/123).
+    # The search page still had 73 item links on it; this read none of them.
+    # Both forms match now — group(2) is the id either way — and the two
+    # navigation shapes on the same page (/listings/category/N and
+    # /listings/section/N) still do not, which is the point.
+    for m in re.finditer(
+            r'<a[^>]+href="([^"]*?(?:adid=|/item/details/)(\d+)[^"]*)"'
+            r'[^>]*>(.*?)</a>', html, re.S | re.I):
         href, aid, inner = m.group(1), m.group(2), m.group(3)
         if aid in seen:
             continue
@@ -2471,11 +2610,9 @@ _ORIGIN_NATIVE = {
     "Russia": ["Avito (RU)"],
     "China": ["Taobao (CN)"],
     "Iceland": ["Bland.is (IS)"],
-    "Ireland": ["DoneDeal (IE)"],
     "Denmark": ["DBA.dk (DK)"],
     "Estonia": ["Osta.ee (EE)"],
     "Latvia": ["SS.com (LV)"],
-    "Lithuania": ["Skelbiu (LT)"],
     "Belarus": ["Kufar (BY)"],
     "Czechia": ["Bazoš (CZ)"],
     "Slovakia": ["Bazoš (SK)"],
@@ -2781,11 +2918,9 @@ def run_extra_marketplace_probes(lock_name, status_cb, origin="", deep=False,
         "Avito (RU)": search_avito_direct,
         "Taobao (CN)": search_taobao_direct,
         "Bland.is (IS)": search_bland_direct,
-        "DoneDeal (IE)": search_donedeal_direct,
         "DBA.dk (DK)": search_dba_direct,
         "Osta.ee (EE)": search_osta_direct,
         "SS.com (LV)": search_sscom_direct,
-        "Skelbiu (LT)": search_skelbiu_direct,
         "Kufar (BY)": search_kufar_direct,
         "Bazoš (CZ)": search_bazos_cz_direct,
         "Bazoš (SK)": search_bazos_sk_direct,

@@ -1,71 +1,102 @@
 @echo off
-REM ===================================================================
-REM  Lock Hunter - weekly site check
+REM ===========================================================================
+REM  Lock Hunter - CHECK SITES
 REM
-REM  Asks each of the ~50 marketplaces one real question and reports
-REM  whether its parser still understands the page. A site that
-REM  redesigns makes its parser return nothing, silently, and a search
-REM  that finds nothing looks exactly like a site with no stock.
+REM  Asks every marketplace Lock Hunter searches for one real query, then says
+REM  for each one WHY it returned what it returned:
 REM
-REM  Put this file and check_sites.py NEXT TO lock_hunter.py.
-REM  Run it weekly. Paste site_check_report.txt wherever you like -
-REM  it has no paths, tokens or personal data in it.
+REM     OK            the adapter read listings and some matched.
+REM     NO MATCH      it read listings, none matched. Normal for one
+REM                   narrow query; a bug only if it never matches.
+REM     EMPTY         the site itself said "no results". Healthy.
+REM     BLOCKED       non-200. The site refused us.
+REM     WALLED        a captcha / consent / sign-in page instead of results.
+REM     JS SHELL      200, but the page has nothing on it to read.
+REM     STALE PARSER  200, the page HAS listings, and our parser read none.
+REM                   That one is OUR bug, and the report prints the link
+REM                   shapes needed to fix it.
 REM
-REM  One request per site, two seconds apart, ~50 requests total -
-REM  fewer than a single lock search makes.
-REM ===================================================================
+REM  Run this when a hunt feels light. It writes site-check-report.txt next to
+REM  this file - send that file.
+REM
+REM  Usage:   double-click it and type a lock name when it asks
+REM           CHECK-SITES.bat "Abloy PL 350"        (or pass one in)
+REM ===========================================================================
 setlocal
-cd /d "%~dp0."
+cd /d "%~dp0"
 
-if not exist "%~dp0lock_hunter.py" goto :wrong_folder
-if not exist "%~dp0lockhunter\marketplaces\probes.py" goto :wrong_folder
+REM --- A query can be passed in ("CHECK-SITES.bat Maglok"), but this gets
+REM --- double-clicked, and a double-click cannot pass one. So ask.
+set "QUERY=%~1"
+if not defined QUERY (
+  echo.
+  echo  Which lock should I check the sites with?
+  echo  Type a lock name, or press Enter for the default ^(padlock^).
+  echo.
+  set /p "QUERY=Lock name: "
+)
+if not defined QUERY set "QUERY=padlock"
 
-REM Prefer the virtual environment the installer built - that is where
-REM requests and curl_cffi live. Without curl_cffi many sites answer with
-REM a bot wall that the real app would get past, so the report would be
-REM pessimistic.
+REM --- This reads the app's own adapters, so it needs the SOURCE folder -
+REM --- the one with lock_hunter.py in it, not an exe-only install.
+if not exist "lock_hunter.py" goto :not_source
+if not exist "tools\site_check.py" goto :not_source
+
+REM --- Prefer the venv the installer built: it has curl_cffi, and WITHOUT
+REM --- browser-TLS a dozen sites answer 403 that answer 200 in the app. A
+REM --- checker on the wrong transport reports the wrong thing.
 set "PYEXE="
-if exist "%~dp0.venv\Scripts\python.exe"       set "PYEXE=%~dp0.venv\Scripts\python.exe"
-if not defined PYEXE if exist "%~dp0.venv_build\Scripts\python.exe" set "PYEXE=%~dp0.venv_build\Scripts\python.exe"
+if exist ".venv\Scripts\python.exe" set "PYEXE=.venv\Scripts\python.exe"
 if not defined PYEXE ( py -3 --version >nul 2>&1 && set "PYEXE=py -3" )
 if not defined PYEXE ( py --version >nul 2>&1 && set "PYEXE=py" )
 if not defined PYEXE ( python --version >nul 2>&1 && set "PYEXE=python" )
+if not defined PYEXE ( python3 --version >nul 2>&1 && set "PYEXE=python3" )
 if not defined PYEXE goto :no_python
 
-echo Checking every marketplace Lock Hunter searches.
-echo This takes a few minutes on purpose - one request per site.
 echo.
-%PYEXE% "%~dp0check_sites.py" %*
-set "RC=%ERRORLEVEL%"
+echo Lock Hunter - checking every marketplace with query "%QUERY%".
+echo One real request per site. This takes about a minute.
 echo.
-if not "%RC%"=="0" goto :failed
-if exist "%~dp0site_check_report.txt" start "" notepad "%~dp0site_check_report.txt"
-echo Done. The report is site_check_report.txt next to this file.
+
+%PYEXE% "tools\site_check.py" "%QUERY%" --out "site-check-report.txt"
+if errorlevel 1 goto :failed
+
+echo.
+echo ===========================================================================
+echo  Done. The report was saved as:
+echo.
+echo     %CD%\site-check-report.txt
+echo.
+echo  Send that file. If anything came back STALE PARSER, re-run with
+echo  --save-html to keep the pages too:
+echo.
+echo     %PYEXE% tools\site_check.py "%QUERY%" --save-html pages
+echo ===========================================================================
+echo.
 pause
 exit /b 0
 
-:wrong_folder
+:not_source
 echo.
-echo   ERROR: this must sit in the SAME folder as lock_hunter.py.
-echo   That folder also contains the "lockhunter" folder.
+echo This has to run from the Lock Hunter SOURCE folder - the one that
+echo holds lock_hunter.py, the lockhunter folder and tools\site_check.py.
+echo It checks the app's real adapters, so it needs them present.
+echo You are in:
+echo    %CD%
 echo.
 pause
 exit /b 1
 
 :no_python
 echo.
-echo   ERROR: no Python found.
-echo   Install it from python.org with "Add python.exe to PATH" ticked,
-echo   or run "Install LockHunter.bat" first - that builds the .venv this
-echo   script prefers.
+echo Python was not found. Run "Install LockHunter.bat" first.
 echo.
 pause
 exit /b 1
 
 :failed
 echo.
-echo   The check did not finish cleanly (exit %RC%).
-echo   The text above says why.
+echo The check did not finish. The error is printed above.
 echo.
 pause
 exit /b 1

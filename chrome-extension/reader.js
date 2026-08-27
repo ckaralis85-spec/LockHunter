@@ -143,23 +143,11 @@ function lhPageReader() {
       price: '[aria-label*="zł"], [class*="price"]',
       link: 'a[href*="/oferta/"], a[href*="/listing/"]'
     },
-    "donedeal.ie": {
-      card: 'li[class*="Card"], a[href*="/for-sale/"], a[href*="/all/"]',
-      title: 'p[class*="title" i], h2, [class*="Title"]',
-      price: 'p[class*="price" i], [class*="Price"]',
-      link: 'a[href*="/for-sale/"], a[href*="/all/"]'
-    },
     "gumtree.com.au": {
       card: 'article, div.user-ad-row, a[href*="/s-ad/"]',
       title: '[itemprop="name"], h3, .user-ad-row__title, .user-ad-row-new-design__title',
       price: '[itemprop="price"], .user-ad-price__amount, .user-ad-price-new-design__price',
       link: 'a[href*="/s-ad/"]'
-    },
-    "skelbiu.lt": {
-      card: 'div.simg, div.item, tr[class*="list"], a[href*="/skelbimas/"]',
-      title: '.cntFav, h3, .title, .titFav',
-      price: '.price, .cost, .priceFav',
-      link: 'a[href*="/skelbimas/"]'
     }
   };
   const key = Object.keys(SITE).find((k) => host.endsWith(k));
@@ -201,6 +189,28 @@ function lhPageReader() {
       push((a.textContent || "").trim().slice(0, 140), price, currency, a.href);
     }
   } catch (e) {}
+  // v8.0.3: when NOTHING was found, say what the page looked like. DoneDeal
+  // and Skelbiu returned 0 listings on all six queries of a 56-lock hunt and
+  // the log could only say "0 listing(s)" — which is the same message a
+  // genuinely empty result page produces, so there was no way to tell a stale
+  // selector from a soft block without guessing. Three cheap numbers make the
+  // next run diagnostic instead: a page with plenty of links but no cards is
+  // a selector problem, a short page is a block, and a consent or sign-in
+  // wall names itself.
+  if (!rows.length) {
+    let why = "";
+    try {
+      const links = document.querySelectorAll("a[href]").length;
+      const body = (document.body &&
+                    (document.body.innerText || document.body.textContent) || "");
+      const low = body.slice(0, 4000).toLowerCase();
+      const wall = /(sign in|log ?in|accept all|accept cookies|consent|enable javascript|create an account)/
+                     .test(low);
+      why = links + " links, " + body.length + " chars"
+            + (wall ? ", sign-in/consent wording" : "");
+    } catch (e) { why = "page unreadable"; }
+    return { rows: rows, captcha: false, why: why };
+  }
   return { rows: rows, captcha: false };
 }
 

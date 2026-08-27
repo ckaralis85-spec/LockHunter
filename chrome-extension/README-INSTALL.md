@@ -1,7 +1,7 @@
 # Lock Hunter — Walled Sites Companion (Chrome extension)
 
 This optional add-on lets Lock Hunter search marketplaces that block automated
-searches — **Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU, Skelbiu** — by
+searches — **Leboncoin, Etsy, Allegro, Gumtree AU** — by
 running those searches in *your own Chrome* and dropping the results into Lock
 Hunter's results table like any other source.
 

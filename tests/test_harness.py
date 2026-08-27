@@ -904,10 +904,16 @@ try:
         {"Ricardo": [1, 2]})
     chk("summary: hits line", "1 of 5" in _lines[0] and "Ricardo=2" in _lines[0],
         str(_lines))
+    # v8.0.3: the last group used to read "nothing parsed: 2 site(s)" and that
+    # count is exactly where Mercari JP hid for two entire hunts — 200 on
+    # every search, zero rows out of every one, indistinguishable from a site
+    # that simply had no Maglok padlocks. Naming them is the fix, so the names
+    # are what this pins. Do not put the bare count back.
     chk("summary: notable zeros line",
         len(_lines) == 2 and "Vinted(HTTP 403)" in _lines[1]
         and "Leboncoin(54 parsed/0 matched)" in _lines[1]
-        and "nothing parsed: 2 site(s)" in _lines[1], str(_lines))
+        and "nothing parsed (2)" in _lines[1]
+        and "Tradera" in _lines[1] and "OLX (pl)" in _lines[1], str(_lines))
     lh._probe_stats_reset()
 except Exception as e:
     chk("description matching", False,
@@ -1020,8 +1026,18 @@ try:
     lh._probe_stats_note("X", http=200, parsed=10, matched=2, add=True)
     lh._probe_stats_note("X", http=200, parsed=5, matched=1, add=True)
     _sx = dict(lh._PROBE_STATS)["X"]
+    # v8.0.3: "oneword" joined the entry — how many token-matching rows the
+    # one-word flood rule threw away on this site, so the probe summary can
+    # name that instead of folding it into a zero. It sums like the others.
     chk("stats add-mode: sums and settles on http=200",
-        _sx == {"http": 200, "parsed": 15, "matched": 3, "error": ""}, str(_sx))
+        _sx == {"http": 200, "parsed": 15, "matched": 3, "error": "",
+                "oneword": 0}, str(_sx))
+    lh._probe_stats_reset()
+    lh._probe_stats_note("Y", http=200, parsed=9, matched=0, oneword=9, add=True)
+    lh._probe_stats_note("Y", http=200, parsed=9, matched=0, oneword=7, add=True)
+    chk("stats add-mode: one-word drops sum across pages too",
+        dict(lh._PROBE_STATS)["Y"]["oneword"] == 16,
+        str(dict(lh._PROBE_STATS).get("Y")))
     lh._probe_stats_reset()
 except Exception as e:
     chk("leboncoin session+pages", False,

@@ -517,6 +517,8 @@
   "write_scrub_gallery"
  ],
  "removed_since": {
-  "_discover_bazaar_feed": "fetched lpulocks.com and up to 20 of its script bundles hunting for the Bazaar JSON URL. Removed after an LPU moderator reviewed the code and confirmed the feed URL is static. tests/bazaar_feed_test.py."
+  "_discover_bazaar_feed": "fetched lpulocks.com and up to 20 of its script bundles hunting for the Bazaar JSON URL. Removed after an LPU moderator reviewed the code and confirmed the feed URL is static. tests/bazaar_feed_test.py.",
+  "search_donedeal_direct": "removed from the search in v8.0.3 at Ferf's call: refused the direct probe (HTTP 403) on every lock AND returned 0 listings through the browser extension on every query of a 56-lock hunt, costing one request plus one browser tab per lock for nothing. The site's photo-scrub parser (_parse_skelbiu) is untouched. tests/test_log_findings.py.",
+  "search_skelbiu_direct": "removed from the search in v8.0.3 at Ferf's call: refused the direct probe (HTTP 403) on every lock AND returned 0 listings through the browser extension on every query of a 56-lock hunt, costing one request plus one browser tab per lock for nothing. The site's photo-scrub parser (_parse_skelbiu) is untouched. tests/test_log_findings.py."
  }
 }

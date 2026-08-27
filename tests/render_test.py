@@ -2,6 +2,7 @@
 SQLite DB with functional fake widgets, driving every new v5.1.1 display
 feature and asserting the actual rendered rows. Also runs each new marketplace
 probe end-to-end with a mocked network. No GUI, but the real code paths."""
+import re
 import sys, os, tempfile, datetime, types
 
 import _bootstrap                      # noqa: F401  (sets sys.path)
@@ -40,6 +41,23 @@ class Tree:
         return iid
     def tag_configure(self, name, **kw): self.tags_cfg[name] = kw
 
+class _NoteStub(object):
+    """Stands in for the SELECTED LOCK note label: remembers whether it is
+    currently packed, which is the only thing _refresh_table asks it."""
+
+    def __init__(self):
+        self._mapped = False
+
+    def pack(self, **kw):
+        self._mapped = True
+
+    def pack_forget(self):
+        self._mapped = False
+
+    def winfo_manager(self):
+        return "pack" if self._mapped else ""
+
+
 def make_self():
     s = types.SimpleNamespace()
     s.tree = Tree()
@@ -59,6 +77,12 @@ def make_self():
     s._rebuild_site_menu = lambda ch, br: lh.LockHunter._rebuild_site_menu(
         s, ch, br)
     s.results_count_var = Var("")
+    # v8.0.3: the "why is this emptier than the search" note moved out of
+    # the title row into the SELECTED LOCK column, so the stub needs the
+    # label and its variable. _refresh_table packs/unpacks the label, so
+    # the stand-in has to answer pack/pack_forget/winfo_ismapped.
+    s.results_note_var = Var("")
+    s.results_note = _NoteStub()
     s._sort_col = None; s._sort_rev = False
     s._ensure_rates_async = lambda *a, **k: None   # rates preloaded below
     # v5.1.0 translate feature: off by default; bind the real display helper
@@ -200,10 +224,37 @@ lh.LockHunter._refresh_table(s)
 ger = [r for r in rows_of(s) if r["values"][2].startswith("Vorhängeschloss")][0]
 chk("no (~\$) when USD off", "~$" not in ger["values"][3])
 
-print("=== 8. count reflects post-filter rows ===")
+print("=== 8. count reflects post-filter rows, and says what it hid ===")
+# make_self() ships with "Lock results only" ON, so start by proving the label
+# reports THAT — then switch it off for a genuinely unfiltered baseline.
+s = make_self()
+lh.LockHunter._refresh_table(s)
+chk("the default 'Lock results only' names itself when it hides rows",
+    "Lock results only" in s.results_note_var.get(),
+    s.results_note_var.get())
+s = make_self(); s.lockonly_var.set(False)
+lh.LockHunter._refresh_table(s)
+_all = len(rows_of(s))
+chk("with nothing filtering, the count is plain",
+    s.results_count_var.get() == "%d result%s" % (_all, "" if _all == 1 else "s"),
+    s.results_count_var.get())
+
+# v8.0.3: a filtered count used to read "1 result", identical to a search that
+# found exactly one thing. Ferf hit the extreme version of that — "0 results"
+# under a log line saying five listings were stored — with no way to tell a
+# filter from an empty search. The count now carries the total and the reason.
 s = make_self(); s.site_filter_var.set("Catawiki")
 lh.LockHunter._refresh_table(s)
-chk("count says '1 result'", s.results_count_var.get().startswith("1 result"))
+_lbl = s.results_note_var.get()
+chk("one Catawiki row is rendered", len(rows_of(s)) == 1, len(rows_of(s)))
+chk("the count beside RESULTS stays a plain count",
+    s.results_count_var.get() == "1 result", s.results_count_var.get())
+chk("the note leads with shown-of-stored", "1 of " in _lbl, _lbl)
+chk("...and names the site filter as what hid the rest",
+    "the site filter" in _lbl and "hidden by" in _lbl, _lbl)
+chk("...and the arithmetic closes",
+    int(re.search(r"(\d+) of (\d+)", _lbl).group(2))
+    == 1 + sum(int(x) for x in re.findall(r"(\d+) hidden", _lbl)), _lbl)
 
 print()
 print("RESULT:", "ALL PASS" if not FAILS else f"{len(FAILS)} FAILURES: {FAILS}")

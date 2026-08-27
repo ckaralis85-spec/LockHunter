@@ -31,7 +31,10 @@ CASES = [
     ("plain object, own + wishlist",
      {"status": "200 OK", "userId": UID,
       "collections": {"own": ["a1", "b2"], "wishlist": ["c3"]}}),
-    ("safelocksOwn folded into own (desktop reads both keys)",
+    # v8.0.3: BOTH sides ignore safelocksOwn now. This case still earns its
+    # place — it is the parity check that the phone did not keep reading a key
+    # the desktop stopped reading.
+    ("safelocksOwn ignored by both copies",
      {"status": "200 OK", "userId": UID,
       "collections": {"own": ["a1"], "safelocksOwn": ["s9"], "wishlist": []}}),
     ("wrapped in a list, payload not first",

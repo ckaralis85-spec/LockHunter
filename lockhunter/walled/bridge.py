@@ -35,15 +35,40 @@ _WALLED_SEARCHES = {
     "Leboncoin":    "https://www.leboncoin.fr/recherche?text={q}",
     "Etsy":         "https://www.etsy.com/search?q={q}",
     "Allegro":      "https://allegro.pl/listing?string={q}",
-    "DoneDeal":     "https://www.donedeal.ie/all?words={q}",
     "Gumtree (AU)": "https://www.gumtree.com.au/s-search?keyword={q}",
-    "Skelbiu":      "https://www.skelbiu.lt/skelbimai/?keywords={q}",
+    # Mercari JP was added here and then REMOVED, in the same version, and the
+    # removal is the part worth keeping a note about. It was added on an
+    # inference: the direct probe answered HTTP 200 and read zero rows on all
+    # 56 locks of two hunts, which did not look like a site with nothing to
+    # sell. Two live CHECK-SITES runs then read the page instead of guessing
+    # at it, and it says 該当する商品がありません — "no matching products" —
+    # to "padlock" and to "Maglok" alike. The adapter was never broken; a
+    # Japanese C2C site simply has no Western padlocks under those words. A
+    # browser tab per lock buys exactly the same empty answer, which is what
+    # got DoneDeal and Skelbiu removed. Do not add it back without a report
+    # showing the direct probe failing on a query the site does have results
+    # for.
 }
 
 # A real browser navigates one page at a time, so a 255-lock wishlist across
 # six walled sites would be an endless marathon — cap how many locks a single
 # hunt hands to the extension (single searches are always the one lock).
 _WALLED_HUNT_CAP = 25
+
+def _walled_sites_phrase():
+    """The walled site names as an English list — "A, B and C".
+
+    Exists so no window, dialog or log line retypes them. Every place that
+    did drifted: the Settings row and the Connect dialog were still naming
+    DoneDeal and Skelbiu long after both were removed from the list they
+    claimed to describe, and neither mentioned a site that had been added.
+    One list, read where it is needed."""
+    # the table label carries the country in brackets ("Gumtree (AU)");
+    # in a sentence that reads better without them.
+    names = [n.replace("(", "").replace(")", "") for n in _WALLED_SEARCHES]
+    if len(names) < 2:
+        return names[0] if names else ""
+    return "%s and %s" % (", ".join(names[:-1]), names[-1])
 
 def _walled_targets(lock_name):
     """The walled-site {lock, site, url} search targets for one lock name."""
@@ -58,7 +83,7 @@ class _WalledBridge:
     reachable off the machine); every request must carry the shared token,
     compared in constant time; the token is a long random secret the user
     pairs once (shown as a pairing code). Endpoints, all token-gated:
-        GET  /hello    -> {ok, app, version, sites}   (connection check)
+        GET  /hello    -> {ok, app, version, gen, sites}  (connection check)
         GET  /jobs     -> long-poll (~25s); {jobs:[job]} or {jobs:[]}
         POST /results  -> {ok, accepted}              (extension posts listings)
         POST /captcha  -> {ok}                         (extension reports a wall)
@@ -76,6 +101,9 @@ class _WalledBridge:
         self._srv = None
         self.port = None
         self.last_poll = 0.0
+        # The generation of the most recently enqueued job, -1 before any.
+        # Reported by /hello so a running extension can stop early.
+        self.current_gen = -1
 
     def start(self):
         import http.server
@@ -141,8 +169,17 @@ class _WalledBridge:
                     return
                 bridge.last_poll = time.time()
                 if u.path == "/hello":
+                    # v8.0.3: `gen` lets the extension check, between tabs,
+                    # that the job it is running is still the current one.
+                    # Without it a finished or superseded hunt kept opening
+                    # browser tabs — and if the app had CLOSED, the extension
+                    # simply carried on through all 150 targets (25 locks x 6
+                    # sites), because a failed POST was treated as "keep
+                    # going". Ferf: tabs still opening after the program was
+                    # shut.
                     self._reply(200, {"ok": True, "app": "lockhunter",
                                       "version": bridge._version,
+                                      "gen": bridge.current_gen,
                                       "sites": list(_WALLED_SEARCHES)})
                 elif u.path == "/jobs":
                     try:
@@ -221,6 +258,13 @@ class _WalledBridge:
                 pass
 
     def enqueue(self, job):
+        # v8.0.3: remember which generation is current. /hello reports it so
+        # the extension can tell that the job it is working through has been
+        # superseded — see current_gen below.
+        try:
+            self.current_gen = int((job or {}).get("gen", -1))
+        except Exception:
+            self.current_gen = -1
         self._jobs.put(job)
 
     def connected(self, within=35.0):

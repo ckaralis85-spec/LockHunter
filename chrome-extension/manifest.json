@@ -1,19 +1,24 @@
 {
   "manifest_version": 3,
-  "name": "Lock Hunter — Walled Sites Companion",
-  "version": "1.0.0",
-  "description": "Searches walled marketplaces (Leboncoin, Etsy, Allegro, DoneDeal, Gumtree AU, Skelbiu) in your real browser and sends the listings to the Lock Hunter desktop app running on your machine.",
-  "permissions": ["tabs", "scripting", "storage", "alarms"],
+  "name": "Lock Hunter \u2014 Walled Sites Companion",
+  "version": "1.0.4",
+  "description": "Searches walled marketplaces (Leboncoin, Etsy, Allegro, Gumtree AU) in your real browser and sends the listings to the Lock Hunter desktop app running on your machine.",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
   "host_permissions": [
     "http://127.0.0.1/*",
     "https://www.leboncoin.fr/*",
     "https://www.etsy.com/*",
     "https://allegro.pl/*",
-    "https://www.donedeal.ie/*",
-    "https://www.gumtree.com.au/*",
-    "https://www.skelbiu.lt/*"
+    "https://www.gumtree.com.au/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "Lock Hunter Companion"

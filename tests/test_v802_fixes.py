@@ -197,9 +197,26 @@ for _ in range(250):
     attempted500 += 1
     probes._probe_stats_note("Tradera", http=500)
 _d5, _ = probes.batch_block_disarm()
-chk("a 500 is a server fault, not a wall — still probed", attempted500 == 250,
-    "%d probes" % attempted500)
-chk("…and nothing is dropped for it", not dict(_d5), str(dict(_d5)))
+# v8.0.3 REVISES the v8.0.2 decision here, on purpose. 500/502 stayed out of
+# _BATCH_BLOCK_STATUSES because a server fault is often specific to one URL
+# shape, so two strikes must not condemn a site — that reasoning still holds
+# and 500 is still not in that tuple. But "not proof on two" was implemented
+# as "never", which meant 250 requests to a site returning 500 to every one
+# of them. Ten consecutive 500s across ten DIFFERENT lock names is not a
+# URL-shape fault, it is the site; and the latch lasts one batch hunt only,
+# so a single search still tries everything. Any real answer clears the
+# count. Found in Ferf's 56-lock hunt, where Gumtree UK's non-standard 247
+# and Buyee's 202 were asked on every lock for the same reason.
+chk("a 500 is still not an unambiguous refusal",
+    500 not in probes._BATCH_BLOCK_STATUSES)
+chk("…so two of them do not condemn the site (v8.0.2's point stands)",
+    attempted500 > 2, "%d probes" % attempted500)
+chk("…but ten in a row do, instead of 250 requests",
+    attempted500 == probes._BATCH_BLOCK_SOFT_STRIKES,
+    "%d probes, soft limit %d" % (attempted500,
+                                  probes._BATCH_BLOCK_SOFT_STRIKES))
+chk("…and the site is recorded as dropped for the rest of the batch",
+    dict(_d5) == {"Tradera": 500}, str(dict(_d5)))
 
 
 class _Rep(object):

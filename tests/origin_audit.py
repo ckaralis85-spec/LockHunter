@@ -93,7 +93,7 @@ ORIGIN_EDITS = {
                          "b466da917c8b"),
     "_probe_summary_lines": ("names the sites dropped earlier in the batch",
                             "e413548bbcb7"),
-    "VERSION": ("the version number was bumped to 8.0.2",
+    "VERSION": ("the version number was bumped to 8.0.3",
                 "1eaeadb437f8"),
     "GITHUB_REPO": ("repository renamed to ckaralis85-spec/LockHunter",
                    "4610371ffedc"),

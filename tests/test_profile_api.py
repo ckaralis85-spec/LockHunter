@@ -1,6 +1,7 @@
 """Extracts the CURRENT shipped profile-API client from lock_hunter.py and
 drives it against a local server that returns LPU's exact documented shape."""
 import os
+import io
 import _paths
 import _source
 import re, json, threading, http.server, socketserver, sys, urllib.parse
@@ -81,14 +82,29 @@ chk("shipped endpoint is the /API/profile/ one Ferf gave (2026-08-17)", SHIPPED_
 chk("shipped app token is cdfac03d", ns["LPU_APP_TOKEN"] == "cdfac03d")
 MODE["m"] = "ok"
 own, wish = fetch("U1", "goodtoken")
-chk("their exact format parses", own == {"a1","b2","s1"} and wish == {"w1","w2"}, (own, wish))
-chk("safelocksOwn folded into owned", "s1" in own)
-chk("duplicate ids collapsed", len(own) == 3)
+chk("their exact format parses", own == {"a1","b2"} and wish == {"w1","w2"}, (own, wish))
+# v8.0.3 REVERSES this. safelocksOwn used to be folded into owned, which made
+# the app's header disagree with lpubelts.com by exactly the number of safes a
+# member holds (Ferf: 670 vs 668). LPU keeps safes on a separate track with a
+# separate dataset that Lock Hunter does not sync, so a folded-in safe id had
+# no name, no belt and no page — it could not be listed, hunted or compared,
+# only counted. "Keep safes off of the import and lock hunter."
+chk("safelocksOwn is NOT folded into owned", "s1" not in own, str(own))
+chk("…and the count now matches what lpubelts.com shows for that member",
+    len(own) == 2, str(own))
+# the phone reads LPU directly on the hosted copy — it must not keep the key
+# the desktop dropped, or the two would disagree about the same profile.
+_ph = io.open(_paths.PHONE_SRC, encoding="utf-8").read()
+chk("the phone page ignores safelocksOwn too",
+    'lpuIds(cols, ["own"])' in _ph and 'lpuIds(cols, ["own", "safelocksOwn"])' not in _ph)
+_srv = io.open(_paths.PHONE_SERVED, encoding="utf-8").read()
+chk("…and both copies of the page agree", _srv == _ph)
+chk("duplicate ids collapsed", len(own) == 2)
 for mode, label in (("reordered","payload first"), ("extra","third element added"),
                     ("bare","bare object, no wrapper")):
     MODE["m"] = mode
     o, w = fetch("U1", "goodtoken")
-    chk(f"tolerates {label}", o == {"a1","b2","s1"} and w == {"w1","w2"}, (mode, o, w))
+    chk(f"tolerates {label}", o == {"a1","b2"} and w == {"w1","w2"}, (mode, o, w))
 MODE["m"] = "missing_keys"
 o, w = fetch("U1", "goodtoken")
 chk("missing wishlist key -> empty, not a crash", o == {"a1"} and w == set())
