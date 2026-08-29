@@ -39,7 +39,7 @@ the parsed/matched counts. What it adds is the post-mortem on the zeros:
 Usage
   python tools/site_check.py                      # default query
   python tools/site_check.py "Abloy PL 350"       # your own query
-  python tools/site_check.py --save-html out\     # keep the raw pages too
+  python tools/site_check.py --save-html out\\    # keep the raw pages too
   python tools/site_check.py --only "Mercari,Tradera"
 """
 from __future__ import annotations
@@ -49,7 +49,11 @@ import re
 import sys
 import json
 import time
+import ssl
 import argparse
+import datetime
+import platform
+import subprocess
 import threading
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +62,105 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 DEFAULT_QUERY = "padlock"
+
+
+# ---------------------------------------------------------------------------
+# Reproducibility metadata
+#
+# A report is most useful when two people can tell whether they actually ran
+# the same code and network stack.  Keep this deliberately software-only:
+# never collect a hostname, username, path, IP/MAC address, Wi-Fi name, locale
+# or local timezone.  In particular, platform.node() and environment dumps do
+# not belong here.
+# ---------------------------------------------------------------------------
+
+def _package_version(name):
+    """Installed distribution version, or ``not installed``.
+
+    importlib.metadata is in every supported Python (3.9+). Reading package
+    metadata avoids importing optional modules merely to learn their version.
+    """
+    try:
+        from importlib import metadata
+        return metadata.version(name)
+    except Exception:
+        return "not installed"
+
+
+def _git_revision():
+    """Commit plus tracked-file state, without leaking paths or branch names."""
+    if not os.path.exists(os.path.join(_ROOT, ".git")):
+        return "not available (source archive or packaged build)"
+    try:
+        sha = subprocess.check_output(
+            ["git", "rev-parse", "--short=12", "HEAD"], cwd=_ROOT,
+            stderr=subprocess.DEVNULL, text=True, timeout=2).strip()
+        changed = subprocess.check_output(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            cwd=_ROOT, stderr=subprocess.DEVNULL, text=True,
+            timeout=2).strip()
+        return "%s (%s)" % (sha, "modified" if changed else "clean")
+    except Exception:
+        return "unavailable"
+
+
+def _os_description():
+    """OS family/version/architecture only -- no machine identity."""
+    system = platform.system() or "unknown OS"
+    if system == "Darwin":
+        system = "macOS"
+        release = platform.mac_ver()[0] or platform.release()
+    elif system == "Windows":
+        release = platform.win32_ver()[0] or platform.release()
+    else:
+        release = platform.release()
+    machine = platform.machine() or "unknown architecture"
+    return "%s %s (%s)" % (system, release or "unknown version", machine)
+
+
+def diagnostic_metadata(now=None):
+    """Privacy-safe facts needed to compare reports from different systems."""
+    if now is None:
+        now = datetime.datetime.now(datetime.timezone.utc)
+    started = now.astimezone(datetime.timezone.utc).replace(
+        microsecond=0).isoformat().replace("+00:00", "Z")
+
+    try:
+        from lockhunter.version import VERSION
+    except Exception:
+        VERSION = "unknown"
+
+    frozen = bool(getattr(sys, "frozen", False))
+    curl_version = _package_version("curl_cffi")
+    curl_build = ""
+    curl_active = False
+    try:
+        import curl_cffi
+        curl_active = True
+        curl_build = getattr(curl_cffi, "__curl_version__", "") or ""
+    except Exception:
+        pass
+
+    libraries = [
+        "curl_cffi %s (%s)" % (
+            curl_version, "active" if curl_active else "unavailable"),
+        "requests %s" % _package_version("requests"),
+        "urllib3 %s" % _package_version("urllib3"),
+        "certifi %s" % _package_version("certifi"),
+    ]
+    return {
+        "started_utc": started,
+        "build": "Lock Hunter %s | %s | git %s" % (
+            VERSION, "packaged" if frozen else "source", _git_revision()),
+        "runtime": "%s | %s %s" % (
+            _os_description(), platform.python_implementation(),
+            platform.python_version()),
+        "transport": ("curl_cffi browser-TLS first; requests fallback"
+                      if curl_active else "requests only (curl_cffi absent)"),
+        "network_libraries": " | ".join(libraries),
+        "curl_build": curl_build or "not available; using requests transport",
+        "python_tls": ssl.OPENSSL_VERSION,
+    }
 
 # ---------------------------------------------------------------------------
 # Classification
@@ -404,13 +507,25 @@ def _dump(folder, name, url, body):
         sys.stdout.write("    (could not save %s: %s)\n" % (name, ex))
 
 
-def report(results, query, elapsed):
+def report(results, query, elapsed, metadata=None):
     order = {"STALE PARSER": 0, "UNKNOWN": 1, "ERROR": 2, "JS SHELL": 3,
              "WALLED": 4, "BLOCKED": 5, "NO MATCH": 6, "EMPTY": 7, "OK": 8}
     rows = sorted(results.values(),
                   key=lambda r: (order.get(r["verdict"], 9), r["site"]))
     L = []
     L.append("Lock Hunter site check")
+    L.append("scope: direct adapters only; Chrome extension/browser bridge "
+             "not tested")
+    if metadata:
+        L.append("started: %s" % metadata["started_utc"])
+        L.append("build: %s" % metadata["build"])
+        L.append("runtime: %s" % metadata["runtime"])
+        L.append("transport: %s" % metadata["transport"])
+        L.append("network libraries: %s" % metadata["network_libraries"])
+        L.append("curl build: %s" % metadata["curl_build"])
+        L.append("Python TLS: %s" % metadata["python_tls"])
+        L.append("privacy: no IP, hostname, username, paths, Wi-Fi name, "
+                 "locale or local timezone collected")
     L.append('query: "%s"    sites: %d    %.0fs'
              % (query, len(rows), elapsed))
     L.append("")
@@ -476,9 +591,10 @@ def main(argv=None):
     sys.stdout.write('Checking every marketplace with query "%s".\n'
                      'This makes one real request per site; give it a minute.\n\n'
                      % a.query)
+    metadata = diagnostic_metadata()  # timestamp the start, not file writing
     results, elapsed = run(a.query, only=a.only, save_html=a.save_html,
                            quiet=a.quiet)
-    text = report(results, a.query, elapsed)
+    text = report(results, a.query, elapsed, metadata)
     sys.stdout.write("\n" + text + "\n")
     try:
         with open(a.out, "w", encoding="utf-8") as fh:
