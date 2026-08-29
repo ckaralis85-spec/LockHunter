@@ -266,12 +266,26 @@ not an exe-only install). It asks every marketplace once, using the app's own
 URLs, transports and parsers, and writes `site-check-report.txt`:
 
 ```
+scope: direct adapters only; Chrome extension/browser bridge not tested
+started: 2026-08-29T12:18:53Z
+build: Lock Hunter 8.0.3 | source | git 98ecd6628a0c (clean)
+runtime: Windows 11 (AMD64) | CPython 3.14.6
+transport: curl_cffi browser-TLS first; requests fallback
+network libraries: curl_cffi 0.16.1 (active) | requests 2.34.2 | ...
 SITE                     VERDICT        HTTP    BYTES  PARSED  WHY
 Mercari JP               STALE PARSER    200   184220       0  page HAS listings (38 item-shaped link(s)) but our parser read 0
 Tradera                  BLOCKED         403     1024       0  HTTP 403
 Catawiki                 EMPTY           200    91043       0  page says "no results" — no results for this query
 Etsy                     OK              200   210881      48  48 parsed, 3 matched the query
 ```
+
+The report header makes results from different computers comparable: it names
+the app revision, tracked-file state, source/packaged runtime, OS family and
+architecture, Python, and the HTTP/TLS library builds. It deliberately does
+not collect IP or MAC addresses, Wi-Fi names, hostnames, usernames, filesystem
+paths, locale, or the computer's local timezone; the timestamp is UTC.
+The scope line also makes explicit that this checker does not exercise the
+optional Chrome extension.
 
 | Verdict | Meaning |
 |---|---|

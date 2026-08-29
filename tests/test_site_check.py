@@ -29,11 +29,14 @@ import io
 import os
 import re
 import sys
+import platform
+import datetime
 
 import _bootstrap                      # noqa: F401
 import _paths
 
 import lockhunter.marketplaces.probes as P
+from lockhunter.version import VERSION
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
@@ -537,6 +540,47 @@ chk("the report warns that a no-results page looks like a shell",
 _ok = {"S": dict(_r["S"], verdict="OK", parsed=9, matched=2)}
 chk("...and does not say it when there is nothing to warn about",
     "NO RESULTS" not in SC.report(_ok, "Maglok", 1.0))
+
+# ---------------------------------------------------------------------------
+print("\n== 12. reports say what ran, without saying who ran it ==")
+
+fixed = datetime.datetime(2026, 8, 29, 12, 18, 53,
+                          tzinfo=datetime.timezone.utc)
+meta = SC.diagnostic_metadata(now=fixed)
+chk("timestamp is unambiguous UTC",
+    meta["started_utc"] == "2026-08-29T12:18:53Z",
+    meta["started_utc"])
+chk("app version and source/packaged mode are reported",
+    "Lock Hunter %s" % VERSION in meta["build"]
+    and ("source" in meta["build"] or "packaged" in meta["build"]),
+    meta["build"])
+chk("git revision is reported without a branch or remote",
+    "git " in meta["build"] and "github.com" not in meta["build"],
+    meta["build"])
+chk("OS, architecture and Python are reported",
+    platform.python_implementation() in meta["runtime"]
+    and platform.python_version() in meta["runtime"]
+    and platform.machine() in meta["runtime"], meta["runtime"])
+chk("the network libraries needed to compare transports are reported",
+    all(name in meta["network_libraries"]
+        for name in ("curl_cffi", "requests", "urllib3", "certifi")),
+    meta["network_libraries"])
+chk("the active transport order is explicit",
+    ("curl_cffi" in meta["transport"] or "requests only" in meta["transport"])
+    and "requests" in meta["transport"], meta["transport"])
+
+meta_txt = SC.report(_ok, "Maglok", 1.0, meta)
+chk("report prints the diagnostic header",
+    all(label in meta_txt for label in
+        ("started:", "build:", "runtime:", "network libraries:",
+         "transport:", "curl build:", "Python TLS:", "privacy:")),
+    meta_txt[:500])
+chk("report says the browser extension was not tested",
+    "Chrome extension/browser bridge not tested" in meta_txt, meta_txt[:500])
+chk("report states the privacy boundary",
+    all(word in meta_txt for word in
+        ("no IP", "hostname", "username", "Wi-Fi", "local timezone")),
+    meta_txt[:500])
 
 # ---------------------------------------------------------------------------
 print("\nRESULT: %d passed, %d failed" % (CHECKS[0] - len(FAILS), len(FAILS)))
