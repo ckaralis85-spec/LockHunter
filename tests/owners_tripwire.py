@@ -43,7 +43,15 @@ def fake_get(url, *a, **k):
     if url == lh.LEADERBOARD_URL:
         return R(200, [{"id": "LEADER_uid_00000000000001", "displayName": "TopCollector", "own": 5},
                        {"id": "LEADER_uid_00000000000002", "displayName": "Second", "own": 3}])
-    if url == lh.LPU_PROFILE_API:
+    # v8.0.4: the new user endpoint is primary (uid in the PATH, no token).
+    if url.startswith(lh.LPU_USER_API):
+        puid = url.rsplit("/", 1)[-1]
+        return R(200, {"metadata": {"source": "firebase"},
+                       "data": {"userId": puid,
+                                "collections": {"own": ["3f73d2ce"],
+                                                "wishlist": ["533c7408"],
+                                                "safelocksOwn": []}}})
+    if url == lh.LPU_PROFILE_API:      # the transition fallback
         return R(200, [["notice"], {"status": "200 OK", "userId": k.get("params", {}).get("id"),
                                     "collections": {"own": ["3f73d2ce"], "wishlist": ["533c7408"], "safelocksOwn": []}}])
     return R(404, {})
@@ -103,12 +111,14 @@ hits.clear()
 app.profile_var.set("https://lpubelts.com/#/profile/S131zvhcryUvHckhdkVboIDRQnF3?collection=Any")
 app._start_profile_import(); pump(3.0)
 urls = [u for _m,u in hits]
-chk("Update profile: exactly one request, to LPU's profile service, no Google", urls == [lh.LPU_PROFILE_API], urls)
+chk("Update profile: exactly one request, to LPU's user service, no Google",
+    urls == [lh.LPU_USER_API + "S131zvhcryUvHckhdkVboIDRQnF3"], urls)
 hits.clear()
 app.compare_url_var.set("https://lpubelts.com/#/profile/OTHERMEMBER_uid_0000000001?name=X")
 app._start_compare(); pump(3.0)
 urls = [u for _m,u in hits]
-chk("Compare: exactly one request, to LPU's profile service, no Google", urls == [lh.LPU_PROFILE_API], urls)
+chk("Compare: exactly one request, to LPU's user service, no Google",
+    urls == [lh.LPU_USER_API + "OTHERMEMBER_uid_0000000001"], urls)
 print("dialogs seen:", _mb_calls[:6])
 print(f"\nRESULT: {P} passed, {F} failed")
 try: app.destroy()

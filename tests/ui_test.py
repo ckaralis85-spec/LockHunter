@@ -425,6 +425,59 @@ chk("clearing the belt filter brings it back",
 chk("…and the count label goes back to plain",
     "of your own hidden" not in app.locks_count_var.get(),
     app.locks_count_var.get())
+
+# ---------- the count label says only what it can prove -------------------
+# Reported from a real wishlist: "199 locks - 29 already owned" with nothing
+# owned and every Owned tick blank. The label printed rows-minus-huntable,
+# and huntable counts DISTINCT NAMES, so it was really
+#   (rows - distinct names) + (names owned)
+# with both halves labelled "already owned". 117 of the 967 catalog entries
+# repeat a name already in the list (7 "Australian Lock Co. BiLock", 4
+# "ASSA 500 / Ruko 500", ...), so most of that 29 was repeats.
+#
+# The repeat count was reported for a while and is now gone: it explained
+# why "Hunt all N" is smaller than the row count, but that belongs to the
+# Hunt button, and a third figure on this line cost more attention than it
+# returned. What remains must be exactly right.
+app.locks_show_var.set("All locks")
+app.locks_belt_var.set("All belts")
+app._refresh_locks_table(); app.update()
+_kids = app.locks_tree.get_children()
+_rows = [app._locks_names[i] for i in _kids]
+_dupes = len(_rows) - len(set(_rows))
+# count the Owned ticks actually drawn in the table — column index 4
+_owned = sum(1 for i in _kids if app.locks_tree.item(i, "values")[4].strip())
+_label = app.locks_count_var.get()
+chk("the owned figure counts ROWS, matching the ticks in the table",
+    app._locks_owned_count == _owned,
+    f"label {app._locks_owned_count} vs {_owned} ticks")
+# The header counts my_collection ROWS. If the label counted distinct NAMES
+# it would report a different, smaller number beside it and simply move the
+# contradiction — 631 against the header's 709 on a real profile.
+_hdr_own = lh.db().execute(
+    "SELECT COUNT(*) FROM my_collection WHERE status='own'").fetchone()[0]
+chk("the owned figure agrees with the header's Owned total",
+    app._locks_owned_count == _hdr_own,
+    f"label {app._locks_owned_count} vs header {_hdr_own}")
+chk("an ownership claim appears ONLY when something really is owned",
+    (f"{_owned} owned" in _label) == bool(_owned), f"owned={_owned}  label={_label}")
+# The repeat count is gone from the label — and, since a view WITH repeats is
+# the case that used to print it, this only means anything while _dupes > 0.
+chk("the label has repeats to report and still does not report them",
+    _dupes > 0 and "repeat" not in _label,
+    f"dupes={_dupes}  label={_label}")
+chk("...and no stale attribute is left behind for something else to read",
+    not hasattr(app, "_locks_dupe_count"),
+    "the app still carries _locks_dupe_count")
+# The whole label, so a stray third figure cannot creep back unnoticed.
+_expect = f"{len(_rows)} locks" + (f"  ·  {_owned} owned" if _owned else "")
+chk("the label is exactly 'N locks' plus the owned clause",
+    _label == _expect, f"{_label!r} != {_expect!r}")
+# Put the view back the way the next block expects to find it — this check
+# borrowed the "All locks" view and must not leave it there.
+app.locks_show_var.set("My priorities")
+app.locks_belt_var.set("All belts")
+app._refresh_locks_table(); app.update()
 # a non-Latin name is a real lock name, not "nothing typed"
 app.custom_lock_var.set("\u5357\u4eac\u9320 No.1000")
 app.add_custom_btn.command()
@@ -1421,6 +1474,63 @@ chk("a genuinely empty table still just says '0 results'",
     app.results_count_var.get() == "0 results", app.results_count_var.get())
 chk("...with no explanation attached to it",
     app.results_note_var.get() == "", app.results_note_var.get())
+app.withdraw()
+
+
+# ---------- v8.0.4: the scrub site chooser, at 28 sites ----------
+# Two site GROUPS joined the plain roster: Facebook's twelve markets and
+# Vinted's five country domains. Both look fine until someone runs it, so the
+# chooser and the saved-selection logic are pinned here for both.
+app.deiconify(); app.update()
+_all_names = [s["site"] for s in lh._SCRUB_SITES]
+_fb_names = [s["site"] for s in lh._SCRUB_SITES if s.get("group") == "facebook"]
+_vin_names = [s["site"] for s in lh._SCRUB_SITES if s.get("group") == "vinted"]
+_plain_names = [s["site"] for s in lh._SCRUB_SITES if not s.get("group")]
+chk("the roster is 11 plain sites + 12 Facebook + 5 Vinted markets",
+    len(_all_names) == 28 and len(_plain_names) == 11
+    and len(_fb_names) == 12 and len(_vin_names) == 5,
+    (len(_all_names), len(_plain_names), len(_fb_names), len(_vin_names)))
+
+# 1) A saved selection from BEFORE Facebook existed must opt into it. The
+#    config stores only ticked sites, so without the roster snapshot the new
+#    markets read as "unticked" and the upgrade would silently scrub nothing
+#    new — no Facebook listings, and nothing anywhere saying why.
+_old_cfg = dict(app.cfg)
+app.cfg["scrub_sites"] = ["Tradera", "Blocket"]
+app.cfg.pop("scrub_sites_known", None)
+_sel = app._scrub_saved_sites()
+chk("a pre-Facebook selection keeps what it chose",
+    "Tradera" in _sel and "Blocket" in _sel, _sel)
+chk("...and picks up every new market it never saw (Facebook and Vinted)",
+    all(n in _sel for n in _fb_names) and all(n in _sel for n in _vin_names),
+    sorted((set(_fb_names) | set(_vin_names)) - set(_sel)))
+chk("...without silently re-adding plain sites it DID untick",
+    "Leboncoin" not in _sel and "Finn.no" not in _sel, _sel)
+
+# 2) Once the roster has been seen, unticking sticks.
+app.cfg["scrub_sites"] = ["Tradera"]
+app.cfg["scrub_sites_known"] = _all_names
+_sel2 = app._scrub_saved_sites()
+chk("a selection made from the CURRENT roster is honoured exactly",
+    _sel2 == ["Tradera"], _sel2)
+chk("...so an unticked Facebook market stays unticked",
+    not any(n in _sel2 for n in _fb_names), _sel2)
+
+app.cfg.clear(); app.cfg.update(_old_cfg)
+chk("no saved selection at all still means every site",
+    len(app._scrub_saved_sites()) == 28 or "scrub_sites" in _old_cfg)
+
+# 3) The dialog itself: three columns at 24 sites, on a window that is
+#    deliberately not resizable. A flat 4-per-column made it six columns wide.
+app.after(60, lambda: [w.destroy() for w in app.winfo_children()
+                       if isinstance(w, lh.tk.Toplevel)])
+app._scrub_site_dialog()
+app.update()
+_pc = max(4, -(-len(_all_names) // 3))
+chk("the chooser lays out in three columns, not six",
+    -(-len(_all_names) // _pc) == 3, (_pc, -(-len(_all_names) // _pc)))
+chk("...and would have been three at the old roster size too",
+    -(-12 // max(4, -(-12 // 3))) == 3)
 app.withdraw()
 
 

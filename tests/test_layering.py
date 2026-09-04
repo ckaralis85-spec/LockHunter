@@ -271,6 +271,40 @@ else:
     chk("lockhunter/text/ imports nothing above itself", not bad_leaf,
         str(sorted(set(bad_leaf))[:4]))
 
+# --- 4. no suite may hard-code one machine's absolute paths ---------------
+#
+# _paths.py exists precisely because the suites grew up outside a repo and
+# carried paths like "/home/claude/lockhunter/lock_hunter.py". One driver
+# still did: tests/e2e_phone2.cjs read /home/claude/phonepage/*.json — the
+# PARENT of wherever the repo sits. On the machine where it was written a
+# stale folder of that name existed, so the suite passed for a long time by
+# reading a DIFFERENT tree's fixtures. On a clean checkout it died with
+# ENOENT, and on Windows — the platform Lock Hunter ships on — it could never
+# have run at all. Passing for the wrong reason is worse than failing.
+import glob as _glob                                            # noqa: E402
+import re as _re                                                # noqa: E402
+# A machine path only matters when something OPENS it. Windows-shaped
+# literals are legitimate test DATA here (wake_bat_test.py feeds simulated
+# "C:\\Lock Hunter\\" paths to its cmd.exe interpreter), so the rule is
+# "an absolute POSIX path literal on a line that touches the filesystem".
+_ABS = _re.compile(r"""['"](?:/home/|/Users/|/tmp/)""")
+_FS = _re.compile(r"\b(?:open|readFileSync|writeFileSync|existsSync|readdirSync"
+                  r"|mkdirSync|unlinkSync|realpath|listdir|makedirs|isfile|isdir"
+                  r"|exists|Path|copyfile|rmtree)\s*\(""")
+_offenders = []
+for _pat in ("*.py", "*.cjs", "*.mjs"):
+    for _f in _glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), _pat)):
+        if os.path.basename(_f) == "_paths.py":
+            continue        # the one module allowed to talk about real paths
+        for _i, _line in enumerate(io.open(_f, encoding="utf-8",
+                                           errors="replace").read().splitlines(), 1):
+            _code = _line.split("#")[0].split("//")[0]
+            if _ABS.search(_code) and _FS.search(_code):
+                _offenders.append("%s:%d %s" % (os.path.basename(_f), _i,
+                                                _line.strip()[:70]))
+chk("no suite hard-codes a machine-specific absolute path",
+    not _offenders, str(_offenders[:4]))
+
 print()
 print("RESULT:", "ALL PASS" if not FAILS else "%d FAILURES: %s" % (len(FAILS), FAILS))
 sys.exit(1 if FAILS else 0)

@@ -43,10 +43,28 @@ NAMES = [
     "_SCRUB_THUMB_CAP", "_SCRUB_STOP_STATUSES", "_SCRUB_SITES",
     "_parse_huuto_api", "_scrub_parse",
     "_scrub_img_for_link", "_scrub_price_for_link", "_scrub_rows",
+    "_scrub_origin",
     "_SCRUB_PAD_RE", "_SCRUB_JUNK_RE", "_SCRUB_LOCKISH_RE",
     "_SCRUB_JEWELRY_RE", "_SCRUB_LOCKANY_RE", "_SCRUB_WITH_RE",
     "_SCRUB_QTY_RE", "_scrub_is_accompaniment",
-    "_scrub_classify",
+    "_scrub_classify", "_scrub_tier",
+    # v8.0.4c: the Facebook side of the engine. run_photo_scrub now reaches
+    # for the capability probe, the verified-variant list and the browser
+    # transport, so this extractor has to carry them or the exec'd copy of
+    # the engine is missing names the shipped one has.
+    "_FB_SCRUB_PACE", "_FB_SCRUB_PAGE_CAP", "_FB_SCRUB_MAX_REQUESTS",
+    "_FB_MARKET_LANG", "_FB_CAPS_TTL_DAYS", "_FB_PROBE_URL",
+    "_FB_CAP_CANDIDATES", "_FB_MAX_VARIANTS", "_FB_PAGE_PARAM_CANDIDATES",
+    "_FB_SCRUB_QUERY", "_fb_scrub_sites",
+    # v8.0.4: Vinted as a Facebook-style multi-domain GROUP. Its bare
+    # `_SCRUB_SITES += _vinted_scrub_sites()` rides at the end of the
+    # generator's block (same as Facebook's), so extracting the generator
+    # appends the markets — hence it must come AFTER _SCRUB_SITES,
+    # _FB_SCRUB_PAGE_CAP and the two _VINTED_* constants in this list.
+    "_VINTED_MARKETS", "_VINTED_SORT_NEWEST", "_vinted_scrub_sites",
+    "_fb_probe_capabilities", "_fb_caps_stale", "_fb_working_variants",
+    "_FB_SPREAD_SLICES", "_FB_SPREAD_WINDOW",
+    "fb_slice_times", "fb_slice_plan", "fb_slice_due", "fb_slice_sites",
     "_scrub_conn", "_scrub_thumb_name", "_looks_like_image",
     "_scrub_save_thumb", "_scrub_prune", "_scrub_purge_all",
     "_scrub_should_purge", "run_photo_scrub", "write_scrub_gallery",
@@ -60,6 +78,17 @@ ns = {"re": re, "os": os, "json": json, "time": time, "threading": threading,
       "html": _htmlmod, "tempfile": tempfile,
       "requests": None, "_MP_UA": {"User-Agent": "test"},
       "_lbc_fetch": lambda u, cb: (404, ""),
+      # v8.0.4c: the Facebook pieces the engine imports from probes. Stubbed,
+      # not extracted — this suite tests the scrub ENGINE, and the Facebook
+      # adapter has its own suite (test_fb_scrub.py) that drives the real one.
+      "_FB_MARKETS": [("USA", "nyc"), ("UK", "london"), ("Germany", "berlin"),
+                      ("France", "paris"), ("Netherlands", "amsterdam"),
+                      ("Italy", "milan"), ("Poland", "warsaw"),
+                      ("Sweden", "stockholm"), ("Denmark", "copenhagen"),
+                      ("Finland", "helsinki"), ("Switzerland", "zurich"),
+                      ("Bulgaria", "sofia")],
+      "_fb_extract_rows": lambda h: [],
+      "_fb_session": lambda: (None, False),
       "_scrape_get": lambda u, cb, label="", headers=None: (404, ""),
       "APP_DIR": _paths.scratch("scrubtest2_app"), "DB_PATH": _paths.scratch("scrubtest2_app", "db.sqlite")}
 # The scrub code reads its locations as paths.APP_DIR / paths.DB_PATH now
@@ -157,6 +186,19 @@ chk("vinted url absolute", vby["7100001"]["url"].startswith("https://www.vinted.
 chk("vinted image attached", vby["7100001"]["img"] == "https://images1.vinted.net/v1.jpg",
     {k: v["img"] for k, v in vby.items()})
 chk("vinted price captured", "15,00" in vby["7100001"]["price"], vby["7100001"]["price"])
+# v8.0.4: one parser, five country domains. A relative /items/<id> link must
+# resolve to whichever domain served the page — the `base` origin the engine
+# threads in — not to a hard-coded .se. Default (no base) stays .se so nothing
+# older changes.
+vfr = ns["_scrub_rows"]("vinted_se", V_P1, base="https://www.vinted.fr")
+vfrby = {r["url"].split("/items/")[1].split("-")[0]: r for r in vfr}
+chk("vinted relative link resolves to the serving domain",
+    vfrby["7100001"]["url"].startswith("https://www.vinted.fr/items/7100001"),
+    vfrby["7100001"]["url"])
+chk("vinted origin helper: scheme+host from a base url",
+    ns["_scrub_origin"]("https://www.vinted.de/catalog?search_text={q}")
+    == "https://www.vinted.de"
+    and ns["_scrub_origin"]("not a url") is None)
 
 print("== price -> USD (real _parse_price/_usd_estimate) ==")
 FX = {"SEK": 10.0, "EUR": 0.9, "NOK": 10.0, "DKK": 6.5}
@@ -192,7 +234,9 @@ imgs_fetched = []
 def img_get(u):
     imgs_fetched.append(u); return JPEG
 
-TV = [s for s in ns["_SCRUB_SITES"] if s["site"] in ("Tradera", "Vinted")]
+# Vinted is a GROUP now (one row per country domain); the fixtures drive the
+# .se market, whose base carries "vinted.se" the fake fetch keys on.
+TV = [s for s in ns["_SCRUB_SITES"] if s["site"] in ("Tradera", "Vinted (.se)")]
 summary = ns["run_photo_scrub"](
     status_cb=lambda s: None, pages_per_query=4,
     fetch=make_fetch(), sleep=lambda s: slept.append(s),
@@ -211,9 +255,19 @@ th = conn.execute("SELECT COUNT(*) FROM scrub_listings WHERE img_file != ''").fe
 chk("thumbnails downloaded for all new rows", th == 5 and len(os.listdir(tdir)) == 5,
     (th, os.listdir(tdir)))
 chk("pacing sleeps happened", len(slept) >= 2 and all(6.0 <= s <= 12.0 for s in slept), slept[:3])
+# v8.0.4b: "asked" joined each site's entry — how many fetches that site
+# actually took, so a market that was ASKED and found nothing can be told
+# apart from one that was never asked at all. Compare the fields under test
+# rather than the whole dict, so the next field added does not fail this.
+def _site_counts(d):
+    return {k: d[k] for k in ("new", "priced") if k in d}
+
 chk("summary sites carry priced counts",
-    summary["sites"]["Tradera"] == {"new": 3, "priced": 3}
-    and summary["sites"]["Vinted"] == {"new": 2, "priced": 2}, summary["sites"])
+    _site_counts(summary["sites"]["Tradera"]) == {"new": 3, "priced": 3}
+    and _site_counts(summary["sites"]["Vinted (.se)"]) == {"new": 2, "priced": 2},
+    summary["sites"])
+chk("...and how many times each site was asked",
+    summary["sites"]["Tradera"].get("asked", 0) >= 1, summary["sites"])
 
 s2 = ns["run_photo_scrub"](
     status_cb=lambda s: None, pages_per_query=4, fetch=make_fetch(),
@@ -228,7 +282,8 @@ s3 = ns["run_photo_scrub"](
     fetch=make_fetch(block_vinted_p2=True), sleep=lambda s: None, rates=FX,
     db_path=dbp, thumbs_dir=tdir, img_get=img_get,
     now="2026-08-14T01:00:00", queries=["hänglås"], sites=TV)
-chk("403 marks Vinted blocked, run continues", "Vinted" in s3["blocked"], s3)
+chk("403 marks Vinted blocked, run continues",
+    "Vinted (.se)" in s3["blocked"], s3)
 
 SYN_P1 = vinted_page([(8200001, "Syn lås ett", "10,00 kr", "https://images1.vinted.net/s1.jpg")])
 SYN_P2 = vinted_page([(8200002, "Syn lås tva", "20,00 kr", "https://images1.vinted.net/s2.jpg")])
@@ -252,6 +307,60 @@ sc.close()
 chk("ignored param rejected, working param accepted",
     ssum["new"] == 2 and any("tva" in t for t in stitles), (ssum, stitles))
 
+# ---------------- newest-first sort injection + fail-safe (v8.0.4) ----------
+print("== newest-first sort (v8.0.4) ==")
+sort_urls = []
+def sort_fetch(url, cb, label):
+    sort_urls.append(url)
+    if "page=2" in url:
+        return 200, vinted_page([(8300002, "Sorterat lås tva", "20,00 kr",
+                                  "https://images1.vinted.net/o2.jpg")])
+    return 200, vinted_page([(8300001, "Sorterat lås ett", "10,00 kr",
+                             "https://images1.vinted.net/o1.jpg")])
+sort_site = {"site": "SortTest", "base": "https://sorttest.test/c?q={q}",
+             "page_params": ["&page={p}"], "parser": "vinted_se",
+             "currency": "SEK", "sort": "&order=newest_first",
+             "pace": (0.0, 0.0)}
+ns["run_photo_scrub"](
+    status_cb=lambda s: None, pages_per_query=3, fetch=sort_fetch,
+    sleep=lambda s: None, rates=FX, db_path=os.path.join(tmp, "sort.sqlite"),
+    thumbs_dir=os.path.join(tmp, "sort_thumbs"), img_get=img_get,
+    now="2026-08-14T06:00:00", queries=["q"], sites=[sort_site])
+chk("sort appended to the page-1 url",
+    any(u.endswith("&order=newest_first") and "page=" not in u
+        for u in sort_urls), sort_urls)
+chk("...and carried onto the paged urls",
+    any("page=2" in u and "order=newest_first" in u for u in sort_urls),
+    sort_urls)
+
+# Fail-safe: a site that refuses the SORTED url but answers the same url
+# unsorted is not blocked — the sort is dropped for the night and the walk
+# carries on in the site's default order.
+fs_urls = []
+def failsafe_fetch(url, cb, label):
+    fs_urls.append(url)
+    if "order=newest_first" in url:
+        return 429, ""                       # the sorted url is refused
+    if "page=2" in url:
+        return 200, vinted_page([])          # unsorted page 2 empty: walk ends
+    return 200, vinted_page([(8400001, "Osorterat lås", "10,00 kr",
+                             "https://images1.vinted.net/f1.jpg")])
+fs_site = {"site": "FailSafe", "base": "https://failsafe.test/c?q={q}",
+           "page_params": ["&page={p}"], "parser": "vinted_se",
+           "currency": "SEK", "sort": "&order=newest_first",
+           "group": "failsafe", "pace": (0.0, 0.0)}
+fssum = ns["run_photo_scrub"](
+    status_cb=lambda s: None, pages_per_query=3, fetch=failsafe_fetch,
+    sleep=lambda s: None, rates=FX, db_path=os.path.join(tmp, "failsafe.sqlite"),
+    thumbs_dir=os.path.join(tmp, "fs_thumbs"), img_get=img_get,
+    now="2026-08-14T07:00:00", queries=["q"], sites=[fs_site])
+chk("fail-safe: a refused sort does not block the site",
+    "FailSafe" not in fssum["blocked"] and fssum["new"] == 1, fssum)
+chk("fail-safe: the same url was retried unsorted",
+    any("order=newest_first" in u for u in fs_urls)
+    and any("order=newest_first" not in u and "q=q" in u for u in fs_urls),
+    fs_urls)
+
 conn.execute("UPDATE scrub_listings SET last_seen='2026-07-01T00:00:00' WHERE title LIKE 'Rosa%'")
 conn.commit(); conn.close()
 c2 = ns["_scrub_conn"](dbp)
@@ -272,7 +381,9 @@ chk("relative thumb paths", 'src="scrub_thumbs/' in g)
 chk("new-24h section logic", "Everything else" in g)
 chk("hide JS present", "lh_scrub_hidden" in g)
 c3 = ns["_scrub_conn"](dbp)
-c3.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+c3.execute("INSERT OR REPLACE INTO scrub_listings (url, link, site, title,"
+           " price, usd, img_url, img_file, query, first_seen,"
+           " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://x/evil", "https://x/evil", "Tradera",
             '<script>alert(1)</script> hänglås "onmouseover="x', "1 kr", 0.1, "", "",
             "hänglås", "2026-08-14T02:00:00", "2026-08-14T02:00:00"))
@@ -331,24 +442,63 @@ chk("leboncoin: EUR -> USD (12 eur @0.9 = $13.33)",
 chk("leboncoin: queries were French", all(r[4] in ("cadenas", "serrure") for r in lrows), lrows)
 
 print("== roster (v6.7.0) ==")
-chk("12 sites configured, in order",
-    [s["site"] for s in ns["_SCRUB_SITES"]] ==
-    ["Tradera", "Vinted", "Leboncoin", "Finn.no", "DBA.dk", "Tori.fi",
+# v8.0.4 turned two roster rows into multi-row GROUPS appended after the plain
+# sites: twelve Facebook markets and five Vinted country domains. The PLAIN
+# roster (no group) is what this suite's fixtures walk, and its order is what
+# this pins; the grouped markets have their own suites.
+_plain = [s["site"] for s in ns["_SCRUB_SITES"] if not s.get("group")]
+chk("the plain roster is configured, in order",
+    _plain ==
+    ["Tradera", "Leboncoin", "Finn.no", "DBA.dk", "Tori.fi",
      "Huuto.net", "Osta.ee", "Kleinanzeigen", "Marktplaats",
-     "Blocket", "Skelbiu"],
-    [s["site"] for s in ns["_SCRUB_SITES"]])
+     "Blocket", "Skelbiu"], _plain)
+chk("...and the grouped markets come after them, never interleaved",
+    [i for i, s in enumerate(ns["_SCRUB_SITES"]) if s.get("group")]
+    == list(range(11, len(ns["_SCRUB_SITES"]))),
+    [(i, s["site"]) for i, s in enumerate(ns["_SCRUB_SITES"])])
+_by_site = {s["site"]: s for s in ns["_SCRUB_SITES"]}
 chk("local-language queries per site",
-    ns["_SCRUB_SITES"][3]["queries"] == ["hengelås", "lås"]
-    and ns["_SCRUB_SITES"][4]["queries"] == ["hængelås", "lås"]
-    and ns["_SCRUB_SITES"][5]["queries"] == ["riippulukko", "lukko"]
-    and ns["_SCRUB_SITES"][7]["queries"] == ["tabalukk", "lukk"]
-    and ns["_SCRUB_SITES"][8]["queries"] == ["vorhaengeschloss"]
-    and ns["_SCRUB_SITES"][9]["queries"] == ["hangslot"]
-    and ns["_SCRUB_SITES"][10]["queries"] == ["hänglås", "lås"]
-    and ns["_SCRUB_SITES"][11]["queries"] == ["spyna"])
+    _by_site["Finn.no"]["queries"] == ["hengelås", "lås"]
+    and _by_site["DBA.dk"]["queries"] == ["hængelås", "lås"]
+    and _by_site["Tori.fi"]["queries"] == ["riippulukko", "lukko"]
+    and _by_site["Osta.ee"]["queries"] == ["tabalukk", "lukk"]
+    and _by_site["Kleinanzeigen"]["queries"] == ["vorhaengeschloss"]
+    and _by_site["Marktplaats"]["queries"] == ["hangslot"]
+    and _by_site["Blocket"]["queries"] == ["hänglås", "lås"]
+    and _by_site["Skelbiu"]["queries"] == ["spyna"])
 chk("currencies per site",
-    [s["currency"] for s in ns["_SCRUB_SITES"][3:]] ==
+    [_by_site[s]["currency"] for s in
+     ("Finn.no", "DBA.dk", "Tori.fi", "Huuto.net", "Osta.ee",
+      "Kleinanzeigen", "Marktplaats", "Blocket", "Skelbiu")] ==
     ["NOK", "DKK", "EUR", "EUR", "EUR", "EUR", "EUR", "SEK", "EUR"])
+chk("...and every Facebook market carries one of its own",
+    all(s.get("currency") for s in ns["_SCRUB_SITES"]
+        if s.get("group") == "facebook")
+    and len({s["currency"] for s in ns["_SCRUB_SITES"]
+             if s.get("group") == "facebook"}) > 1,
+    sorted({s["currency"] for s in ns["_SCRUB_SITES"]
+            if s.get("group") == "facebook"}))
+# v8.0.4: the Vinted GROUP — five country domains, one shared group (so one
+# pace clock and one block verdict), a per-market currency and padlock word,
+# page cap 5 like Facebook, and the verified newest-first sort on every row.
+_vin = [s for s in ns["_SCRUB_SITES"] if s.get("group") == "vinted"]
+chk("Vinted is five country-domain markets, in order",
+    [s["site"] for s in _vin] ==
+    ["Vinted (.com)", "Vinted (.co.uk)", "Vinted (.fr)",
+     "Vinted (.de)", "Vinted (.se)"], [s["site"] for s in _vin])
+chk("...all page cap 5 with the newest-first sort",
+    all(s.get("page_cap") == 5 and s.get("sort") == "&order=newest_first"
+        for s in _vin))
+chk("...each a real per-domain Vinted catalog search",
+    all(s["base"].startswith("https://www.vinted.")
+        and s["base"].endswith("/catalog?search_text={q}") for s in _vin))
+chk("...priced per market, USD for .com",
+    len({s["currency"] for s in _vin}) > 1
+    and _by_site["Vinted (.com)"]["currency"] == "USD")
+chk("...one padlock word each, every one known to the classifier",
+    all(len(s["queries"]) == 1 and ns["_SCRUB_PAD_RE"].search(s["queries"][0])
+        for s in _vin),
+    [(s["site"], s["queries"]) for s in _vin])
 
 print("== viewed-gallery purge (legacy) ==")
 sp = ns["_scrub_should_purge"]
@@ -394,7 +544,9 @@ chk("HTML body rejected as thumbnail (magic bytes)",
 chk("real JPEG accepted", ns["_looks_like_image"](JPEG))
 chk("PNG accepted", ns["_looks_like_image"](b"\x89PNG\r\n\x1a\n" + b"0" * 300))
 c4 = ns["_scrub_conn"](dbp)
-c4.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+c4.execute("INSERT OR REPLACE INTO scrub_listings (url, link, site, title,"
+           " price, usd, img_url, img_file, query, first_seen,"
+           " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://x/nulls", "https://x/nulls", None, None, None, None, None, None, None, None, "2026-08-14T02:00:00"))
 c4.commit(); c4.close()
 g3p = ns["write_scrub_gallery"](db_path=dbp, out_path=os.path.join(tmp, "g3.html"), now="2026-08-14T02:30:00")
@@ -586,7 +738,8 @@ chk("osta: EXACTLY one fetch per query (no dead candidate probing)",
 chk("osta: q[q] carried the query", any("q%5Bq%5D=tabalukk" in u for u in osta_urls)
     and any("q%5Bq%5D=lukk" in u for u in osta_urls), osta_urls)
 chk("osta: 2 rows, EUR priced ('12€' form)", osum["new"] == 2
-    and osum["sites"]["Osta.ee"] == {"new": 2, "priced": 2}, osum)
+    and _site_counts(osum["sites"]["Osta.ee"]) == {"new": 2, "priced": 2},
+    osum)
 
 print("== full-roster engine run (finn NOK end-to-end) ==")
 def roster_fetch(url, cb, label):
@@ -621,7 +774,7 @@ chk("roster: DKK converted (250 kr. -> $38.46)",
 chk("roster: huuto page-2 walked via API pagination",
     any("PL340" in t for t in rr), list(rr))
 chk("roster: priced counts in summary",
-    rsum["sites"]["Finn.no"] == {"new": 3, "priced": 3}
+    _site_counts(rsum["sites"]["Finn.no"]) == {"new": 3, "priced": 3}
     and rsum["sites"]["Huuto.net"]["new"] == 3, rsum["sites"])
 
 # =====================================================================
@@ -988,12 +1141,16 @@ jc = ns["_scrub_conn"](jdb)
 os.makedirs(_paths.scratch("junk_thumbs_test"), exist_ok=True)
 open(_paths.scratch("junk_thumbs_test", "oldjunk.jpg"), "wb").write(JPEG)
 open(_paths.scratch("junk_thumbs_test", "oldother.jpg"), "wb").write(JPEG)
-jc.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+jc.execute("INSERT OR REPLACE INTO scrub_listings (url, link, site, title,"
+           " price, usd, img_url, img_file, query, first_seen,"
+           " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://f/old-junk", "https://f/old-junk", "Finn.no",
             "Sykkellås gammel kjetting", "50 kr", 5.0, "",
             "oldjunk.jpg", "x", "2026-08-14T13:00:00",
             "2026-08-14T13:00:00"))
-jc.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+jc.execute("INSERT OR REPLACE INTO scrub_listings (url, link, site, title,"
+           " price, usd, img_url, img_file, query, first_seen,"
+           " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://f/old-other", "https://f/old-other", "Finn.no",
             "Louis Vuitton veske brun", "500 kr", 50.0, "",
             "oldother.jpg", "x", "2026-08-14T13:00:00",
@@ -1021,7 +1178,9 @@ chk("two-button bar: Padlocks only / All locks",
 chk("default mode = All locks", '<body class="mode-lock">' in gh)
 # a no-lock-word row that somehow lingers in the DB is NOT rendered
 jc = ns["_scrub_conn"](jdb)
-jc.execute("INSERT OR REPLACE INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+jc.execute("INSERT OR REPLACE INTO scrub_listings (url, link, site, title,"
+           " price, usd, img_url, img_file, query, first_seen,"
+           " last_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
            ("https://f/mystery", "https://f/mystery", "Finn.no",
             "Gammel jerngjenstand rustfri", "30 kr", 3.0, "",
             "", "x", "2026-08-14T13:41:00", "2026-08-14T13:41:00"))
@@ -1088,7 +1247,9 @@ for i, (u, t, ls) in enumerate([
          "2026-08-14T09:00:00")]):
     fn = f"cap{i}.jpg"
     open(os.path.join(rdir, fn), "wb").write(JPEG)
-    rc.execute("INSERT INTO scrub_listings VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    rc.execute("INSERT INTO scrub_listings (url, link, site, title, price, usd,"
+           " img_url, img_file, query, first_seen, last_seen)"
+           " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                (u, u, "Finn.no", t, "10 kr", 1.0,
                 "https://images.finncdn.no/x.jpg", fn, "q",
                 "2026-08-14T09:00:00", ls))

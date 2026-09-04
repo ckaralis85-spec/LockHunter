@@ -103,13 +103,14 @@ const LEADERS = [
   // --- onboarding + profile sync
   await page.waitForSelector("#onboard.open", {timeout: 5000});
   chk("onboarding shows on first run", true);
-  // v1.8.4: the web copy CAN sync now — it reads the profile itself. It asks
-  // for the link up front and only warns about what still needs the PC.
+  // v8.0.4: the standalone web copy reads the collection straight from LPU's
+  // new open API (cross-origin allowed now) — it asks for the link up front,
+  // promises the direct load, and names only what still needs the PC.
   const obMsg = await page.textContent("#obMsg");
-  chk("v1.8.5: web-copy onboarding names what still needs the PC, immediately",
-      /Live search and Compare need Lock Hunter on your PC/.test(obMsg), obMsg);
-  chk("v1.8.5: …and is honest that a browser may not be allowed to read LPU",
-      /only works if your browser is allowed/.test(obMsg), obMsg);
+  chk("v8.0.4: web-copy onboarding names what still needs the PC, immediately",
+      /Live search and Compare still need Lock Hunter on your PC/.test(obMsg), obMsg);
+  chk("v8.0.4: …and promises the direct load, no PC needed (CORS caveat gone)",
+      /loads your collection straight from LPU, no PC needed/.test(obMsg), obMsg);
   chk("v1.8.4: the profile-link box and its button are offered on the web copy",
       (await page.$eval("#obGo", b => getComputedStyle(b).display)) !== "none"
       && (await page.$eval("#obUrl", b => getComputedStyle(b).display)) !== "none");

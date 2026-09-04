@@ -71,7 +71,7 @@ set "OUTZIP=%~dp0%NAME%.zip"
 >>"%PS1%" echo if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 >>"%PS1%" echo New-Item -ItemType Directory -Path $stage ^| Out-Null
 >>"%PS1%" echo Copy-Item (Join-Path $src 'dist\LockHunter.exe') $stage -Force
->>"%PS1%" echo foreach ($f in @('README.txt','README.md','HOW-TO-INSTALL.md','PHONE-LIVE-SEARCH.md','PHOTO-SCRUB.md','DISCLAIMER.md','LICENSE')) { if (Test-Path (Join-Path $src $f)) { Copy-Item (Join-Path $src $f) $stage -Force } else { Write-Host ('  (missing, skipped: ' + $f + ')') } }
+>>"%PS1%" echo foreach ($f in @('README.txt','README.md','HOW-TO-INSTALL.md','PHONE-LIVE-SEARCH.md','PHOTO-SCRUB.md','DISCLAIMER.md','LICENSE','WAKE-FOR-SCRUB.bat')) { if (Test-Path (Join-Path $src $f)) { Copy-Item (Join-Path $src $f) $stage -Force } else { Write-Host ('  (missing, skipped: ' + $f + ')') } }
 >>"%PS1%" echo if (Test-Path (Join-Path $src 'chrome-extension')) { Copy-Item (Join-Path $src 'chrome-extension') (Join-Path $stage 'chrome-extension') -Recurse -Force } else { Write-Host '  (missing, skipped: chrome-extension folder)' }
 >>"%PS1%" echo Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $out -Force
 >>"%PS1%" echo Remove-Item $stage -Recurse -Force

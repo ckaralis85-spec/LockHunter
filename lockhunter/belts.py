@@ -72,23 +72,44 @@ def _disp_belt(belt, belt_full):
     only for what the user sees when locks are listed."""
     return belt_full if (belt == "Black" and belt_full) else (belt or "")
 
-def _rarity_stars(owner_count):
-    """Rarity as stars, over 'how many LPU collectors own it' (user-defined
-    bands): 5 stars = Extremely Rare (0-5 owners), 4 = Very Rare (6-15),
-    3 = Rare (16-25), 2 = Common (26-35), 1 star = Very Common (36+).
-    Locks absent from the stats dataset count as 0 owners."""
+# Rarity bands over how many LPU members OWN a lock.
+#
+# v8.0.4: RECALIBRATED. The number feeding these used to be own+wishlist saves
+# (LPU's collectionStatsById), not owners \u2014 so the "owners" label was wrong and
+# the counts ran large. LPU's new API gives an OWNED-ONLY count (ownCount), and
+# the old absolute bands (0-5 / 6-15 / 16-25 / 26-35 / 36+) over the smaller
+# owned numbers piled 29% of the catalogue into "Extremely Rare". These edges
+# come from the live ownCount distribution across the 964-lock catalogue
+# (measured 2026-09-03: p10=1, p20=3, p50=15, p80=53, max=1850). Per Ferf,
+# "Extremely Rare" is kept a genuinely EXCLUSIVE slice \u2014 a lock owned by at
+# most one collector \u2014 rather than a full fifth:
+#   5 stars  Extremely Rare : 0-1 owners   (~12%)
+#   4 stars  Very Rare       : 2-8          (~23%)
+#   3 stars  Rare            : 9-20          (~23%)
+#   2 stars  Common          : 21-50         (~21%)
+#   1 star   Very Common     : 51+           (~21%)
+# Edges are the INCLUSIVE upper owner-count of each tier, rarest first. The
+# phone re-implements the SAME bands in phonepage/index.html (rarityStars);
+# a golden-fixture parity test keeps the two in lockstep.
+_RARITY_BANDS = ((1, 5), (8, 4), (20, 3), (50, 2))    # (upper_inclusive, stars)
+
+
+def _rarity_level(owner_count):
+    """Rarity as an integer 1..5 over how many LPU members OWN the lock (5 is
+    rarest). A lock absent from the stats counts as 0 owners = rarest. See
+    _RARITY_BANDS for the tiers and how they were calibrated."""
     n = 0 if owner_count is None else int(owner_count)
-    if n <= 5:
-        stars = 5
-    elif n <= 15:
-        stars = 4
-    elif n <= 25:
-        stars = 3
-    elif n <= 35:
-        stars = 2
-    else:
-        stars = 1
-    return "\u2605" * stars
+    for hi, stars in _RARITY_BANDS:
+        if n <= hi:
+            return stars
+    return 1
+
+
+def _rarity_stars(owner_count):
+    """Rarity as a star string over how many LPU members OWN the lock; see
+    _rarity_level for the bands. Locks absent from the stats count as 0
+    owners (5 stars)."""
+    return "\u2605" * _rarity_level(owner_count)
 
 def _compare_display_row(lid, info, side, wish=False):
     """One Compare row (name, belt, page_url, side, on_my_wishlist), or None

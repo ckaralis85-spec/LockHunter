@@ -76,39 +76,34 @@ const PCREAD = { mode: 'ok', hits: 0, fresh: [], own: ['pc1', 'pc2', 'pc3', 'pc4
 // ---- LPU's profile service, scripted ---------------------------------
 const LPU = { mode: 'ok', hits: 0, own: ['a1', 'b2', 'c3'], wish: ['w1'] };
 function lpuRoute(target) {
-  return target.route(/explore\.lpubelts\.com\/API\/profile\//, route => {
-    LPU.hits++;
-    if (LPU.mode === 'blocked') return route.abort();          // what a CORS refusal looks like
-    if (LPU.mode === '418')
+  // v8.0.4: LPU's new user API — uid in the PATH, no token, {data:{collections}}
+  // shape, HTTP status codes for errors. /stats/ (owner counts) is benign here.
+  const ok = (r, cols, uid) => r.fulfill({ status: 200, contentType: 'application/json',
+    headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ metadata: {}, data: { userId: uid, collections: cols } }) });
+  return target.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+    const u = route.request().url();
+    if (u.includes('/stats/'))
       return route.fulfill({ status: 200, contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ status: '418 No Such User' }) });
+        headers: { 'access-control-allow-origin': '*' }, body: '{"data":{"locks":[]}}' });
+    LPU.hits++;
+    const asked = decodeURIComponent(u.split('/').pop());       // uid is the path tail now
+    if (LPU.mode === 'blocked') return route.abort();          // a network/CORS refusal
+    if (LPU.mode === '418')                                     // no such member -> HTTP 404
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{"error":"not found"}' });
     if (LPU.mode === '429')
       return route.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (LPU.mode === 'stallbody')
       return route.fulfill({ status: 200, contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*', 'content-length': '5000' },
-        body: '{"status":"200 OK","userId":"' + UID + '","collections":{"own":["a1"' });
+        body: '{"data":{"userId":"' + UID + '","collections":{"own":["a1"' });
     if (LPU.mode === 'wrongmember')
-      return route.fulfill({ status: 200, contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ status: '200 OK', userId: 'SOMEONE_ELSE_9999',
-                               collections: { own: ['x1'], wishlist: [] } }) });
-    if (LPU.mode === 'anyuid'){          // echoes whatever id was asked for
-      const asked = new URL(route.request().url()).searchParams.get('id') || '';
-      return route.fulfill({ status: 200, contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ status: '200 OK', userId: asked,
-                               collections: { own: ['o1', 'o2'], wishlist: [] } }) });
-    }
+      return ok(route, { own: ['x1'], wishlist: [] }, 'SOMEONE_ELSE_9999');
+    if (LPU.mode === 'anyuid')            // echoes whatever id was asked for
+      return ok(route, { own: ['o1', 'o2'], wishlist: [] }, asked);
     if (LPU.mode === 'empty')
-      return route.fulfill({ status: 200, contentType: 'application/json',
-        headers: { 'access-control-allow-origin': '*' },
-        body: JSON.stringify({ status: '200 OK', userId: UID, collections: { own: [], wishlist: [] } }) });
-    return route.fulfill({ status: 200, contentType: 'application/json',
-      headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ status: '200 OK', userId: UID,
-                             collections: { own: LPU.own, wishlist: LPU.wish } }) });
+      return ok(route, { own: [], wishlist: [] }, UID);
+    return ok(route, { own: LPU.own, wishlist: LPU.wish }, UID);
   });
 }
 const feedRoute = (target) => target.route(/raw\.githubusercontent\.com|data\.lpulocks\.com/, r =>

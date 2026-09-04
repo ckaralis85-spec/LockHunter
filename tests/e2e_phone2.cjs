@@ -27,19 +27,39 @@ const waitFlag = async (name, want) => {
   // the headless browser has no proxy here: serve the LIVE catalog/stats
   // snapshots and a tiny bazaar feed for the GitHub/LPU CDN URLs
   const fs0 = require('fs');
-  const CAT = fs0.readFileSync('/home/claude/phonepage/catalog_live.json', 'utf8');
-  const STATS = fs0.readFileSync('/home/claude/phonepage/stats_live.json', 'utf8');
+  // Resolved from THIS file, not from an absolute path. _paths.py's docstring
+  // spells out why ("each one carried absolute paths like
+  // /home/claude/lockhunter/... Neither works anywhere else"), and this driver
+  // was still doing it: it read /home/claude/phonepage/, i.e. the PARENT of
+  // wherever the repo happened to sit. On this machine a stale folder of that
+  // name existed, so the suite passed for years by reading a DIFFERENT tree's
+  // fixtures; on a clean checkout, and on Windows, it died with ENOENT.
+  const PHONE_DIR = path.join(__dirname, '..', 'phonepage');
+  const readFixture = (name) => {
+    const f = path.join(PHONE_DIR, name);
+    if (!fs0.existsSync(f))
+      throw new Error('missing phone fixture: ' + f
+        + '  (it ships in phonepage/ - a partial checkout cannot run this suite)');
+    return fs0.readFileSync(f, 'utf8');
+  };
+  const CAT = readFixture('catalog_live.json');
+  const STATS = readFixture('stats_live.json');
   // v1.8.4: the page reads the collection itself from LPU's profile service.
   // Mock it with the SAME ids the PC has, so the PC-fallback path is not what
   // is being exercised here (a separate check kills this route to prove it).
   let lpuHits = 0, lpuDown = false;
-  await pg.route(/explore\.lpubelts\.com\/API\/profile\//, route => {
+  // v8.0.4: LPU's new API. /stats/ (owner counts) serves the same fixture; the
+  // /users/ profile read is the one lpuHits/lpuDown watch (PC-vs-direct paths).
+  await pg.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+    if (route.request().url().includes('/stats/'))
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: STATS });
     lpuHits++;
     if (lpuDown) return route.abort();
     return route.fulfill({ status: 200, contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ status: "200 OK", userId: "TESTUID_ferf_0001",
-        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } }) });
+      body: JSON.stringify({ metadata: {}, data: { userId: "TESTUID_ferf_0001",
+        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } } }) });
   });
   await pg.route(/raw\.githubusercontent\.com|data\.lpulocks\.com/, route => {
     const u = route.request().url();
@@ -344,11 +364,15 @@ const waitFlag = async (name, want) => {
                : JSON.stringify({sellerProfiles: {}, sellerIdMap: {}, listings: []});
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
-  await p2.route(/explore\.lpubelts\.com\/API\/profile\//, route =>
-    route.fulfill({ status: 200, contentType: 'application/json',
+  await p2.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+    if (route.request().url().includes('/stats/'))
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: STATS });
+    return route.fulfill({ status: 200, contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ status: "200 OK", userId: "TESTUID_ferf_0001",
-        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } }) }));
+      body: JSON.stringify({ metadata: {}, data: { userId: "TESTUID_ferf_0001",
+        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } } }) });
+  });
   await p2.goto(`http://127.0.0.1:${PORT}/`);            // no #t= -> not paired
   await p2.waitForSelector('#onboard.open', { timeout: 15000 });
   chk('B6: onboarding on the LAN copy offers the pairing box (not paired yet)',
@@ -385,11 +409,15 @@ const waitFlag = async (name, want) => {
                : JSON.stringify({sellerProfiles: {}, sellerIdMap: {}, listings: []});
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
-  await p3.route(/explore\.lpubelts\.com\/API\/profile\//, route =>
-    route.fulfill({ status: 200, contentType: 'application/json',
+  await p3.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+    if (route.request().url().includes('/stats/'))
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' }, body: STATS });
+    return route.fulfill({ status: 200, contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ status: "200 OK", userId: "TESTUID_ferf_0001",
-        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } }) }));
+      body: JSON.stringify({ metadata: {}, data: { userId: "TESTUID_ferf_0001",
+        collections: { own: ["3f73d2ce", "07034c0f"], wishlist: ["533c7408"] } } }) });
+  });
   await p3.route('**/api/hello*', route => route.abort());        // the PC is "asleep"
   await p3.goto(`http://127.0.0.1:${PORT}/#t=${TOK}`);
   await p3.waitForFunction(() => /Can't reach your PC/.test((document.getElementById('lanConn') || {}).textContent || ''), null, { timeout: 15000 });
@@ -415,16 +443,16 @@ const waitFlag = async (name, want) => {
   const OK_HOSTS = [`http://127.0.0.1:${PORT}/`, 'https://raw.githubusercontent.com/Lockpickers-United/',
                     'https://data.lpulocks.com/', 'http://img.example', 'data:',
                     'https://live.staticflickr.com/', 'https://images.lpubelts.com/',   // lock photos
-                    'https://explore.lpubelts.com/API/profile/'];   // v1.8.4: the collection read
+                    'https://explore.lpubelts.com/services/api/v1/'];  // v8.0.4: the collection read + owner-count stats
   chk('every request went to the PC, the GitHub catalog, the Bazaar feed or LPU\'s profile API — nothing else',
       hits.every(u => OK_HOSTS.some(h => u.startsWith(h))),
       hits.filter(u => !OK_HOSTS.some(h => u.startsWith(h))).slice(0, 5));
   chk('leaderboard feed no longer fetched (fed only the retired Owners tab)',
       !hits.some(u => /leaderboardData/.test(u)));
-  chk('any lpubelts.com call is the profile service with the app token, nothing else (v1.8.4)',
+  chk('every lpubelts.com call is images or LPU\'s new OPEN API (no token), nothing else (v8.0.4)',
       hits.filter(u => /(^|\/\/)[^/]*lpubelts\.com/.test(u))
           .every(u => u.startsWith('https://images.lpubelts.com/')
-                   || /^https:\/\/explore\.lpubelts\.com\/API\/profile\/\?token=cdfac03d&id=/.test(u)),
+                   || (/^https:\/\/explore\.lpubelts\.com\/services\/api\/v1\//.test(u) && !/token/.test(u))),
       hits.filter(u => /lpubelts\.com/.test(u)).slice(0, 5));
   console.log(`RESULT: ${P} passed, ${F} failed`);
   await b.close();

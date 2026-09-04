@@ -2,10 +2,10 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v8.0.3         (lock_hunter.py)
+ Desktop app  : Lock Hunter v8.0.4         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
- Chrome add-on: Walled Sites Companion 1.0.1 (chrome-extension\)
- This README  : 2026-08-25
+ Chrome add-on: Walled Sites Companion 1.0.4 (chrome-extension\)
+ This README  : 2026-08-28
  Source + releases: https://github.com/ckaralis85-spec/LockHunter
 
  Other documents in this zip (both the source zip and the
@@ -549,8 +549,9 @@ A two-way trade check with any collector - just their link.
    PC's priority list, or your whole wishlist, always deep,
    with the PC doing the work.
 7. The no-name locks: Photo scrub (PHOTO-SCRUB.md) - a
-   generic padlock sweep of 12 marketplaces that builds a
-   photo wall of every listing, for the locks nobody labelled.
+   generic padlock sweep of 12 marketplaces plus 12 Facebook
+   Marketplace cities, building a photo wall of every
+   listing, for the locks nobody labelled.
 8. Compare a collector: Compare tab with their profile link -
    two-way, so you see what to offer them back.
 
@@ -590,9 +591,14 @@ PHOTO SCRUB  (Search tab, "Photo scrub:" row)  - PHOTO-SCRUB.md
   A generic padlock search, in each site's own language, of
   up to 12 marketplaces (Tradera, Vinted, Leboncoin, Finn.no,
   DBA.dk, Tori.fi, Huuto.net, Osta.ee, Kleinanzeigen,
-  Marktplaats, Blocket, Skelbiu), building a photo wall of
+  Marktplaats, Blocket, Skelbiu) plus 12 Facebook
+  Marketplace cities (New York, London, Berlin, Zurich,
+  Paris, Amsterdam, Milan, Warsaw, Stockholm, Copenhagen,
+  Helsinki, Sofia - v8.0.4), building a photo wall of
   every lock-worded listing - the unnamed and mislabelled
-  locks a normal search can never find. Runs on demand or
+  locks a normal search can never find. Tick the sites you
+  want in the chooser; the Facebook cities are one page each
+  and cost seconds, the others are paged and cost minutes. Runs on demand or
   nightly at a time you set (the PC must be on with Lock
   Hunter open - the tray icon is enough).
 
@@ -832,6 +838,328 @@ label unique - the site-health tracking keys on it.
 ------------------------------------------------------------
  15. WHAT'S NEW
 ------------------------------------------------------------
+
+v8.0.4 (desktop) + phone page v1.9.0 - 2026-09-01
+
+  Two owned locks went missing on import, and it was Lock
+  Hunter losing them.
+
+  The import dialog said "Owned locks: 708, Wishlist locks:
+  210". The header underneath then read "Owned 706". No
+  error, nothing in the log, and the CSV exported from
+  lpubelts.com had 708 rows with no duplicates and no ids
+  the catalog was missing - every explanation outside the
+  app was eliminated before the app was suspected.
+
+  save_profile() was the culprit. my_collection is keyed on
+  lock_id, and it wrote every owned id, then every
+  wishlisted id, with INSERT OR REPLACE. Anything on BOTH
+  lists got overwritten by the second pass. LPU lets a lock
+  be owned and wishlisted at once; two of them were, and
+  they were quietly relabelled as wishlist.
+
+  A lock on both lists is now stored as 'both', and every
+  reader - twenty queries, the Owned and Wishlist ticks, the
+  selected-lock badge, the phone hand-off - counts it in
+  each list. Owned reads 708 and Wishlist reads 210, both
+  matching LPU exactly.
+
+  'both' rather than a second row per lock on purpose: the
+  Locks tab JOINs my_collection, and a row per lock+status
+  would draw such a lock twice in the table. One row per
+  lock keeps that join honest.
+
+  A test now imports 708 owned and 210 wishlisted with 2 on
+  both lists - the exact reported shape - and asserts both
+  totals, that the two are stored as 'both', that there is
+  still one row per lock, and that the phone receives them
+  in both lists. It also fails the build if any query
+  anywhere goes back to testing status by exact equality,
+  which is the form the bug took.
+
+
+  New: CSV-COMPARE.bat - names the locks behind a count
+  mismatch.
+
+  "lpubelts says 708, Lock Hunter says 706" cannot be
+  answered by counting harder. Export your collection to
+  CSV on lpubelts.com, drag the file onto CSV-COMPARE.bat,
+  and it lists every row the two disagree about, by id and
+  name. Read-only.
+
+  It separates three differences that have three different
+  causes, because treating them as one sends you hunting
+  for a sync bug that may be a schema limit:
+
+    * in the export, not in the database - the app never
+      stored it. Either the profile service returned a
+      shorter list than the website holds, or "Update
+      profile" has not been run since the change.
+    * in the database, not in the export - the app is
+      holding something the site no longer lists.
+    * filed under a different status - both have it, filed
+      differently. my_collection keys on lock_id with ONE
+      status column and save_profile writes own first,
+      wishlist second, so a lock LPU has flagged BOTH ways
+      is stored as wishlist and drops out of the owned
+      count. LPU permits both flags at once; this table
+      does not. Worth knowing, and not a sync problem.
+
+
+  "199 locks - 29 already owned" on a wishlist where you
+  own none of them. The Owned column was blank on every
+  row, and it was right; the sentence was wrong.
+
+  That line printed rows-on-screen MINUS locks-that-would-
+  be-hunted. Those two count different things. Hunting
+  works on distinct NAMES, because the catalog lists one
+  name several times - seven "Australian Lock Co. BiLock"
+  entries, four "ASSA 500 / Ruko 500", four "ALPHA 1000" -
+  and hunting the same name seven times is seven times the
+  requests for one set of results. 117 of the 967 catalog
+  entries repeat a name already in the list, about 12% of
+  any view. Subtracting names from rows therefore counts
+  every repeat as though you owned it, and the label said
+  so out loud.
+
+  The label now reports one thing, and reports it exactly:
+
+    964 locks  -  708 owned
+    199 locks
+
+  "owned" = rows carrying the Owned tick - counted per
+  ROW, exactly the way the tick itself is, so it agrees
+  with the Owned total in the top-right corner. (Counting
+  distinct NAMES there instead would have said 709 up top
+  and 631 down here, which is the same kind of mismatch
+  wearing a different hat.)
+
+  A repeat count sat here briefly as well - "115 repeated"
+  - to explain why "Hunt all N" is smaller than the row
+  count. It was true, but explaining the Hunt button is the
+  Hunt button's job, and a third figure on this line cost
+  more attention than it gave back. Removed.
+
+  Nothing about hunting changed - "Hunt all N" searched
+  the right locks the whole time. Only the sentence above
+  it was lying.
+
+  (The wording is terse because that label shares its row
+  with the Clear picks and Hunt buttons. A longer draft
+  pushed "Clear picks" off the edge at 900x560, which
+  ui_test caught.)
+
+
+
+  The phone's "on Lock Bazaar" link now opens the right
+  lock. Tapping a listing under ASSA 500 / Ruko 500 opened
+  a Bazaar search with nothing in it - "No matching
+  listings were found" - even though the sheet was showing
+  nine listings for sale.
+
+  The link format was never the problem; it is the one
+  LPU's own belt explorer uses. The ID being handed to it
+  was. The catalog holds FIVE ASSA 500 entries, four of
+  them named identically and telling apart only by their
+  version line:
+
+    e84582aa  ASSA 500 / Ruko 500   graduated spools
+    0b82681f  ASSA 500 / Ruko 500   tapered drivers
+    b89d9e11  ASSA 500 / Ruko 500   barrel drivers, no
+                                    countermilling
+    ef221c67  ASSA 500 / Ruko 500   gin drivers + sleeve
+    d9e3829f  ASSA 500 / ASSA Flexcore/Flexcore Plus
+
+  Listings are attached to a lock by NAME TOKENS, and
+  "ASSA 500" is in all five - so every ASSA 500 listing
+  showed under every one of them, the Flexcore entry
+  included. The link then used whichever entry you happened
+  to be looking at. You were on b89d9e11, which appears
+  nowhere in the Bazaar feed. The Bazaar was answering
+  honestly.
+
+  The nine listings on that sheet really belong to
+  d9e3829f (the Flexcore) and 0b82681f.
+
+  Each listing now links by its OWN lock id, read from the
+  share url the seller's post carries. Tap the Flexcore
+  listing and you get the Flexcore lock.
+
+  The same id, on the desktop side. _bz_lock_id read a
+  field called "id" on each feed row. The live feed's rows
+  do not have one - the id survives only inside the row's
+  share url - so it returned nothing for every row, and
+  bazaar_entries_for_lock_id was dead for every lock.
+  Silently, because all three of its callers union a
+  name-token match on top of it. It reads the url now.
+  Nothing is hidden that was not hidden before; the id
+  match only ever added to the name match.
+
+  Still true, and worth knowing: a lock's sheet counts
+  every listing whose NAME TOKENS match, so all five ASSA
+  500 entries say nine. Say the word if you would rather
+  each one counted only its own.
+
+  One test was passing for the wrong reason.
+  tests/e2e_phone2.cjs read its fixtures from
+  /home/claude/phonepage/ - an absolute path pointing at
+  the PARENT of wherever the repo sits. A stale folder of
+  that name happened to exist on the build machine, so for
+  a long time the suite read a DIFFERENT tree's data and
+  passed. On a clean checkout it died, and on Windows it
+  could never have run. Fixed, and test_layering now fails
+  the build if any suite hard-codes a machine path again.
+
+
+v8.0.4 (desktop) - 2026-08-29
+
+  FOUR changes aimed at how MUCH Facebook returns, rather
+  than at asking it harder. The first night produced 88
+  listings; these are the levers that do not cost more
+  requests, plus one that costs a few and buys a lot.
+
+  Locks nobody labelled are no longer thrown away. A
+  listing whose TITLE has no lock word in it is exactly
+  what the photo scrub exists to find - "old brass thing
+  from grandpa's shed" - and until now it was binned at
+  collection. The seller still picked a CATEGORY when they
+  posted it, so that is read too, and a listing filed under
+  locks is kept even when the title says nothing. The field
+  is found whatever Facebook calls it. A category never
+  overrules a junk or jewellery verdict, never rescues a
+  diary that merely comes WITH a padlock, and never
+  promotes something to the padlock tier - that tier means
+  the title said padlock, and it keeps meaning that.
+
+  Sort orders and price bands, but only the real ones.
+  Marketplace hands back the top two dozen for whatever
+  order it is using, so a different order is a different
+  two dozen from the same search. A price band is better
+  still: nothing under $25 is also over $25, where two
+  sorts overlap. None of these parameters is assumed. A
+  probe fetches a control page and one page per candidate,
+  keeps only the ones whose results really are different,
+  and remembers the answer for a month. Bands are preferred
+  over sorts, at most three are used, and a variant takes
+  one page - variants and paging are two roads to the same
+  depth and doing both multiplies.
+
+  Facebook now runs through the day instead of at 3am. Its
+  markets are split into four sweeps at random times
+  between 08:00 and 23:00, redrawn every day. Twenty
+  requests inside one 20-minute block is a pattern that no
+  amount of jitter inside the block can hide; a few
+  searches after breakfast and a few after lunch is what a
+  person looks like. If the PC was asleep all day, the last
+  sweep of the evening catches up whatever was missed, so
+  you never silently get nothing. Set fb_spread to false in
+  the config file to put Facebook back in the nightly run.
+
+  The requests look like a person browsing. Each one now
+  carries a Referer - the Marketplace page actually fetched
+  before it - so the trail reads like someone clicking from
+  one page to the next rather than twenty searches arriving
+  out of nowhere. And each city is asked in its own
+  language: Warsaw in Polish, Milan in Italian, not
+  everything in American English.
+
+  Traffic: one session per sweep, four sweeps a day. Worst
+  case - paging works AND three parameters work - is 168
+  page loads across a whole day, about 42 per sweep, under
+  a hard ceiling of 200. The monthly probe costs 7 more.
+
+
+v8.0.4 (desktop) - 2026-08-28 (first cut)
+
+  Facebook Marketplace joined the nightly photo scrub.
+  There are a lot of locks there and nobody was looking at
+  them. It goes in as TWELVE rows, one per city - New York,
+  London, Berlin, Paris, Amsterdam, Milan, Warsaw,
+  Stockholm, Copenhagen, Helsinki, Zurich, Sofia - because
+  Marketplace search is per-city: the city is in the web
+  address, not in the search box. One row per city also
+  means each gets its own currency, its own language, and
+  its own bad night: Warsaw being refused does not cost you
+  New York.
+
+  Each city searches its own PADLOCK word, never the
+  generic one. This roster learned that twice already -
+  German "Schloss" fills up with castles, Dutch "slot" with
+  doors, and one Vinted run came back three-quarters
+  handbags. So Milan gets "lucchetto", Warsaw "kłódka",
+  Sofia "катинар", and the Italian, Polish and Bulgarian
+  words were taught to the sorter first, because a listing
+  whose words it does not recognise is thrown away before
+  it is ever stored. Polish "zamek" is deliberately not
+  used: it means castle too.
+
+  More words, and five pages a search. The first live run
+  came back with 88 listings and Ferf's reply was the right
+  one: there are more locks on Facebook than anywhere. Two
+  reasons it was so thin - one search word per city, and one
+  page per word. Both are lifted. Cities now search the
+  padlock word AND the plain lock word, except Berlin,
+  Zurich, Amsterdam and Warsaw, where the plain word also
+  means castle or door and a second word would be guesswork.
+
+  Paging on Facebook is a guess the program is allowed to
+  make once. Marketplace scrolls rather than paging, so
+  there is no page 2 web address to ask for - but rather
+  than assume that, the sweep tries a page parameter, checks
+  whether page 2 is actually different from page 1, and if
+  it is not, says "no page parameter works - one page per
+  search from here" and stops trying for the rest of the
+  night. A wrong guess therefore costs two requests, not
+  forty. If a parameter does work, each word walks up to
+  five pages.
+
+  One refusal no longer ends the night. The first run
+  returned eight cities and then nothing, because a single
+  403 stopped the whole of Facebook - four cities' worth of
+  locks lost to one bad answer. It now takes three refusals.
+  And a city that was asked and found nothing now says so,
+  instead of looking identical to one that was never asked.
+
+  Facebook is asked through a real browser fingerprint,
+  and if that is unavailable the site is skipped rather
+  than guessed at. Plain requests get a login page that
+  answers "200 OK" with no listings in it - which looks
+  exactly like a city that had nothing tonight. There is
+  deliberately no fallback: a wrong answer that looks like
+  a right one is worse than no answer.
+
+  Sites that share a web address now share a pace and a
+  verdict. Every site in the roster used to be a different
+  address, so pacing them one at a time was enough.
+  Facebook's twelve cities are one address, and the gap
+  between two cities was zero. They now wait for each
+  other, and if one is refused the rest are not asked
+  again that night.
+
+  How much traffic this is: ONE browser session, 23 page
+  loads a night if the page guess fails (about 20 minutes),
+  or 101 if it works (about 85 minutes). Gaps are randomised
+  between 30 and 75 seconds, the city order is randomised,
+  and a hard ceiling of 140 requests a run holds even if the
+  city or word list grows. Straight about the trade: that is
+  more than the app's own Facebook search button allows (18
+  an hour), and it went up because you asked for the volume.
+  What keeps the shape reasonable is the SPACING - half a
+  minute to over a minute between page loads, where a person
+  scrolling Marketplace loads a screen every few seconds -
+  plus the three-strike rule and the ceiling. There is no
+  published limit to sit under: Facebook documents rate
+  limits for developer API calls against a token, and this
+  is an ordinary logged-out page fetch.
+
+  Note: Marketplace is mostly local pickup. Distant cities
+  are there for the photos - seeing that a lock exists is
+  worth something even when you cannot buy it. Automated
+  collection is against Facebook's terms; the sweep is
+  logged-out and there is no account to lose, but it is your
+  call - untick the Facebook cities in the scrub chooser and
+  nothing there is ever requested.
+
 
 v8.0.3 (desktop) + phone page v1.9.0 - 2026-08-25
 

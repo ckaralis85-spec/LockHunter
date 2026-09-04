@@ -270,10 +270,20 @@ for p, c, exp in price_cases:
 # ---------------------------------------------------------------- belt / rarity
 chk("_belt_rank order", lh._belt_rank("White") < lh._belt_rank("Black"))
 chk("_canonical_belt Black3->Black", lh._canonical_belt("Black 3") == "Black")
-chk("_rarity_stars extremely rare", lh._rarity_stars(3).count("★") == 5)
-chk("_rarity_stars very common", lh._rarity_stars(100).count("★") == 1)
+# v8.0.4 recalibrated bands over owned-only ownCount: 0-1=5, 2-8=4, 9-20=3,
+# 21-50=2, 51+=1 ("Extremely Rare" kept an exclusive slice). Both sides pinned.
+chk("_rarity_stars extremely rare (<=1)",
+    lh._rarity_stars(0).count("★") == 5 and lh._rarity_stars(1).count("★") == 5)
+chk("_rarity_stars very rare (2-8)",
+    lh._rarity_stars(2).count("★") == 4 and lh._rarity_stars(8).count("★") == 4)
+chk("_rarity_stars rare (9-20)",
+    lh._rarity_stars(9).count("★") == 3 and lh._rarity_stars(20).count("★") == 3)
+chk("_rarity_stars common (21-50)",
+    lh._rarity_stars(21).count("★") == 2 and lh._rarity_stars(50).count("★") == 2)
+chk("_rarity_stars very common (51+)", lh._rarity_stars(100).count("★") == 1)
 # _rarity_stars(None): documented as "absent from stats = 0 owners = 5 stars"
 chk("_rarity_stars None => 5 stars (documented: absent=0 owners=rarest)", lh._rarity_stars(None).count("★") == 5)
+chk("_rarity_level matches star count", lh._rarity_level(7) == 4 and lh._rarity_level(None) == 5)
 chk("_disp_belt uses full", lh._disp_belt("Black", "Black 3") == "Black 3")
 
 # ---------------------------------------------------------------- lock context

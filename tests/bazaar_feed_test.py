@@ -199,6 +199,54 @@ for _q in _source.sources():
 chk("nothing fetches lpulocks.com itself, only the data subdomain",
     not fetched, str(fetched[:4]))
 
+# --- the lock id a listing was validated against -------------------------
+#
+# `_bz_lock_id` used to read only the row's `id` field. The LIVE feed's
+# `listings` rows have no `id` at all -- checked against
+# data.lpulocks.com, where a row's keys are: rowNum, name, sellerId,
+# raflSeller, shipsTo, country, make, model, belt, mechanism, format,
+# condition, keys, available, price, photo, notes, url, samelineIndex,
+# listingType, packageContents. So it returned '' for every live row,
+# bazaar_entries_for_lock_id() returned [] for every lock, and the "exact
+# LPU-id match first" path in its three callers was dead. Silently: each
+# caller unions a name-token match on top, so the feature degraded to name
+# matching with nothing to show for it.
+#
+# It matters where one name covers several catalog entries. FIVE entries
+# begin "ASSA 500" -- e84582aa, 0b82681f, b89d9e11 and ef221c67 are all named
+# "ASSA 500 / Ruko 500" and differ only by `version`; d9e3829f is
+# "ASSA 500 / ASSA Flexcore/Flexcore Plus". Name tokens alone attach every
+# ASSA 500 listing to all five. b89d9e11 ("with barrel drivers, no
+# countermilling", Blue) appears nowhere in the live Bazaar feed, so a link
+# built from it opens an empty search.
+from lockhunter.marketplaces.probes import _bz_lock_id          # noqa: E402
+from lockhunter.services.bazaar import bazaar_entries_for_lock_id  # noqa: E402
+
+LIVE_ROW = {   # shape verified against data.lpulocks.com -- note: no "id"
+    "rowNum": 12, "name": "ASSA 500 Flexcore Oval Cylinder w/ two keys",
+    "sellerId": "8AglvJL9k7dN9uqevAV5JXYyzVQ2", "country": "United States of America",
+    "make": "ASSA", "model": "500 Flexcore", "belt": "Blue", "price": "$58.00",
+    "url": "https://share.lpubelts.com/?id=d9e3829f&name=ASSA_500_Flexcore_Flexcore_Plus",
+    "listingType": "Lock",
+}
+chk("a live feed row has no id field (the reason the fallback exists)",
+    "id" not in LIVE_ROW)
+chk("_bz_lock_id reads the id out of the row's share url",
+    _bz_lock_id(LIVE_ROW) == "d9e3829f", _bz_lock_id(LIVE_ROW))
+chk("an explicit id field still wins, and is still split on '-'",
+    _bz_lock_id({"id": "cba41cb7-2", "url": "https://share.lpubelts.com/?id=ffffffff"})
+    == "cba41cb7")
+chk("'' when there is neither an id nor a usable url",
+    _bz_lock_id({"url": "https://example.com/x"}) == "" and _bz_lock_id({}) == "")
+chk("a sellerId in the url is not mistaken for the lock id",
+    _bz_lock_id({"url": "https://share.lpubelts.com/?sellerId=8AglvJL9k7dN9uqe&id=d9e3829f"})
+    == "d9e3829f")
+chk("bazaar_entries_for_lock_id now finds the live row by its true lock",
+    bazaar_entries_for_lock_id("d9e3829f", [LIVE_ROW]) == [LIVE_ROW])
+chk("...and does NOT return it for the twin that shares its name",
+    bazaar_entries_for_lock_id("b89d9e11", [LIVE_ROW]) == [],
+    "b89d9e11 is a different ASSA 500 entry, absent from the live feed")
+
 print()
 print("RESULT:", "ALL PASS" if not FAILS
       else "%d FAILURES: %s" % (len(FAILS), FAILS))

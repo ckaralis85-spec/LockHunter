@@ -285,8 +285,10 @@ const LHC = (() => {
   const URLS = {
     catalog: ["https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/data.json",
               "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/data.json"],
-    stats:   ["https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/collectionStatsById.json",
-              "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/collectionStatsById.json"],
+    // v8.0.4: LPU's stats API — OWNED-ONLY ownCount (the rarity number), the
+    // same source the desktop reads. Open + cross-origin-readable (verified
+    // 2026-09-03), so the phone can fetch it directly.
+    stats:   ["https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own"],
     bazaar:  ["https://data.lpulocks.com/lockbazaar/lockBazaarData.json"],
   };
   const BAZAAR_URL = "https://lpulocks.com/#/lockbazaar";
@@ -303,13 +305,15 @@ const LHC = (() => {
   function dispBelt(belt, beltFull){
     return (belt === "Black" && beltFull) ? beltFull : (belt || "");
   }
-  // ---- _rarity_stars (L5796) — returns the star COUNT
+  // ---- _rarity_stars — returns the star COUNT. Bands recalibrated in v8.0.4
+  // for LPU's owned-only ownCount; MUST match lockhunter/belts.py _RARITY_BANDS
+  // (a golden-fixture parity test enforces it).
   function rarityStars(ownerCount){
     const n = (ownerCount === null || ownerCount === undefined) ? 0 : Math.trunc(Number(ownerCount));
-    if (n <= 5) return 5;
-    if (n <= 15) return 4;
-    if (n <= 25) return 3;
-    if (n <= 35) return 2;
+    if (n <= 1) return 5;
+    if (n <= 8) return 4;
+    if (n <= 20) return 3;
+    if (n <= 50) return 2;
     return 1;
   }
   const starsTxt = c => "★".repeat(rarityStars(c));
@@ -324,10 +328,22 @@ const LHC = (() => {
   }
   // ---- dataset row mapping (_sync_from_lpu_dataset loop, L5957-5984)
   function mapCatalog(data, stats){
+    // v8.0.4 owner counts: LPU's stats API returns {data:{locks:[{id,ownCount}]}}
+    // (owned-only). A bare {id: count} object is still accepted — the pre-8.0.4
+    // collectionStatsById shape — so an old cache or mirror still parses. Twin
+    // of the desktop's _parse_owncounts.
     const counts = {};
-    if (stats && typeof stats === "object" && !Array.isArray(stats))
-      for (const [k,v] of Object.entries(stats))
-        if (typeof v === "number" && isFinite(v)) counts[String(k)] = Math.trunc(v);
+    if (stats && typeof stats === "object" && !Array.isArray(stats)) {
+      const locks = stats.data && stats.data.locks;
+      if (Array.isArray(locks)) {
+        for (const L of locks)
+          if (L && typeof L === "object" && typeof L.ownCount === "number" && isFinite(L.ownCount))
+            counts[String(L.id)] = Math.trunc(L.ownCount);
+      } else {
+        for (const [k,v] of Object.entries(stats))
+          if (typeof v === "number" && isFinite(v)) counts[String(k)] = Math.trunc(v);
+      }
+    }
     const rows = [];
     for (const e of (Array.isArray(data) ? data : [])) {
       if (!e || typeof e !== "object") continue;
@@ -729,6 +745,39 @@ const LHC = (() => {
     const safeName = String(lock.name || "").replace(/[\s/]/g, "_").replace(/\W/g, "");
     return `${BAZAAR_URL}?search=${encodeURIComponent(lock.id)}&name=${safeName}`;
   }
+  // The catalog lock id a LISTING was validated against, read from the row's
+  // own share url ("share.lpubelts.com/?id=d9e3829f&name=..."). Ground truth:
+  // the seller picked that catalog entry when they posted. "" when absent
+  // (the live feed rows carry no `id` field — only this url).
+  function bzRowLockId(e){
+    const m = String((e && e.url) || "").match(/[?&]id=([0-9a-fA-F]{6,})\b/);
+    return m ? m[1] : "";
+  }
+  // Per-LISTING bazaar link. Same format as bazaarLockUrl and as the belt
+  // explorer's own button, but keyed on the ROW's own lock id.
+  //
+  // Why this is not just bazaarLockUrl(matchedLock): matchBazaar attaches a
+  // row to a lock by NAME TOKENS, and the catalog holds FIVE ASSA 500
+  // entries — e84582aa / 0b82681f / b89d9e11 / ef221c67, all named
+  // "ASSA 500 / Ruko 500" and separated only by their version line, plus
+  // d9e3829f "ASSA 500 / ASSA Flexcore/Flexcore Plus". The tokens "assa"
+  // and "500" are in all five, so every ASSA 500 listing showed under every
+  // one of them. The link then used the entry being VIEWED, and b89d9e11
+  // ("with barrel drivers, no countermilling", Blue) appears nowhere in the
+  // Bazaar feed — so ?search=b89d9e11 answered "No matching listings were
+  // found" while the sheet above it listed nine. The real owners of those
+  // rows are d9e3829f and 0b82681f. The row's own id opens the lock the
+  // listing is actually for.
+  function bazaarRowUrl(e, fallbackLock){
+    const id = bzRowLockId(e);
+    if (!id) return bazaarLockUrl(fallbackLock);
+    const raw = String((e && e.url) || "");
+    const nm = (raw.match(/[?&]name=([^&]*)/) || ["", ""])[1];
+    const safeName = nm ? nm.replace(/\W/g, "")
+                        : String((fallbackLock && fallbackLock.name) || "")
+                            .replace(/[\s/]/g, "_").replace(/\W/g, "");
+    return `${BAZAAR_URL}?search=${encodeURIComponent(id)}&name=${safeName}`;
+  }
   // ---- feed → flat listings (desktop accepts list, {listings}, nested validListings)
   function collectListings(data){
     const out = [];
@@ -806,28 +855,16 @@ const LHC = (() => {
     return {byLock, rowLock};
   }
 
-  // ---- LPU's profile service (desktop v7.0.1: LPU_PROFILE_API /
-  // LPU_APP_TOKEN / _lpu_api_payload / _lpu_api_ids / fetch_profile_via_api).
-  // v1.8.4: the page reads a collection itself instead of asking the PC for
-  // it, so pasting a profile link works with the PC off (and on the hosted
-  // copy, which has no PC at all). ONE GET per sync, LPU's own endpoint,
-  // Lock Hunter's own service token — never LPU's database.
-  const LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/";
-  const LPU_APP_TOKEN = "cdfac03d";
-  function lpuProfileUrl(uid, token){
-    return LPU_PROFILE_API + "?token=" + encodeURIComponent(token || LPU_APP_TOKEN) +
-           "&id=" + encodeURIComponent(String(uid || ""));
-  }
-  // _lpu_api_payload: pick the payload object out of their response,
-  // whatever its position.
-  function lpuPayload(data){
-    if (data && typeof data === "object" && !Array.isArray(data)) return data;
-    if (Array.isArray(data)){
-      for (const el of data)
-        if (el && typeof el === "object" && !Array.isArray(el)
-            && ("collections" in el || "status" in el)) return el;
-    }
-    return null;
+  // ---- LPU's user API (desktop v8.0.4: LPU_USER_API / _profile_ids_new /
+  // _lpu_api_ids / fetch_profile_via_api). v1.8.4: the page reads a collection
+  // itself instead of asking the PC for it, so a profile link works with the
+  // PC off (and on the hosted copy, which has no PC at all). v8.0.4: the new
+  // user endpoint is OPEN (no token) and — unlike the old /API/profile/, which
+  // sent no cross-origin header — a browser CAN read it directly (verified
+  // 2026-09-03). ONE GET per sync, LPU's own endpoint, never LPU's database.
+  const LPU_USER_API = "https://explore.lpubelts.com/services/api/v1/users/";
+  function lpuProfileUrl(uid){
+    return LPU_USER_API + encodeURIComponent(String(uid || ""));
   }
   // _lpu_api_ids
   function lpuIds(collections, keys){
@@ -840,43 +877,27 @@ const LHC = (() => {
     }
     return out;
   }
-  // The body of fetch_profile_via_api after the HTTP call: same shape checks,
-  // same refusals, same wording. Throws Error with `.kind` set to "rejected"
-  // where the desktop raises ProfileKeyRejected. An EMPTY collection is a
-  // valid answer, not an error (desktop review B1).
+  // _profile_ids_new: the payload is data.data; the userId must match the one
+  // asked for; own/wishlist are read while safelocksOwn/scorecard/picked are
+  // ignored (safes: desktop v8.0.3). An EMPTY collection is a valid answer,
+  // not an error (desktop review B1). HTTP-status handling (404/401/403/429)
+  // lives in fetchProfileFromLPU, not here. Kept a twin of the desktop's
+  // _profile_ids_new — same shape checks, same refusals, same wording.
   function lpuProfileFromResponse(uid, data){
-    const payload = lpuPayload(data);
-    if (!payload) throw new Error("unexpected response shape from the profile service");
-    // str(payload.get("status") or ""): only a string or a number reads as a
-    // status; anything else stringifies to something that can't start "200"
-    const rawSt = payload.status;
-    const st = (!rawSt) ? ""
-             : (typeof rawSt === "string") ? rawSt
-             : (typeof rawSt === "number") ? String(rawSt)
-             : JSON.stringify(rawSt);
-    if (st && st.indexOf("200") !== 0){
-      if (st.indexOf("418") === 0)
-        throw new Error("LPU has no profile with that id — check the profile link");
-      if (st.indexOf("401") === 0 || st.indexOf("403") === 0){
-        const e = new Error("LPU's profile service refused this request (" + st + ").");
-        e.kind = "rejected"; throw e;
-      }
-      throw new Error("profile service said: " + st);
-    }
+    const payload = (data && typeof data === "object" && !Array.isArray(data))
+      ? data.data : null;
+    if (!payload || typeof payload !== "object" || Array.isArray(payload))
+      throw new Error("unexpected response shape from the LPU user service");
     const got = String(payload.userId || "");
     if (got && got !== String(uid))
-      throw new Error("the profile service returned a different member (" + got +
+      throw new Error("the user service returned a different member (" + got +
                       ") than the one requested (" + uid + ") — not using it");
-    // `cols.get(...)` on the desktop: a truthy non-dict raises there, so it is
-    // a bad shape here too — never an empty collection we would then SAVE.
+    // payload.collections or {} — Python treats an empty list as falsy, so an
+    // empty [] means "no collections", while a NON-empty list is a bad shape.
     let cols = payload.collections;
     if (!cols || (Array.isArray(cols) && !cols.length)) cols = {};
     else if (typeof cols !== "object" || Array.isArray(cols))
-      throw new Error("unexpected response shape from the profile service");
-    // v8.0.3: "own" only, matching the desktop. Safes live on their own LPU
-    // track and Lock Hunter syncs no safe catalogue, so a safe id would have
-    // no name, no belt and no page here either — it would only inflate the
-    // count. (Kept a twin of lock_hunter.py's _lpu_api_ids call.)
+      throw new Error("unexpected response shape from the LPU user service");
     return { own: lpuIds(cols, ["own"]),
              wish: lpuIds(cols, ["wishlist"]) };
   }
@@ -980,10 +1001,10 @@ const LHC = (() => {
           canonicalBelt, dispBelt, rarityStars, starsTxt, lpuSlug, mapCatalog,
           foldLight, fold, normSizes, canonAliases, tokensOf, matchTokens, splitCatalogNames,
           bzSeller, bzMake, bzModel, bzBelt, bzLockName, bzPrice,
-          bzEntryKey, bazaarLockUrl, collectListings, isLockListing, matchBazaar,
+          bzEntryKey, bazaarLockUrl, bzRowLockId, bazaarRowUrl,
+          collectListings, isLockListing, matchBazaar,
           extractUid, canonicalProfileUrl, profileTrim,
-          LPU_PROFILE_API, LPU_APP_TOKEN, lpuProfileUrl, lpuPayload, lpuIds,
-          lpuProfileFromResponse,
+          LPU_USER_API, lpuProfileUrl, lpuIds, lpuProfileFromResponse,
           fetchJson, fetchFirstJson,
           profileUrlFor, bazaarSellerUrl};
 })();
@@ -1102,11 +1123,12 @@ async function loadBazaar(){
 }
 /* ---------- profile sync ---------- */
 // v1.8.4 (per Ferf): your collection comes from your own LPU PROFILE LINK,
-// read here on the phone — one GET to LPU's profile service with Lock
-// Hunter's own token, exactly the call the desktop makes. It works with the
-// PC switched off and on the hosted copy, which has no PC at all. LPU's
-// DATABASE is still never touched; v1.7.0-1.8.3 asked the PC for the
-// collection instead, which meant the hosted copy could not sync at all.
+// read here on the phone — one GET to LPU's user API, exactly the call the
+// desktop makes. It works with the PC switched off and on the standalone web
+// copy, which has no PC at all. v8.0.4: LPU's new endpoint sends the
+// cross-origin header, so the web copy's direct read finally works reliably in
+// a browser (the old endpoint's missing header was why v1.7.0-1.8.3 had to ask
+// the PC instead). LPU's DATABASE is still never touched.
 // v1.8.0: say what is actually wrong, depending on where we are (B6). Since
 // v1.8.4 this is only for the features that still NEED the PC — Compare and
 // live search; the collection no longer does.
@@ -1148,30 +1170,15 @@ function profileLinkFor(url){
   if (!mine && pc) return pc;
   return String((S.profile && S.profile.url) || pc || "").trim();
 }
-// ONE GET to LPU's profile service. A browser can refuse this in a way the
-// desktop never sees — if LPU's endpoint sends no CORS header the request is
-// blocked before it leaves, and fetch rejects with a bare TypeError. Say so
-// in words instead of "failed to fetch".
+// ONE GET to LPU's user API. v8.0.4: the new endpoint sends the cross-origin
+// header, so a browser reads it directly — a rejected fetch now means the
+// phone is offline or LPU is down, not a CORS refusal. Say so in words instead
+// of a bare "failed to fetch".
 function lpuBlocked(detail){
   const e = new Error(detail || "this phone couldn't reach LPU's profile service " +
     "(no answer, or your browser blocked the request). Check you're online — " +
     "if it keeps happening, sync on the PC instead and the phone will pick it up.");
   e.kind = "blocked"; return e;
-}
-// Was the service unreachable, or reachable but refused to the page? A
-// no-cors request succeeds (opaquely) when the host answered and only the
-// CORS rule stopped us reading it — so we can say which it was instead of
-// guessing. Never throws; worst case we keep the general wording.
-async function lpuReachableButBlocked(uid){
-  try {
-    const ac = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    const timer = ac ? setTimeout(() => ac.abort(), 8000) : null;
-    try {
-      await fetch(LHC.lpuProfileUrl(uid), ac ? {mode: "no-cors", cache: "no-store", signal: ac.signal}
-                                             : {mode: "no-cors", cache: "no-store"});
-      return true;
-    } finally { if (timer) clearTimeout(timer); }
-  } catch (e) { return false; }
 }
 async function fetchProfileFromLPU(uid){
   // the desktop passes timeout=30 to requests.get; a phone on a half-open
@@ -1187,27 +1194,26 @@ async function fetchProfileFromLPU(uid){
     try {
       r = await fetch(LHC.lpuProfileUrl(uid), ac ? {cache: "no-store", signal: ac.signal} : {cache: "no-store"});
     } catch (ex) {
-      throw lpuBlocked(await lpuReachableButBlocked(uid)
-        ? ("LPU's profile service answered, but your browser is not allowed to read it " +
-           "from a page (LPU sends no cross-origin header). Lock Hunter on your PC can " +
-           "read it for you — " + (LAN_MODE
-             ? "make sure Lock Hunter is open on your PC and tap this again."
-             : "open the copy your PC serves (Settings… → Phone link → Set up…)."))
-        : undefined);
+      // v8.0.4: LPU's new user endpoint sends the cross-origin header, so a
+      // browser CAN read it directly — a thrown fetch here is a network
+      // failure (offline, or LPU down), not a CORS refusal. Say that plainly.
+      throw lpuBlocked();
     }
+    if (r.status === 404)
+      throw new Error("LPU has no profile with that id — check the profile link");
     if (r.status === 401 || r.status === 403){
-      const e = new Error("LPU's profile service refused this request (HTTP " + r.status +
+      const e = new Error("LPU's user service refused this request (HTTP " + r.status +
         "). If it happens for every profile, Lock Hunter's access to the service has " +
         "changed — check for a newer Lock Hunter.");
       e.kind = "rejected"; throw e;
     }
-    if (r.status === 429) throw new Error("LPU's profile service is rate-limiting us (HTTP 429). Try again shortly.");
-    if (!r.ok) throw new Error("LPU profile service returned HTTP " + r.status);
+    if (r.status === 429) throw new Error("LPU's user service is rate-limiting us (HTTP 429). Try again shortly.");
+    if (!r.ok) throw new Error("LPU user service returned HTTP " + r.status);
     let data = null;
     try { data = await r.json(); }
     catch (ex) {
       if (ac && ac.signal.aborted) throw lpuBlocked();   // stalled mid-body
-      throw new Error("LPU profile service didn't return JSON");
+      throw new Error("LPU user service didn't return JSON");
     }
     return LHC.lpuProfileFromResponse(uid, data);   // throws with LPU's own wording
   } finally { if (timer) clearTimeout(timer); }
@@ -1713,7 +1719,7 @@ function bzRowHtml(e, matchedLock){
     e.country ? esc(String(e.country)) : "", ships ? esc(ships) : ""].filter(Boolean);
   return `<div class="bzrow"><b>${esc(LHC.bzSeller(e)||"?")}</b> · ${bits.join(" · ")}` +
     (e.notes ? `<div class="muted" style="margin-top:3px">${esc(String(e.notes))}</div>` : "") +
-    `<div style="margin-top:4px"><a href="${esc(LHC.bazaarLockUrl(matchedLock))}" target="_blank" rel="noopener">on Lock Bazaar ↗</a></div></div>`;
+    `<div style="margin-top:4px"><a href="${esc(LHC.bazaarRowUrl(e, matchedLock))}" target="_blank" rel="noopener">on Lock Bazaar ↗</a></div></div>`;
 }
 
 /* ---------- COLLECTION view ---------- */
@@ -2616,9 +2622,10 @@ async function boot(){
   if ((!S.profile && !store.get("obskip", false)) || obRestart) {
     $("onboard").classList.add("open");
     if (!LAN_MODE) {
-      // v1.8.4: the hosted copy can sync now — it reads the profile itself.
-      // Live search, Compare and "Never show again" still need the PC.
-      $("obMsg").textContent = "This is the hosted copy: it asks LPU directly, which only works if your browser is allowed to read LPU's service. Live search and Compare need Lock Hunter on your PC — the copy it serves reads your profile through the PC too."; $("obMsg").className = "msg";
+      // v8.0.4: the standalone web copy reads your collection straight from
+      // LPU's new open user API (cross-origin allowed now), no PC needed. Live
+      // search and Compare still need Lock Hunter on your PC.
+      $("obMsg").textContent = "This is the standalone web copy — paste your LPU profile link above and it loads your collection straight from LPU, no PC needed. (Live search and Compare still need Lock Hunter on your PC.)"; $("obMsg").className = "msg";
     } else if (!LAN.token) {
       // PC-served copy but not paired yet: pairing lives on the Search tab, which
       // this overlay covers — so offer the pairing box right here (B6)

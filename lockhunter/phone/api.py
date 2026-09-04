@@ -162,9 +162,12 @@ def _phone_collection():
         try:
             for lid, st in conn.execute(
                     "SELECT lock_id, status FROM my_collection"):
-                if st == "own":
+                # 'both' belongs in BOTH lists the phone receives — it is
+                # one row here only because the Locks tab JOINs this table
+                # and a second row would draw the lock twice.
+                if st in ("own", "both"):
                     own.append(str(lid))
-                elif st == "wishlist":
+                if st in ("wishlist", "both"):
                     wish.append(str(lid))
         finally:
             conn.close()
@@ -214,7 +217,7 @@ def _phone_wishlist_list():
             for name, belt in conn.execute(
                     "SELECT l.name, COALESCE(l.belt, '')"
                     " FROM my_collection m JOIN locks l ON l.id = m.lock_id"
-                    " WHERE m.status = 'wishlist'"
+                    " WHERE m.status IN ('wishlist','both')"
                     " AND COALESCE(l.name, '') != ''"
                     " ORDER BY l.name COLLATE NOCASE"):
                 out.append({"name": name, "belt": belt or ""})

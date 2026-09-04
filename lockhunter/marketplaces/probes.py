@@ -2772,9 +2772,67 @@ def _fb_photo(n):
                 return img
     return ""
 
+def _fb_category(node):
+    """The listing's own category text, if the payload carries one.
+
+    Read GENERICALLY rather than by a field name we have guessed: walk the
+    node for any key whose name contains "categor" and take the first usable
+    string out of it (or out of a dict's name/text). Facebook renames fields
+    on their own schedule and a hard-coded key would go quietly empty; this
+    finds it whatever they call it, and finds nothing — harmlessly — if the
+    payload has no such field at all.
+
+    Why it is wanted: the photo scrub exists to surface locks NOBODY
+    labelled, and a title with no lock word in it is exactly that listing.
+    The seller still had to pick a category when they posted it."""
+    out = []
+
+    def walk(n, depth=0):
+        if depth > 6 or len(out) > 3:
+            return
+        if isinstance(n, dict):
+            for k, v in n.items():
+                if "categor" in str(k).lower():
+                    if isinstance(v, str) and v.strip():
+                        out.append(v.strip())
+                    elif isinstance(v, dict):
+                        for kk in ("name", "text", "display_name", "title"):
+                            if isinstance(v.get(kk), str) and v[kk].strip():
+                                out.append(v[kk].strip())
+                                break
+                if isinstance(v, (dict, list)):
+                    walk(v, depth + 1)
+        elif isinstance(n, list):
+            for v in n[:20]:
+                walk(v, depth + 1)
+
+    try:
+        walk(node)
+    except Exception:
+        return ""
+    return " / ".join(dict.fromkeys(out)) if out else ""
+
+
+def _fb_extract_rows(html):
+    """(title, price, url, photo, CATEGORY) for each listing on the page.
+
+    _fb_extract is this, minus the category — kept at four fields because the
+    name-search path (search_facebook_marketplace) unpacks exactly four and
+    must not be disturbed by a scrub feature."""
+    return [(t, p, u, i, c) for (t, p, u, i, c) in _fb_extract_full(html)]
+
+
 def _fb_extract(html):
-    """Pull (title, price, url) tuples out of the JSON blobs embedded in a
-    logged-out Facebook Marketplace search page. Best-effort / defensive."""
+    """(title, price, url, photo) — the four fields the name-search path
+    unpacks. See _fb_extract_rows for the version that also carries the
+    category."""
+    return [r[:4] for r in _fb_extract_full(html)]
+
+
+def _fb_extract_full(html):
+    """Pull (title, price, url, photo, category) tuples out of the JSON blobs
+    embedded in a logged-out Facebook Marketplace search page. Best-effort /
+    defensive."""
     found = {}
     for m in re.finditer(
             r'<script[^>]+type="application/json"[^>]*>(.*?)</script>',
@@ -2805,7 +2863,7 @@ def _fb_extract(html):
                              f"{lp.get('currency', '')}").strip()
             found[lid] = (title, price,
                           f"https://www.facebook.com/marketplace/item/{lid}/",
-                          _fb_photo(n))
+                          _fb_photo(n), _fb_category(n))
     return list(found.values())
 
 def search_facebook_marketplace(lock_name, status_cb, throttle=2.5):
@@ -3269,11 +3327,35 @@ def _bz_lockname(e):
     (`lpubeltsName` in the production feed)."""
     return str(e.get("lpubeltsName") or "").strip()
 
+_BZ_URL_ID_RE = re.compile(r"[?&]id=([0-9a-fA-F]{6,})\b")
+
 def _bz_lock_id(e):
-    """The LPU lock id embedded in a listing's `id` ('cba41cb7-2' ->
-    'cba41cb7'). '' when absent."""
+    """The LPU lock id a listing was validated against. '' when absent.
+
+    Historically the feed put it on the row as `id` ('cba41cb7-2' ->
+    'cba41cb7'). The LIVE feed's `listings` rows have no `id` field at all --
+    checked against data.lpulocks.com, where a row's keys are: rowNum, name,
+    sellerId, raflSeller, shipsTo, country, make, model, belt, mechanism,
+    format, condition, keys, available, price, photo, notes, url,
+    samelineIndex, listingType, packageContents.
+
+    The id survives only inside the row's own share url, e.g.
+    'https://share.lpubelts.com/?id=d9e3829f&name=ASSA_500_Flexcore...', so
+    read that as a fallback. Without it `_bz_lock_id` returned '' for every
+    live row, `bazaar_entries_for_lock_id()` returned [] for every lock, and
+    the "exact LPU-id match first" path in all three callers was dead --
+    silently, because each one unions a name-token match on top of it.
+
+    It matters most where one name covers several catalog entries. FIVE
+    entries begin "ASSA 500": e84582aa, 0b82681f, b89d9e11 and ef221c67 are
+    all named "ASSA 500 / Ruko 500" and differ only by `version`, and
+    d9e3829f is "ASSA 500 / ASSA Flexcore/Flexcore Plus". Name tokens alone
+    attach every ASSA 500 listing to all five."""
     s = str(e.get("id") or "").strip()
-    return s.split("-")[0] if s else ""
+    if s:
+        return s.split("-")[0]
+    m = _BZ_URL_ID_RE.search(str(e.get("url") or ""))
+    return m.group(1) if m else ""
 
 def _bz_price(e):
     return str(e.get("price") or "").strip()

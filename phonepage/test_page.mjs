@@ -189,6 +189,46 @@ for (const [u, want] of Object.entries(fix.uid))
   chk("bazaarLockUrl lock without id → bazaar root", LHC.bazaarLockUrl({name:"x"}) === "https://lpulocks.com/#/lockbazaar");
 }
 
+// --- 12b. bazaarRowUrl — per-LISTING link keyed on the ROW's own lock id.
+// The bug: FIVE catalog entries begin "ASSA 500". Four of them — e84582aa,
+// 0b82681f, b89d9e11, ef221c67 — are all named "ASSA 500 / Ruko 500" and differ
+// only by `version`; the fifth, d9e3829f, is "ASSA 500 / ASSA Flexcore/Flexcore
+// Plus". matchBazaar keys on NAME TOKENS ("assa", "500"), so every ASSA 500
+// listing was attached to all five, and the row link used the entry being
+// VIEWED. Tapping a listing under b89d9e11 opened ?search=b89d9e11 — an entry
+// that appears nowhere in the live feed — and the bazaar answered "No matching
+// listings were found". The row's own share url names the entry the seller
+// actually picked.
+{
+  const realRow = {url: "https://share.lpubelts.com/?id=d9e3829f&name=ASSA_500_Flexcore_Flexcore_Plus",
+                   make: "ASSA", model: "500 Flexcore"};
+  const viewed = {id: "b89d9e11", name: "ASSA 500 / Ruko 500"};   // live catalog name
+  chk("bzRowLockId reads the id out of the row's share url",
+      LHC.bzRowLockId(realRow) === "d9e3829f", LHC.bzRowLockId(realRow));
+  chk("bazaarRowUrl links the listing's OWN lock, not the twin being viewed",
+      LHC.bazaarRowUrl(realRow, viewed) ===
+        "https://lpulocks.com/#/lockbazaar?search=d9e3829f&name=ASSA_500_Flexcore_Flexcore_Plus",
+      LHC.bazaarRowUrl(realRow, viewed));
+  chk("...and it is NOT the old wrong-twin link",
+      !LHC.bazaarRowUrl(realRow, viewed).includes("b89d9e11"));
+  const green = {url: "https://share.lpubelts.com/?id=0b82681f&name=ASSA_500___Ruko_500"};
+  chk("a second twin's row links to that twin",
+      LHC.bazaarRowUrl(green, viewed) ===
+        "https://lpulocks.com/#/lockbazaar?search=0b82681f&name=ASSA_500___Ruko_500",
+      LHC.bazaarRowUrl(green, viewed));
+  chk("bzRowLockId '' when the row has no url", LHC.bzRowLockId({}) === "");
+  chk("no url → falls back to the matched lock's link",
+      LHC.bazaarRowUrl({}, viewed) === LHC.bazaarLockUrl(viewed));
+  chk("a non-share url with no id= also falls back",
+      LHC.bazaarRowUrl({url:"https://example.com/x"}, viewed) === LHC.bazaarLockUrl(viewed));
+  chk("no row and no lock → bazaar root",
+      LHC.bazaarRowUrl(null, null) === "https://lpulocks.com/#/lockbazaar");
+  // the sellerId is a long alphanum and must never be mistaken for a lock id
+  chk("sellerId in the url is not read as the lock id",
+      LHC.bzRowLockId({url:"https://share.lpubelts.com/?sellerId=8AglvJL9k7dN9uqevAV5JXYyzVQ2&id=d9e3829f"})
+        === "d9e3829f");
+}
+
 // --- 13. foldLight basics (page-internal)
 chk("foldLight accents", LHC.foldLight("Sémag KŁÓDKA nøkkel") === "semag klodka nokkel",
     LHC.foldLight("Sémag KŁÓDKA nøkkel"));

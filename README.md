@@ -5,7 +5,7 @@ the LPU Lock Bazaar and 46 national marketplaces worldwide — all searched at t
 same time — built around the official
 [LPU (Lockpickers United) belt catalog](https://lpubelts.com).
 
-**Desktop v8.0.3 · phone companion page v1.9.0 · Chrome companion 1.0.1**
+**Desktop v8.0.4 · phone companion page v1.9.0 · Chrome companion 1.0.4**
 
 > ⚠️ **Please read the [Disclaimer](DISCLAIMER.md).** Lock Hunter is a personal,
 > hobbyist tool, not affiliated with LPU, lpubelts.com, eBay, or any marketplace.
@@ -45,16 +45,18 @@ at once:
   Libre, Vinted, Trade Me and OLX (its country domain follows the lock's origin).
   No API keys — public search pages. Four of them (Leboncoin, Etsy, Allegro,
   Gumtree AU) wall off automated searches and answer only through the optional
-  [Chrome extension](chrome-extension/README-INSTALL.md), and Mercari JP was
-  added to that list in v8.0.3 — it answers HTTP 200 on every search and no
-  reader can get a single row out of it, so a real browser is the fallback.
-  DoneDeal and Skelbiu were dropped in v8.0.3 for the opposite reason: both
-  refused the direct probe outright and returned nothing at all through the
-  extension, so each cost a request per lock and a browser tab per lock for
-  no result.
+  [Chrome extension](chrome-extension/README-INSTALL.md). DoneDeal and Skelbiu
+  were dropped in v8.0.3: both refused the direct probe outright and returned
+  nothing at all through the extension, so each cost a request per lock and a
+  browser tab per lock for no result. Mercari JP was briefly added to the
+  extension in the same version and then removed again — a live site check
+  showed it answering honestly in Japanese that it had no matching products,
+  so the browser route bought the same empty answer.
 - **Facebook Marketplace** — optional, opt-in, single-lock searches only, public
   listings, no login, up to 6 country markets picked from the lock's likely
-  origin, capped at 3 searches per hour.
+  origin, capped at 3 searches per hour. Separately, v8.0.4 added Marketplace
+  to the nightly **photo scrub** as twelve per-city rows, each searching that
+  city's own padlock word — see [PHOTO-SCRUB.md](PHOTO-SCRUB.md).
 - **AI web search** — optional and **paid by you**: Anthropic's Claude web-searches
   each lock with your own API key; a full search typically costs several US
   dollars of API credit. Off by default; the normal search is free.

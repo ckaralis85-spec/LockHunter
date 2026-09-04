@@ -68,11 +68,14 @@ SUITES = [
     ("test_walled_match", "tests/test_walled_match.py",   False, "tripwire,walled"),
     ("test_log_findings", "tests/test_log_findings.py",   False, "tripwire,walled"),
     ("test_site_check",   "tests/test_site_check.py",     False, "tripwire,net"),
+    ("test_csv_compare",  "tests/test_csv_compare.py",    False, "tripwire,profile"),
+    ("test_own_wish_overlap","tests/test_own_wish_overlap.py", False, "tripwire,profile"),
     ("differential",     "tests/differential.py",       False, "tripwire slow git"),
     ("origin_audit",     "tests/origin_audit.py",       False, "tripwire git"),
     ("move_audit",          "tests/move_audit.py",         False, "tripwire git"),
     # --- release / policy tripwires -------------------------------------
     ("batfile_test",        "tests/batfile_test.py",       False, "release"),
+    ("wake_bat_test",       "tests/wake_bat_test.py",      False, "release,scrub"),
     ("test_db_policy",      "tests/test_db_policy.py",     False, "policy"),
     ("test_v702",           "tests/test_v702.py",          False, "release"),
     ("test_v702b",          "tests/test_v702b.py",         False, "release"),
@@ -83,6 +86,7 @@ SUITES = [
     ("test_lpu_connect",    "tests/test_lpu_connect.py",   True,  "profile,gui"),
     # --- photo scrub -----------------------------------------------------
     ("test_scrub2",         "tests/test_scrub2.py",        False, "scrub"),
+    ("test_fb_scrub",       "tests/test_fb_scrub.py",      False, "scrub"),
     # --- GUI / tray / owners ---------------------------------------------
     ("test_tray_single",    "tests/test_tray_single.py",   True,  "gui"),
     ("owners_tripwire",     "tests/owners_tripwire.py",    True,  "gui"),

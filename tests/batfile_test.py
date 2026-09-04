@@ -48,6 +48,14 @@ for path in bats:
         raw = f.read()
     lines = raw.splitlines()
 
+    # ---- 0. CRLF. cmd.exe is documented for CRLF and mishandles LF-only
+    # batch files around labels and block ends; the four original scripts here
+    # are CRLF and two later additions were not. Cheap to keep uniform.
+    _rb = open(path, "rb").read()
+    chk(f"{name}: CRLF line endings",
+        _rb.count(b"\r\n") == _rb.count(b"\n"),
+        "LF-only; cmd.exe can mis-jump labels in such a file")
+
     # ---- 1. unescaped parentheses inside a parenthesised block
     depth = 0
     offenders = []

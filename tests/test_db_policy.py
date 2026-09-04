@@ -2,11 +2,12 @@
 (a) bulk helpers (runQuery / listCollectionIds / batchGet) are fused: no socket;
     the single-document read and the anonymous sign-in are fused too;
 (b) YOUR OWN profile: import_lpu_profile(link) -> exactly ONE request, to LPU's
-    profile service (/API/profile/) with Lock Hunter's own token and the id
-    pulled from the link; no per-member key anywhere; NEVER a Firestore read;
-(c) ANOTHER member (Compare, other=True): the SAME service call for the id in
+    v8.0.4 user endpoint (/services/api/v1/users/<uid>), OPEN so no token, the
+    id pulled from the link and put in the PATH; no per-member key anywhere;
+    NEVER a Firestore read;
+(c) ANOTHER member (Compare, other=True): the SAME endpoint call for the id in
     the pasted link; 10-min cache (errors / empty answers not cached);
-    401/403 -> ProfileKeyRejected; 418 -> "no profile with that id";
+    401/403 -> ProfileKeyRejected; 404 -> "no profile with that id";
 (d) the phone compare proxy uses the same call;
 (e) legacy readers are inert; static reachability of the fused helpers;
 (f) the app forgets a saved per-member key at startup (config cleanup)."""
@@ -40,17 +41,17 @@ def fake_get(url, params=None, headers=None, timeout=None):
     calls.append(("GET", url, dict(params or {}), dict(headers or {})))
     if "firestore.googleapis.com" in url or "identitytoolkit" in url:
         raise AssertionError("FIRESTORE/IDENTITY REQUEST: " + url)
-    if url == lh.LPU_PROFILE_API:
+    # v8.0.4: the new user endpoint — uid in the PATH, no token, no params.
+    if url.startswith(lh.LPU_USER_API):
+        uid = url[len(lh.LPU_USER_API):]
         m = SCRIPT["mode"]
         if m == "ok":
-            uid = params["id"]
             cols = ({"own": ["3f73d2ce", "533c7408"], "wishlist": ["07034c0f"], "safelocksOwn": ["s9"]} if uid == OTHER
                     else {"own": ["a1"], "wishlist": ["w1"], "safelocksOwn": []})
-            return R(200, [NOTICE, {"status": "200 OK", "userId": uid, "collections": cols}])
-        if m == "empty":  return R(200, [NOTICE, {"status": "200 OK", "userId": params["id"], "collections": {"own": [], "wishlist": [], "safelocksOwn": []}}])
-        if m == "401":    return R(401, {"status": "401 Unauthorized"})
-        if m == "j401":   return R(200, [NOTICE, {"status": "401 Unauthorized", "userId": params["id"]}])
-        if m == "418":    return R(200, [NOTICE, {"status": "418 No Such User"}])
+            return R(200, {"metadata": {"source": "firebase"}, "data": {"userId": uid, "collections": cols}})
+        if m == "empty":  return R(200, {"metadata": {}, "data": {"userId": uid, "collections": {"own": [], "wishlist": [], "safelocksOwn": []}}})
+        if m == "401":    return R(401, {"error": "unauthorized"})
+        if m == "404":    return R(404, {"error": "no such user"})
         if m == "boom":   raise ConnectionError("Max retries exceeded")
         if m == "500":    return R(500, {})
     raise AssertionError("unexpected GET " + url)
@@ -73,8 +74,9 @@ bad_lines = [ln.strip()[:100] for ln in src0.split("\n")
 chk("no firestore / firebase / identitytoolkit / lockcollections / batchGet / runQuery / Firebase-key text anywhere in the source", not bad_lines, bad_lines[:5])
 chk("the only googleapis.com host left is Google Translate",
     set(re.findall(r"https?://([a-z.]*googleapis\.com)", src0)) == {"translate.googleapis.com"}, set(re.findall(r"https?://([a-z.]*googleapis\.com)", src0)))
-chk("service endpoint + Lock Hunter's own token as Ferf gave them",
-    lh.LPU_PROFILE_API == "https://explore.lpubelts.com/API/profile/" and lh.LPU_APP_TOKEN == "cdfac03d", (lh.LPU_PROFILE_API, lh.LPU_APP_TOKEN))
+chk("v8.0.4 reads the new OPEN user endpoint (no token)",
+    lh.LPU_USER_API == "https://explore.lpubelts.com/services/api/v1/users/",
+    lh.LPU_USER_API)
 try:
     lh.load_top_owners(None, lambda s: None); chk("Owners loader retired", False)
 except RuntimeError as ex:
@@ -86,12 +88,13 @@ for link in (f"https://lpubelts.com/#/profile/{MINE}?name=Ferf",
              f"https://lpubelts.com/#/profile/{MINE}"):
     calls.clear(); SCRIPT["mode"] = "ok"
     own, wish, uid = lh.import_lpu_profile(link, lambda s: None)
-    chk(f"own profile from link …{link[len('https://lpubelts.com/#/profile/')+28:] or '(bare)'}: ONE request, service URL, token cdfac03d, id from the link",
-        len(calls) == 1 and calls[0][1] == "https://explore.lpubelts.com/API/profile/"
-        and calls[0][2] == {"token": "cdfac03d", "id": MINE} and uid == MINE and own == {"a1"} and wish == {"w1"}, calls)
+    chk(f"own profile from link …{link[len('https://lpubelts.com/#/profile/')+28:] or '(bare)'}: ONE request, new user URL, uid in the PATH, no token/params",
+        len(calls) == 1 and calls[0][1] == lh.LPU_USER_API + MINE
+        and not calls[0][2] and uid == MINE and own == {"a1"} and wish == {"w1"}, calls)
 json.dump({"lpu_token": "some-old-personal-key"}, open(lh.CFG_PATH, "w", encoding="utf-8")); calls.clear()
 lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None)
-chk("a leftover per-member key on disk is ignored — the app token is always used", calls[0][2]["token"] == "cdfac03d")
+chk("a leftover per-member key on disk can't leak — the new endpoint sends no token at all",
+    "token" not in calls[0][2] and "some-old-personal-key" not in calls[0][1])
 chk("own profile never touches firestore / identitytoolkit", not any(("firestore" in c[1] or "identitytoolkit" in c[1]) for c in calls))
 calls.clear(); SCRIPT["mode"] = "empty"
 own, wish, uid = lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None)
@@ -100,25 +103,20 @@ calls.clear(); SCRIPT["mode"] = "401"
 try:
     lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("401 -> raises", False)
 except lh.ProfileKeyRejected as ex:
-    chk("service refuses the app token (401) -> ProfileKeyRejected, message says it's Lock Hunter's access / check for updates",
+    chk("HTTP 401 -> ProfileKeyRejected, message says it's Lock Hunter's access / check for updates",
         "refused this request" in str(ex) and "Check for updates" in str(ex), str(ex))
-calls.clear(); SCRIPT["mode"] = "j401"
+calls.clear(); SCRIPT["mode"] = "404"
 try:
-    lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("json 401 -> raises", False)
-except lh.ProfileKeyRejected as ex:
-    chk("in-JSON '401 Unauthorized' -> ProfileKeyRejected too", "refused this request" in str(ex))
-calls.clear(); SCRIPT["mode"] = "418"
-try:
-    lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("418 -> raises", False)
+    lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("404 -> raises", False)
 except lh.ProfileKeyRejected:
-    chk("418 is not an access refusal", False)
+    chk("404 is not an access refusal", False)
 except lh.ProfileApiError as ex:
-    chk("in-JSON '418 No Such User' -> 'no profile with that id' (check the link)", "no profile" in str(ex), str(ex))
+    chk("HTTP 404 -> 'no profile with that id' (check the link)", "no profile" in str(ex), str(ex))
 calls.clear(); SCRIPT["mode"] = "boom"
 try:
     lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("network -> raises", False)
 except lh.ProfileApiError as ex:
-    chk("service unreachable -> plain 'couldn't reach the LPU profile service' (no fallback to Firestore)", "couldn't reach" in str(ex) and len(calls) == 1, (str(ex), calls))
+    chk("service unreachable -> plain 'couldn't reach' with NO fallback (exactly one request, no Firestore)", "couldn't reach" in str(ex) and len(calls) == 1, (str(ex), calls))
 try:
     lh.import_lpu_profile("https://lpubelts.com/#/leaderboard", lambda s: None); chk("no id -> error", False)
 except ValueError as ex:
@@ -127,8 +125,8 @@ except ValueError as ex:
 # ---- (c) another member (Compare) — same service, cached
 lh._OTHER_PROFILE_CACHE.clear(); calls.clear(); SCRIPT["mode"] = "ok"
 own, wish, uid = lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{OTHER}?name=Georgia_Jim&collection=Any", lambda s: None, other=True)
-chk("other member (Compare) -> ONE request to the SAME service with the app token and THEIR id — no Firestore",
-    len(calls) == 1 and calls[0][1] == lh.LPU_PROFILE_API and calls[0][2] == {"token": "cdfac03d", "id": OTHER}
+chk("other member (Compare) -> ONE request to the SAME new endpoint with THEIR id in the path, no token — no Firestore",
+    len(calls) == 1 and calls[0][1] == lh.LPU_USER_API + OTHER and not calls[0][2]
     and own == {"3f73d2ce", "533c7408"} and wish == {"07034c0f"} and uid == OTHER, calls)
 calls.clear(); msgs = []
 own2, wish2 = lh.fetch_other_profile(OTHER, msgs.append)
@@ -153,7 +151,9 @@ chk("no per-member key needed for anything: config.json untouched by the reads",
 # ---- (d) phone compare proxy
 lh._OTHER_PROFILE_CACHE.clear(); calls.clear(); SCRIPT["mode"] = "ok"
 own, wish = lh._phone_fetch_profile(OTHER)
-chk("phone compare proxy -> same service call, app token", own == {"3f73d2ce", "533c7408"} and len(calls) == 1 and calls[0][2]["token"] == "cdfac03d")
+chk("phone compare proxy -> same new-endpoint call, THEIR id in the path, no token",
+    own == {"3f73d2ce", "533c7408"} and len(calls) == 1
+    and calls[0][1] == lh.LPU_USER_API + OTHER and not calls[0][2])
 
 # ---- (d2) C18: the phone's collection read reports failures instead of "empty"
 _orig_db = lh.db

@@ -256,8 +256,9 @@ def init_db():
             cols = [r[1] for r in conn.execute("PRAGMA table_info(locks)")]
             if "belt_full" not in cols:
                 conn.execute("ALTER TABLE locks ADD COLUMN belt_full TEXT")
-            # How many LPU collectors own this lock (from the belt explorer's
-            # collectionStatsById dataset) — the "rarity" number. Filled on
+            # How many LPU members OWN this lock — the "rarity" number. v8.0.4:
+            # sourced from LPU's stats API ownCount (owned-only); before that it
+            # was collectionStatsById, which mixed own+wishlist. Filled on
             # catalog sync; NULL until then.
             if "owner_count" not in cols:
                 conn.execute("ALTER TABLE locks ADD COLUMN owner_count INTEGER")

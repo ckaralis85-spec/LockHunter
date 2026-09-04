@@ -10,6 +10,7 @@ import requests
 import re
 import threading
 import time
+import urllib.parse
 from lockhunter.database import db
 from lockhunter.errors import ProfileApiError, ProfileKeyRejected
 from lockhunter.prefs import _SHIPTO
@@ -141,6 +142,22 @@ LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/"
 
 LPU_APP_TOKEN = "cdfac03d"     # Lock Hunter's own service token (issued by LPU)
 
+# v8.0.4: LPU's new REST API and the ONLY endpoint Lock Hunter now reads a
+# collection from. The user endpoint is OPEN (no token) and returned the SAME
+# own/wishlist collections as the old token'd /API/profile/ — verified
+# byte-for-byte identical for a live member on 2026-09-03. LPU_PROFILE_API /
+# LPU_APP_TOKEN above are kept only so extract_profile_uid still recognises a
+# pasted /API/profile/?token=&id= link (form 2) and for reference; nothing
+# fetches them any more. Response shape:
+#   {"metadata": {"source": "...", "fetchedDateTime": "..."},
+#    "data": {"userId": "<uid>", "displayName": "...",
+#             "collections": {"own":[...], "wishlist":[...],
+#                             "safelocksOwn":[...], "scorecard":[...],
+#                             "picked":[...]}}}
+#   Only "own" and "wishlist" are read; safelocksOwn (safes — v8.0.3 note in
+#   _profile_ids_new), scorecard and picked are deliberately ignored.
+LPU_USER_API = "https://explore.lpubelts.com/services/api/v1/users/"
+
 def _lpu_api_payload(data):
     """Pick the payload object out of their response, whatever its position."""
     if isinstance(data, dict):
@@ -159,22 +176,67 @@ def _lpu_api_ids(collections, *keys):
             out.update(str(x) for x in v if isinstance(x, (str, int)) and str(x))
     return out
 
-def fetch_profile_via_api(uid, token, status_cb=lambda s: None, timeout=30):
-    """Read a member's collection through LPU's profile service (v7.0.1: any
-    member — yours for the import, another's for Compare — with Lock
-    Hunter's own token). Returns (own, wish) as sets of lock ids. Raises
-    ProfileApiError for anything unusable (no fallback — the caller shows
-    the message).
 
-    Safety rule: if the service answers with a DIFFERENT userId than we asked
-    for, we refuse the result. Otherwise the import could silently save
-    one member's collection under another member's name."""
+def _profile_ids_new(data, uid):
+    """(own, wish) sets from the v8.0.4 user API body:
+      {"metadata":{...},"data":{"userId","displayName","collections":{...}}}
+
+    Raises ProfileApiError on the wrong shape, or on a userId that is not the
+    one we asked for — the safety rule that stops one member's collection being
+    saved under another's name.
+
+    "own" and "wishlist" only. v8.0.3: safelocksOwn is deliberately ignored —
+    folding it in used to make the header read 670 where lpubelts.com said 668
+    (Ferf's two safe locks, counted twice). LPU keeps safes on their own track
+    with their own dataset, which Lock Hunter does not sync, so a safe id would
+    have no name, no belt and no page here — it could not be listed, hunted or
+    compared, only inflate the count. Ferf: "Keep safes off of the import and
+    lock hunter." scorecard and picked (both new in the v8.0.4 shape) are left
+    out for the same reason. If safes ever become first-class, the work is to
+    sync their dataset too, not to re-merge the ids."""
+    payload = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(payload, dict):
+        raise ProfileApiError("unexpected response shape from the LPU user "
+                              "service")
+    got = str(payload.get("userId") or "")
+    if got and got != uid:
+        raise ProfileApiError(
+            f"the user service returned a different member ({got}) than the "
+            f"one requested ({uid}) — not using it")
+    cols = payload.get("collections") or {}
+    if not isinstance(cols, dict):
+        raise ProfileApiError("unexpected response shape from the LPU user "
+                              "service")
+    return _lpu_api_ids(cols, "own"), _lpu_api_ids(cols, "wishlist")
+
+
+def fetch_profile_via_api(uid, token=None, status_cb=lambda s: None, timeout=30):
+    """Read a member's Own + Wishlist through LPU's user API. Returns
+    (own, wish) as sets of lock ids; raises ProfileApiError / ProfileKeyRejected
+    on anything unusable. NO fallback — the caller shows the message and the
+    saved collection stays (the LPU DATA RULE).
+
+    v8.0.4: this is LPU's new user endpoint (LPU_USER_API + uid) — OPEN, so no
+    token is sent; the `token` argument is kept only so the existing callers
+    need no change. It replaced the token'd /API/profile/ service that LPU is
+    retiring, and the two were verified to return identical collections
+    (2026-09-03). An EMPTY collection is a valid answer, not an error (review
+    B1): the empty sets are returned and each caller decides what to do (a
+    manual import saves them and says so; the silent startup refresh keeps the
+    saved lists rather than wiping them on a maybe).
+
+    Safety rule: a response whose userId is not the one requested is refused
+    (see _profile_ids_new), so an import can never save one member's collection
+    under another's name."""
     try:
-        r = requests.get(LPU_PROFILE_API, params={"token": token, "id": uid},
+        r = requests.get(LPU_USER_API + urllib.parse.quote(str(uid), safe=""),
                          headers={"User-Agent": f"LockHunter/{VERSION}"},
                          timeout=timeout)
     except Exception as ex:
         raise ProfileApiError(f"couldn't reach the LPU profile service ({ex})")
+    if r.status_code == 404:
+        raise ProfileApiError("LPU has no profile with that id — check the "
+                              "profile link")
     if r.status_code in (401, 403):
         raise ProfileKeyRejected(
             f"LPU's profile service refused this request (HTTP "
@@ -193,58 +255,11 @@ def fetch_profile_via_api(uid, token, status_cb=lambda s: None, timeout=30):
         data = r.json()
     except Exception:
         raise ProfileApiError("LPU profile service didn't return JSON")
-    payload = _lpu_api_payload(data)
-    if payload is None:
-        raise ProfileApiError("unexpected response shape from the profile "
-                              "service")
-    st = str(payload.get("status") or "")
-    if st and not st.startswith("200"):
-        # LPU's service answers with HTTP-style status strings inside the
-        # JSON ("418 No Such User", "401 Unauthorized" — seen in their own
-        # lpulocks.com import page). Say it in plain words.
-        if st.startswith("418"):
-            raise ProfileApiError("LPU has no profile with that id — check "
-                                  "the profile link")
-        if st.startswith("401") or st.startswith("403"):
-            raise ProfileKeyRejected(
-                f"LPU's profile service refused this request ({st}). If it "
-                f"happens for every profile, Lock Hunter's access to the "
-                f"service has changed — please check for a newer Lock Hunter "
-                f"(status bar → Check for updates); if only for this one "
-                f"profile, that member's collection isn't available through "
-                f"the service.")
-        raise ProfileApiError(f"profile service said: {st}")
-    got = str(payload.get("userId") or "")
-    if got and got != uid:
-        raise ProfileApiError(
-            f"the profile service returned a different member ({got}) than "
-            f"the one requested ({uid}) — not using it")
-    cols = payload.get("collections") or {}
-    # v8.0.3: "own" ONLY. safelocksOwn used to be folded in here, which made
-    # the header read 670 where lpubelts.com said 668 — Ferf's two safe locks,
-    # counted twice over. LPU keeps safes on their own track (the SAFES tab on
-    # a profile) with their own dataset, and Lock Hunter does not sync that
-    # dataset: neither of his two safe ids exists in the 957-entry belt
-    # catalogue. So they had no name, no belt and no page — the Locks tab
-    # could not list them, the belt maths skipped them, Compare dropped them
-    # as not-in-catalogue, and a hunt cannot search for something with no
-    # name. Two phantom entries whose only effect was an owned count that
-    # disagreed with LPU. Ferf: "Keep safes off of the import and lock
-    # hunter." If safes ever become first-class, the work is to sync their
-    # dataset too, not to re-merge the ids.
-    own = _lpu_api_ids(cols, "own")
-    wish = _lpu_api_ids(cols, "wishlist")
-    # v6.2.11 (review B1): an EMPTY collection is a valid answer, not an
-    # error. Through v6.2.10 this raised "returned an empty collection" — a
-    # guard left over from the days it triggered a database fallback. With
-    # no fallback that meant a brand-new member could never connect, and a
-    # member who emptied their LPU lists kept stale local data forever. Now
-    # the empty sets are returned; each caller decides what to do (manual
-    # import saves them and says so; the silent startup refresh keeps the
-    # saved lists rather than wiping them on a maybe).
+    own, wish = _profile_ids_new(data, uid)
     status_cb(f"Loaded profile from LPU's API: {len(own)} own, "
               f"{len(wish)} wish")
     return own, wish
+
 
 def import_lpu_profile(profile_url, status_cb, other=False):
     """Fetch an LPU profile's Own + Wishlist lists from the link. Returns
@@ -331,17 +346,38 @@ def fetch_other_profile(uid, status_cb=lambda s: None, fresh=False):
     return own, wish
 
 def save_profile(uid, own, wish):
+    """Save a member's lists. A lock LPU has flagged BOTH owned and
+    wishlisted is stored as 'both', not as one or the other.
+
+    my_collection is keyed on lock_id, so this used to write every owned id
+    and then every wishlisted id with INSERT OR REPLACE — and the second loop
+    silently overwrote the first for anything in both lists. A profile the
+    service reported as "708 own, 210 wish" landed as 706 own, because two
+    locks were on both lists and the wishlist write took them. The import
+    dialog said 708 and the header said 706 with nothing in between to
+    explain it.
+
+    LPU allows both flags at once. Keeping ONE row per lock (rather than one
+    per lock+status) matters: the Locks tab JOINs this table, and a second
+    row per lock would draw that lock twice. So the overlap gets its own
+    status value, and every reader treats 'both' as belonging to each list —
+    see the status predicates through the app, all of the form
+    IN ('own','both') / IN ('wishlist','both')."""
+    own, wish = set(own), set(wish)
+    both = own & wish
     conn = db()
     try:
         conn.execute("BEGIN")
         conn.execute("DELETE FROM my_collection")
-        for i in own:
+        for i in own - both:
             conn.execute("INSERT OR REPLACE INTO my_collection(lock_id,status)"
                          " VALUES(?, 'own')", (i,))
-        for i in wish:
-            # wishlist wins the label if a lock is somehow in both
+        for i in wish - both:
             conn.execute("INSERT OR REPLACE INTO my_collection(lock_id,status)"
                          " VALUES(?, 'wishlist')", (i,))
+        for i in both:
+            conn.execute("INSERT OR REPLACE INTO my_collection(lock_id,status)"
+                         " VALUES(?, 'both')", (i,))
         conn.commit()
     finally:
         conn.close()

@@ -405,7 +405,9 @@ try:
         _scrub_img_for_link, _scrub_is_accompaniment, _scrub_parse,
         _scrub_price_for_link, _scrub_prune, _scrub_purge_all, _scrub_rows,
         _scrub_save_thumb, _scrub_should_purge, _scrub_thumb_name,
-        _valid_scrub_time, run_photo_scrub, scrub_due, write_scrub_gallery,
+        _valid_scrub_time, fb_slice_due, fb_slice_plan, fb_slice_sites,
+        run_photo_scrub,
+        scrub_due, write_scrub_gallery,
     )
     from lockhunter.phone.server import _PhoneServer      # noqa: E402
     from lockhunter.walled.bridge import (                # noqa: E402
@@ -416,11 +418,12 @@ try:
         BELT_RANK, CANONICAL_BELTS, _BELT_COLORS, _UNRANKED_GREY,
         _belt_bar_color, _belt_rank, _belt_swatch_color, _canonical_belt,
         _compare_display_row, _compare_filter, _compare_mode_ok, _disp_belt,
-        _lock_id_from_page, _rarity_stars, COMPARE_MODES, COMPARE_MODE_DEFAULT,
+        _lock_id_from_page, _rarity_level, _rarity_stars, COMPARE_MODES,
+        COMPARE_MODE_DEFAULT,
     )
     from lockhunter.catalog import (                # noqa: E402
         LPU_DATASET_URLS, LPU_OWNERCOUNT_URLS, _CATALOG_PRUNE_FLOOR,
-        _lpu_slug, _sync_from_alllocks_html, _sync_from_lpu_dataset,
+        _lpu_slug, _parse_owncounts, _sync_from_lpu_dataset,
         _upsert_catalog_rows, sync_lpu_catalog,
     )
     from lockhunter.database import (                # noqa: E402
@@ -460,18 +463,18 @@ try:
     from lockhunter.services.bazaar import (                # noqa: E402
         BAZAAR_URL, _BZ_SNAP_VER, _THUMB_CACHE_MAX, _bazaar_entry_key,
         _lru_put, bazaar_entries_for_lock, bazaar_entries_for_lock_id,
-        fetch_lock_image,
     )
     from lockhunter.services.diagnostics import (                # noqa: E402
         build_help_report,
     )
     from lockhunter.services.lpu_profile import (                # noqa: E402
-        LPU_APP_TOKEN, LPU_PROFILE_API, _OTHER_PROFILE_CACHE,
+        LPU_APP_TOKEN, LPU_PROFILE_API, LPU_USER_API, _OTHER_PROFILE_CACHE,
         _OTHER_PROFILE_CACHE_LOCK, _OTHER_PROFILE_CACHE_TTL, _PROFILE_TRIM,
         _RE_BARE_UID, _RE_ID_PARAM, _RE_PROFILE_PATH, _lpu_api_ids,
-        _lpu_api_payload, _other_profile_cached, _set_shipto_country,
-        canonical_profile_url, extract_profile_uid, fetch_other_profile,
-        fetch_profile_via_api, import_lpu_profile, save_profile,
+        _lpu_api_payload, _other_profile_cached, _profile_ids_new,
+        _set_shipto_country, canonical_profile_url, extract_profile_uid,
+        fetch_other_profile, fetch_profile_via_api, import_lpu_profile,
+        save_profile,
     )
     from lockhunter.services.owners import (                # noqa: E402
         LEADERBOARD_URL, _is_no_display_name, _owners_cache_path,
@@ -978,8 +981,9 @@ except ImportError:
 # backend at all — LPU asked third-party tools to stop reading it, and every
 # reader that once did (single-document, batch, query, collection listing,
 # anonymous sign-in, config discovery) was removed from this file in v7.0.1.
-# Member collections come ONLY from LPU's profile service (LPU_PROFILE_API +
-# LPU_APP_TOKEN, further down). Please keep it that way.
+# Member collections come ONLY from LPU's own service — v8.0.4: the new user
+# API (LPU_USER_API, open) with the old token'd LPU_PROFILE_API as the
+# transition fallback, both further down. Never LPU's database. Keep it so.
 
 # ---------------------------------------------------------------- storage
 
@@ -2867,26 +2871,26 @@ class LockHunter(tk.Tk):
             for belt, n in conn.execute(
                     "SELECT l.belt, COUNT(*) FROM my_collection m"
                     " JOIN locks l ON l.id=m.lock_id"
-                    " WHERE m.status='own' GROUP BY l.belt"):
+                    " WHERE m.status IN ('own','both') GROUP BY l.belt"):
                 cb = _canonical_belt(belt or "")
                 owned_by_belt[cb] = owned_by_belt.get(cb, 0) + n
             n_own = conn.execute(
-                "SELECT COUNT(*) FROM my_collection WHERE status='own'"
+                "SELECT COUNT(*) FROM my_collection WHERE status IN ('own','both')"
             ).fetchone()[0]
             n_wish = conn.execute(
-                "SELECT COUNT(*) FROM my_collection WHERE status='wishlist'"
+                "SELECT COUNT(*) FROM my_collection WHERE status IN ('wishlist','both')"
             ).fetchone()[0]
             n_cat = conn.execute("SELECT COUNT(*) FROM locks").fetchone()[0]
             rarest_own = list(conn.execute(
                 "SELECT l.name, l.belt, l.owner_count, l.belt_full"
                 " FROM my_collection m"
                 " JOIN locks l ON l.id=m.lock_id"
-                " WHERE m.status='own' AND l.owner_count IS NOT NULL"
+                " WHERE m.status IN ('own','both') AND l.owner_count IS NOT NULL"
                 " ORDER BY l.owner_count ASC, l.name LIMIT 12"))
             rarest_miss = list(conn.execute(
                 "SELECT name, belt, MIN(owner_count), belt_full FROM locks"
                 " WHERE owner_count IS NOT NULL AND id NOT IN"
-                " (SELECT lock_id FROM my_collection WHERE status='own')"
+                " (SELECT lock_id FROM my_collection WHERE status IN ('own','both'))"
                 " GROUP BY name ORDER BY MIN(owner_count) ASC, name LIMIT 12"))
         finally:
             conn.close()
@@ -3008,7 +3012,7 @@ class LockHunter(tk.Tk):
                 "SELECT l.name, l.belt, MIN(l.owner_count), l.belt_full"
                 " FROM my_collection m"
                 " JOIN locks l ON l.id=m.lock_id"
-                " WHERE m.status='wishlist' GROUP BY l.name"))
+                " WHERE m.status IN ('wishlist','both') GROUP BY l.name"))
             rates = _rates_cache.get("rates")
             items = []
             for name, belt, owner_count, belt_full in wish:
@@ -3031,9 +3035,12 @@ class LockHunter(tk.Tk):
         for i, (name, belt, owner_count, seen, typ, belt_full) in enumerate(items):
             stars = _rarity_stars(owner_count)
             price_s = f"~${typ:,.0f}" if typ is not None else "—"
-            # verdict
-            common = (owner_count or 0) >= 26   # 1-2 stars = common
-            rare = (owner_count is not None and owner_count <= 15)  # 4-5 stars
+            # verdict. Derive "common"/"rare" from the rarity TIER, not a
+            # hardcoded owner count, so the recalibrated v8.0.4 bands stay in
+            # sync here automatically. Unknown owner count (None) is neither.
+            _lvl = None if owner_count is None else _rarity_level(owner_count)
+            common = _lvl is not None and _lvl <= 2   # 1-2 stars = common
+            rare = _lvl is not None and _lvl >= 4      # 4-5 stars = rare
             if seen >= 3:
                 verdict = "Grab it" if common else "Shows up often"
             elif seen >= 1:
@@ -3292,9 +3299,9 @@ class LockHunter(tk.Tk):
                 return
             conn = db()
             my_wish = {r[0] for r in conn.execute(
-                "SELECT lock_id FROM my_collection WHERE status='wishlist'")}
+                "SELECT lock_id FROM my_collection WHERE status IN ('wishlist','both')")}
             my_own = {r[0] for r in conn.execute(
-                "SELECT lock_id FROM my_collection WHERE status='own'")}
+                "SELECT lock_id FROM my_collection WHERE status IN ('own','both')")}
             # v8.0.2: keep EVERY lock of theirs you don't already own, not
             # just the wishlist hits. The two view toggles filter these rows
             # in place; the old code computed `own & my_wish` and threw the
@@ -3743,7 +3750,7 @@ class LockHunter(tk.Tk):
                         "SELECT l.id, l.name, l.belt, l.belt_full"
                         " FROM my_collection"
                         " m JOIN locks l ON l.id=m.lock_id"
-                        " WHERE m.status='wishlist'").fetchall()
+                        " WHERE m.status IN ('wishlist','both')").fetchall()
                     conn.close()
                     seen = set()
                     for lid, nm, belt, bf in wish:
@@ -4216,7 +4223,7 @@ class LockHunter(tk.Tk):
         self._owners_warm_start()          # v7.0.2 (C16): warm on demand
         conn = db()
         wish = conn.execute(
-            "SELECT COUNT(*) FROM my_collection WHERE status='wishlist'"
+            "SELECT COUNT(*) FROM my_collection WHERE status IN ('wishlist','both')"
         ).fetchone()[0]
         ncat = conn.execute("SELECT COUNT(*) FROM locks").fetchone()[0]
         conn.close()
@@ -4258,7 +4265,7 @@ class LockHunter(tk.Tk):
         own, then list the top 10 grouped by owner with their matching locks."""
         conn = db()
         wish_ids = {r[0] for r in conn.execute(
-            "SELECT lock_id FROM my_collection WHERE status='wishlist'")}
+            "SELECT lock_id FROM my_collection WHERE status IN ('wishlist','both')")}
         info = {r[0]: (r[1], r[2], r[3], r[4]) for r in conn.execute(
             "SELECT id, name, belt, belt_full, owner_count FROM locks")}
         conn.close()
@@ -4514,7 +4521,7 @@ class LockHunter(tk.Tk):
         wish = conn.execute(
             "SELECT l.id, l.name, l.belt, l.belt_full, l.owner_count"
             " FROM my_collection m"
-            " JOIN locks l ON l.id=m.lock_id WHERE m.status='wishlist'"
+            " JOIN locks l ON l.id=m.lock_id WHERE m.status IN ('wishlist','both')"
         ).fetchall()
         conn.close()
         for r in self.owners_tree.get_children():
@@ -5354,9 +5361,9 @@ class LockHunter(tk.Tk):
              " FROM locks WHERE 1=1")
         params = []
         if mode == "Locks I own":
-            q += " AND EXISTS(SELECT 1 FROM my_collection m WHERE m.lock_id=locks.id AND m.status='own')"
+            q += " AND EXISTS(SELECT 1 FROM my_collection m WHERE m.lock_id=locks.id AND m.status IN ('own','both'))"
         elif mode == "My wishlist":
-            q += " AND EXISTS(SELECT 1 FROM my_collection m WHERE m.lock_id=locks.id AND m.status='wishlist')"
+            q += " AND EXISTS(SELECT 1 FROM my_collection m WHERE m.lock_id=locks.id AND m.status IN ('wishlist','both'))"
         elif mode == "My priorities":
             q += " AND EXISTS(SELECT 1 FROM priority_locks p WHERE p.lock_id=locks.id)"
         if belt and belt != "All belts":
@@ -5418,10 +5425,17 @@ class LockHunter(tk.Tk):
         self._locks_owncounts = {}
         restore = []
         shown_names = set()
+        owned_rows = 0
         for i, (name, belt_v, page, image_url, status, lock_id, belt_full_v,
                 own_cnt) in enumerate(rows):
-            owned = "\u2714" if status == "own" else ""
-            wished = "\u2714" if status == "wishlist" else ""
+            # 'both' is a lock LPU has flagged owned AND wishlisted; it ticks
+            # in both columns. One ROW per lock, so the JOIN above cannot
+            # draw it twice — that is why the overlap is a status value
+            # rather than a second row.
+            owned = "\u2714" if status in ("own", "both") else ""
+            if owned:
+                owned_rows += 1
+            wished = "\u2714" if status in ("wishlist", "both") else ""
             # A hand-added lock is filed under NO belt \u2014 not even Unranked \u2014
             # so its Belt cell is left blank like any other unknown value. It
             # lives outside the catalog entirely, so it cannot reach the belt
@@ -5454,16 +5468,33 @@ class LockHunter(tk.Tk):
         else:
             self._locks_huntable_count = len(shown_names
                                              - self._owned_lock_names())
+        # Owned rows in THIS view. Counted the same way the Owned tick is
+        # (status == 'own', per ROW), so it agrees with the Owned/Wishlist
+        # totals in the top-right corner, which count my_collection rows.
+        # Counting distinct NAMES here instead would report 631 against the
+        # header's 709 and just move a contradiction somewhere else.
+        #
+        # The count of rows repeating a name is deliberately NOT reported.
+        # It explained why "Hunt all N" is smaller than the row count — the
+        # hunt searches distinct names — but that is the Hunt button's own
+        # business, and a third number on this line was more to read than it
+        # was worth.
+        self._locks_owned_count = (
+            0 if mode == "Locks I own" else owned_rows)
         if restore:
             self.locks_tree.selection_set(*restore)
             self.locks_tree.see(restore[0])
         # Say what the batch button means, not just how many rows there are:
         # "900 locks" next to "Hunt all 500 shown" read as a contradiction.
         n = len(rows)
-        hunt = getattr(self, "_locks_huntable_count", n)
         txt = f"{n} lock" + ("" if n == 1 else "s")
-        if hunt != n:
-            txt += f"  ·  {n - hunt} already owned"
+        owned_n = getattr(self, "_locks_owned_count", 0)
+        # Kept SHORT on purpose: this label shares its row with the Clear
+        # picks / Hunt / Search buttons, and ui_test resizes the window to
+        # 900x560 and asserts they are still visible. A wordier version of
+        # this line pushed "Clear picks" off the edge.
+        if owned_n:
+            txt += f"  ·  {owned_n} owned"
         hidden = getattr(self, "_locks_custom_hidden", 0)
         if hidden:
             txt += f"  ·  {hidden} of your own hidden (no belt)"
@@ -5601,22 +5632,16 @@ class LockHunter(tk.Tk):
             belt_txt += f"\nRarity: {stars}"
         self.locks_thumb_belt.set(belt_txt)
         self.locks_thumb_label.config(image="", text="loading…")
-        # cached image URL first, else pull from the lock's LPU page
+        # v8.0.4: the photo is the catalog's own media[0] (image_url), full
+        # stop. The old fallback that scraped the lock's lpubelts.com HTML page
+        # for an og:image was dropped at LPU's recommendation — every lock that
+        # has a photo carries it in the dataset's media array, and a lock with
+        # no media simply has no photo to show.
         if img_url:
             threading.Thread(target=self._fetch_locks_thumb,
                              args=(img_url, name), daemon=True).start()
-        elif page_url:
-            threading.Thread(target=self._lazy_locks_image,
-                             args=(page_url, name), daemon=True).start()
         else:
             self.locks_thumb_label.config(image="", text="no image")
-
-    def _lazy_locks_image(self, page_url, name):
-        img = fetch_lock_image(page_url, lambda s: self.q.put(("status", s)))
-        if img:
-            self._fetch_locks_thumb(img, name)
-        else:
-            self.q.put(("locks_thumb", (name, None)))
 
     @staticmethod
     def _cached_image_path(url):
@@ -6492,11 +6517,30 @@ class LockHunter(tk.Tk):
     # ---------- photo scrub (generic no-name sweep -> photo gallery) ----------
     def _scrub_saved_sites(self):
         """The remembered site selection (cfg scrub_sites), filtered to the
-        current roster; missing or fully-stale cfg means ALL sites."""
+        current roster; missing or fully-stale cfg means ALL sites.
+
+        v8.0.4: a site the saved selection has never SEEN counts as chosen.
+        The config stores only the ticked sites, so on its own it cannot tell
+        "you unticked this" from "this did not exist when you chose" — and
+        under the old reading, adding Facebook's twelve markets would have
+        left every existing install silently not scrubbing them. You would
+        have upgraded, run the scrub, and found nothing new, with nothing
+        anywhere saying why. So the roster AS IT WAS is saved alongside the
+        selection, and anything newer than that is opted in. Once the chooser
+        is used again the new roster is recorded and unticking sticks."""
         names = [s["site"] for s in _SCRUB_SITES]
         saved = [n for n in (self.cfg.get("scrub_sites") or names)
                  if n in names]
-        return saved or names
+        if not saved:
+            return names
+        # Without a snapshot, "what the user has seen" is every site that is
+        # not FLAGGED as newly added. Defaulting it to the saved list instead
+        # looks right and is not: a config saying "Tradera and Blocket only"
+        # would then treat the other ten as unseen and tick them all back on,
+        # which is the opposite of what that config means.
+        known = set(self.cfg.get("scrub_sites_known")
+                    or [s["site"] for s in _SCRUB_SITES if not s.get("added")])
+        return saved + [n for n in names if n not in known and n not in saved]
 
     def _scrub_site_dialog(self, action="Start scrub"):
         """Modal site picker (v6.8.0, per Ferf: sweeps were too long and too
@@ -6517,8 +6561,10 @@ class LockHunter(tk.Tk):
                  bg=self.C_BG, fg=self.C_ACCENT,
                  font=("Segoe UI Semibold", 12)).pack(anchor="w")
         tk.Label(frm, text="Fewer sites = a faster sweep and a smaller "
-                 "gallery (each site adds roughly 8\u201310 minutes). Your "
-                 "choice is remembered \u2014 the nightly run uses it too.",
+                 "gallery. A paged site adds roughly 8\u201310 minutes; the "
+                 "Facebook cities are one page each and add a few seconds. "
+                 "Your choice is remembered \u2014 the nightly run uses it "
+                 "too.",
                  bg=self.C_BG, fg=self.C_MUTE, font=("Segoe UI", 9),
                  wraplength=440, justify="left").pack(anchor="w",
                                                       pady=(2, 8))
@@ -6549,7 +6595,11 @@ class LockHunter(tk.Tk):
         _mk_check(grid, "Select all", all_var, _toggle_all,
                   self.C_ACCENT, bold=True).grid(
             row=0, column=0, sticky="w", pady=(0, 4))
-        per_col = 4
+        # Three columns, whatever the roster length. This was a flat 4-per-
+        # column, which was three columns at twelve sites and became SIX at
+        # twenty-four — a dialog wider than the screen, on a window that is
+        # deliberately not resizable.
+        per_col = max(4, -(-len(names) // 3))
         for i, n in enumerate(names):
             v = tk.BooleanVar(master=win, value=(n in saved))
             vars_[n] = v
@@ -6596,6 +6646,9 @@ class LockHunter(tk.Tk):
             if not chosen:
                 return                       # cancelled - no sweep
             self.cfg["scrub_sites"] = chosen
+            # ...and the roster it was chosen FROM, so a later release can
+            # tell a new site from an unticked one (see _scrub_saved_sites).
+            self.cfg["scrub_sites_known"] = [s["site"] for s in _SCRUB_SITES]
             save_cfg(self.cfg)
             # v7.0.2 (B11): the chooser is modal, but the Tk loop keeps
             # running underneath it - the 3 s timer could have fired the
@@ -6627,6 +6680,13 @@ class LockHunter(tk.Tk):
                 pages = 20
             self._scrub_sites_run = [s for s in _SCRUB_SITES
                                      if s["site"] in chosen]
+            # v8.0.4c: when Facebook is spread across the day, its markets do
+            # NOT ride along with the nightly pass — that would run every one
+            # of them twice and undo the whole point of spreading them.
+            if from_timer and self.cfg.get("fb_spread", True):
+                self._scrub_sites_run = [
+                    s for s in self._scrub_sites_run
+                    if s.get("group") != "facebook"]
             n = len(self._scrub_sites_run)
             self.q.put(("status", log(
                 f"Photo scrub started \u2014 {n} site(s), {pages} pages "
@@ -6650,7 +6710,18 @@ class LockHunter(tk.Tk):
                     status_cb=lambda s: self.q.put(("status", s)),
                     pages_per_query=pages,
                     purge_first=_scrub_should_purge(self.cfg),
-                    sites=getattr(self, "_scrub_sites_run", None))
+                    sites=getattr(self, "_scrub_sites_run", None),
+                    fb_caps=self.cfg.get("fb_caps"))
+                # Persist whatever the capability probe measured, so the next
+                # run does not spend six requests re-learning it. Written even
+                # on a partial run — a measurement is a measurement.
+                try:
+                    _caps = summary.get("fb_caps")
+                    if _caps and _caps != self.cfg.get("fb_caps"):
+                        self.cfg["fb_caps"] = _caps
+                        save_cfg(self.cfg)
+                except Exception:
+                    pass
             finally:
                 # v7.0.2 (B11): the gallery is rewritten even when the engine
                 # raised - whatever WAS collected tonight is browsable
@@ -6710,13 +6781,68 @@ class LockHunter(tk.Tk):
                     lbl.config(text="ran today", fg=self.C_MUTE)
                 else:
                     lbl.config(text="", fg=self.C_MUTE)
-            if scrub_due(datetime.datetime.now(), self.cfg) \
+            _now = datetime.datetime.now()
+            if scrub_due(_now, self.cfg) \
                     and not getattr(self, "_scrub_running", False):
                 self._scrub_now(from_timer=True)
+            elif not getattr(self, "_scrub_running", False):
+                # v8.0.4c: Facebook's markets run in slices at their own
+                # randomised times during the day, not in the 02:30 block —
+                # see fb_slice_due. One slice at a time, and never on top of
+                # a scrub that is already running.
+                if (self.cfg.get("scrub_nightly")
+                        and self.cfg.get("fb_spread", True)):
+                    # Draw today's times if they are not drawn yet, and SAVE
+                    # them. This poll runs every three seconds; a plan that
+                    # was redrawn in memory and never written would reset
+                    # fb_slice_done on the next restart and let a slice that
+                    # already ran run again.
+                    _times, _changed = fb_slice_plan(_now, self.cfg)
+                    if _changed:
+                        save_cfg(self.cfg)
+                        self.q.put(("status", log(
+                            "Facebook sweeps today: " + ", ".join(_times))))
+                    _slice = fb_slice_due(_now, self.cfg)
+                    if _slice is not None:
+                        self._fb_slice_now(_slice)
         except Exception:
             pass
         finally:
             self.after(3000, self._scrub_timer_poll)
+
+    def _fb_slice_now(self, index):
+        """Run ONE Facebook slice — a few markets, at a time of day chosen at
+        random this morning. Marked done before the worker starts, so a crash
+        or a restart cannot make the same slice run twice."""
+        chosen = set(self._scrub_saved_sites())
+        # The last slice of the day also sweeps up any slice that never ran —
+        # a PC that was asleep at 09:23 must not mean Facebook is skipped.
+        sites = [c for c in fb_slice_sites(
+                     _SCRUB_SITES, index,
+                     done=list(self.cfg.get("fb_slice_done") or []))
+                 if c["site"] in chosen]
+        done = list(self.cfg.get("fb_slice_done") or [])
+        if index not in done:
+            done.append(index)
+        self.cfg["fb_slice_done"] = done
+        # The plan itself may have just been drawn for today; persist both.
+        save_cfg(self.cfg)
+        if not sites:
+            return                      # every market in this slice unticked
+        self._scrub_running = True
+        try:
+            self._scrub_sites_run = sites
+            self.q.put(("status", log(
+                "Facebook sweep %d of %d \u2014 %s."
+                % (index + 1, int(self.cfg.get("fb_slices") or 4),
+                   ", ".join(c["site"].replace("Facebook ", "")
+                             for c in sites)))))
+            threading.Thread(target=self._scrub_worker_run,
+                             daemon=True).start()
+        except Exception as ex:
+            self._scrub_running = False
+            self.q.put(("status", log(
+                "Facebook sweep couldn't start: %s" % ex)))
 
     def _toggle_scrub_nightly(self):
         on = bool(self.scrub_var.get())
@@ -6735,6 +6861,9 @@ class LockHunter(tk.Tk):
                 self.scrub_var.set(False)    # cancelled \u2014 stays off
                 return
             self.cfg["scrub_sites"] = chosen
+            # ...and the roster it was chosen FROM, so a later release can
+            # tell a new site from an unticked one (see _scrub_saved_sites).
+            self.cfg["scrub_sites_known"] = [s["site"] for s in _SCRUB_SITES]
         self.cfg["scrub_nightly"] = on
         if on:
             self.cfg["scrub_time"] = t
@@ -7723,7 +7852,7 @@ class LockHunter(tk.Tk):
         """Names of all wishlisted locks, optionally limited to one belt."""
         q = ("SELECT DISTINCT l.name FROM locks l"
              " JOIN my_collection m ON m.lock_id = l.id"
-             " WHERE m.status='wishlist'")
+             " WHERE m.status IN ('wishlist','both')")
         params = []
         if belt and belt != "All belts":
             q += " AND l.belt = ?"; params.append(belt)
@@ -7741,7 +7870,7 @@ class LockHunter(tk.Tk):
             rows = conn.execute(
                 "SELECT DISTINCT l.name FROM locks l"
                 " JOIN my_collection m ON m.lock_id=l.id"
-                " WHERE m.status='own'").fetchall()
+                " WHERE m.status IN ('own','both')").fetchall()
         finally:
             conn.close()
         return {r[0] for r in rows if r[0]}
@@ -8326,8 +8455,8 @@ class LockHunter(tk.Tk):
         # belt dropdown ALWAYS offers the full canonical belt list
         self.belt_box["values"] = ["All belts"] + self._belt_order()
         conn = db()
-        own = conn.execute("SELECT COUNT(*) FROM my_collection WHERE status='own'").fetchone()[0]
-        wish = conn.execute("SELECT COUNT(*) FROM my_collection WHERE status='wishlist'").fetchone()[0]
+        own = conn.execute("SELECT COUNT(*) FROM my_collection WHERE status IN ('own','both')").fetchone()[0]
+        wish = conn.execute("SELECT COUNT(*) FROM my_collection WHERE status IN ('wishlist','both')").fetchone()[0]
         conn.close()
         # top-right: "Created by: Ferf" with Owned / Wishlist counts beneath it
         if own or wish:
@@ -8427,19 +8556,24 @@ class LockHunter(tk.Tk):
         parts = []
         if belt:
             parts.append(f"{belt} belt")
-        if mine == "own":
+        # 'both' shows BOTH badges — it is a lock flagged owned and
+        # wishlisted on LPU, and hiding either half is how the two counts
+        # drifted apart in the first place.
+        if mine in ("own", "both"):
             parts.append("\u2714 Owned")
-        elif mine == "wishlist":
+        if mine in ("wishlist", "both"):
             parts.append("\u2605 Wishlist")
         self.belt_var.set("   ·   ".join(parts))
         if page_url:
             self._page_url = page_url
             self.lpu_btn.set_enabled(True)
-        # thumbnail: use cached URL, else fetch it from the lock's LPU page
+        # thumbnail: the catalog's own media[0] (image_url). v8.0.4: the old
+        # fallback that scraped the lock's lpubelts.com HTML page for an
+        # og:image was dropped at LPU's recommendation — media covers every
+        # lock that has a photo, and the page_url is still kept above for the
+        # "View on LPU" button.
         if img_url and HAVE_PIL:
             threading.Thread(target=self._fetch_thumb, args=(img_url, name), daemon=True).start()
-        elif page_url and HAVE_PIL:
-            threading.Thread(target=self._lazy_image, args=(page_url, name), daemon=True).start()
         else:
             self.thumb_label.config(image="", text="no image")
         # auto-check the Lock Bazaar for this lock, enable button on a hit
@@ -8448,13 +8582,6 @@ class LockHunter(tk.Tk):
             belt = "" if belt == "All belts" else belt
             threading.Thread(target=self._bazaar_check, args=(name, belt),
                              daemon=True).start()
-
-    def _lazy_image(self, page_url, name):
-        img = fetch_lock_image(page_url, lambda s: self.q.put(("status", s)))
-        if img:
-            self._fetch_thumb(img, name)
-        else:
-            self.q.put(("thumb", (name, None)))
 
     def _bazaar_check(self, name, belt=""):
         # Result states the UI uses:

@@ -3,8 +3,6 @@
 The feed itself is fetched in marketplaces/probes.py; this is the part the
 GUI asks questions of - which entries match this lock, what image goes with
 it - plus the small in-memory thumbnail cache."""
-import requests
-
 import re
 from lockhunter.database import db
 from lockhunter.marketplaces.probes import (
@@ -35,32 +33,11 @@ def _lru_put(cache, key, value, cap):
 # LPU Lock Bazaar (lpulocks.com) — community marketplace
 BAZAAR_URL = "https://lpulocks.com/#/lockbazaar"
 
-def fetch_lock_image(page_url, status_cb=lambda s: None):
-    """Pull a lock's photo URL from its own LPU page (og:image / Flickr),
-    cache it into the locks table, and return it. Called lazily on select."""
-    try:
-        r = requests.get(page_url, timeout=30, headers={"User-Agent": "LockHunter/1.0"})
-        if r.status_code != 200:
-            return None
-        html = r.text
-        m = (re.search(r'og:image["\']?\s*content=["\']([^"\']+)', html)
-             or re.search(r'content=["\']([^"\']+)["\'][^>]*og:image', html)
-             or re.search(r'(https://live\.staticflickr\.com/[^\s"\')<]+)', html))
-        if not m:
-            return None
-        img = m.group(1)
-        if "LPU-f691d3fe" in img or "/assets/" in img:
-            return None  # site logo, not a lock photo
-        conn = db()
-        try:
-            conn.execute("UPDATE locks SET image_url=? WHERE page_url=?", (img, page_url))
-            conn.commit()
-        finally:
-            conn.close()
-        return img
-    except Exception as ex:
-        status_cb(f"Image fetch failed: {ex}")
-        return None
+# v8.0.4: fetch_lock_image() was removed here. It scraped a lock's
+# lpubelts.com HTML page for an og:image/Flickr URL when the catalog entry
+# had no photo. LPU recommended dropping it — every lock that has a photo now
+# carries it in the dataset's media[] array (read straight into image_url at
+# catalog sync), so there is nothing left for a page scrape to add.
 
 def bazaar_entries_for_lock(lock_name, dbelt, data):
     """All Lock Bazaar entries that match a CATALOG lock. Uses the same

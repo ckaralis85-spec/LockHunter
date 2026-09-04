@@ -26,67 +26,57 @@ def chk(name, cond, extra=""):
     print(("  ok  " if ok else "  FAIL") + " " + name + ("" if ok else f"   {extra}"))
 
 # ---------------------------------------------------------------- fixtures
+# v8.0.4: the NEW user-API body shape — {"data": {"userId", "collections":{}}}.
+# The parity that matters now is the phone's lpuProfileFromResponse vs the
+# desktop's _profile_ids_new, both PURE parsers of the parsed JSON body. The
+# HTTP-status layer (404/401/429) is a separate concern, covered for the
+# desktop by tests/test_profile_api.py and grepped out of the phone's fetch
+# wiring further down.
 UID = "abcdef123456"
+def _new(cols, uid=UID):
+    return {"metadata": {"source": "firebase"},
+            "data": {"userId": uid, "collections": cols}}
 CASES = [
-    ("plain object, own + wishlist",
-     {"status": "200 OK", "userId": UID,
-      "collections": {"own": ["a1", "b2"], "wishlist": ["c3"]}}),
-    # v8.0.3: BOTH sides ignore safelocksOwn now. This case still earns its
-    # place — it is the parity check that the phone did not keep reading a key
-    # the desktop stopped reading.
-    ("safelocksOwn ignored by both copies",
-     {"status": "200 OK", "userId": UID,
-      "collections": {"own": ["a1"], "safelocksOwn": ["s9"], "wishlist": []}}),
-    ("wrapped in a list, payload not first",
-     [{"note": "ignore me"},
-      {"status": "200 OK", "userId": UID, "collections": {"own": ["z"], "wishlist": ["y"]}}]),
-    ("no status key at all",
-     {"userId": UID, "collections": {"own": ["k1"], "wishlist": []}}),
-    ("empty collection is a valid answer, not an error",
-     {"status": "200 OK", "userId": UID, "collections": {"own": [], "wishlist": []}}),
-    ("numeric ids become strings",
-     {"status": "200 OK", "userId": UID, "collections": {"own": [1, 2, "3"], "wishlist": [4]}}),
-    ("junk inside the lists is dropped, not fatal",
-     {"status": "200 OK", "userId": UID,
-      "collections": {"own": ["ok1", None, {"x": 1}, [], "", "ok2"], "wishlist": ["w"]}}),
+    ("own + wishlist", _new({"own": ["a1", "b2"], "wishlist": ["c3"]})),
+    # v8.0.3 dropped safes; v8.0.4 the new shape also carries scorecard/picked.
+    # Both copies must read own+wishlist only — this is the parity check that
+    # the phone did not keep reading a key the desktop ignores.
+    ("safes/scorecard/picked ignored by both copies",
+     _new({"own": ["a1"], "safelocksOwn": ["s9"], "scorecard": ["k"],
+           "picked": ["p"], "wishlist": []})),
     ("no userId echoed back (accepted)",
-     {"status": "200 OK", "collections": {"own": ["q"], "wishlist": []}}),
-    ("collections missing entirely",
-     {"status": "200 OK", "userId": UID}),
-    ("wishlist is not a list",
-     {"status": "200 OK", "userId": UID, "collections": {"own": ["a"], "wishlist": "nope"}}),
+     {"data": {"collections": {"own": ["z"], "wishlist": ["y"]}}}),
+    ("empty collection is a valid answer, not an error",
+     _new({"own": [], "wishlist": []})),
+    ("collections as an empty list [] -> empty (Python-truthiness parity)",
+     _new([])),
+    ("numeric ids become strings", _new({"own": [1, 2, "3"], "wishlist": [4]})),
+    ("junk inside the lists is dropped, not fatal",
+     _new({"own": ["ok1", None, {"x": 1}, [], "", "ok2"], "wishlist": ["w"]})),
+    ("collections missing entirely", {"data": {"userId": UID}}),
+    ("wishlist is not a list", _new({"own": ["a"], "wishlist": "nope"})),
 ]
 ERR_CASES = [
-    ("418 No Such User", {"status": "418 No Such User"}, "no profile with that id"),
-    ("401 in the body", {"status": "401 Unauthorized"}, "refused this request"),
-    ("403 in the body", {"status": "403 Forbidden"}, "refused this request"),
-    ("some other status string", {"status": "500 Boom"}, "profile service said"),
-    ("a different member came back", {"status": "200 OK", "userId": "someone_else",
-                                      "collections": {"own": ["a"], "wishlist": []}},
-     "different member"),
-    ("shape we don't understand", ["just", "strings"], "unexpected response shape"),
-    ("a bare string", "hello", "unexpected response shape"),
+    ("a different member came back",
+     _new({"own": ["a"], "wishlist": []}, uid="someone_else"), "different member"),
+    ("no data block at all -> shape error", {"metadata": {}},
+     "unexpected response shape"),
+    ("data is not an object -> shape error", {"data": ["x"]},
+     "unexpected response shape"),
+    ("a bare list -> shape error", ["just", "strings"],
+     "unexpected response shape"),
+    ("a bare string -> shape error", "hello", "unexpected response shape"),
+    ("collections a NON-empty list -> shape error",
+     {"data": {"userId": UID, "collections": ["x"]}}, "unexpected response shape"),
 ]
 
 # ---------------------------------------------------- the desktop's answer
-BODY = {}
-class _H(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        b = json.dumps(BODY["v"]).encode()
-        self.send_response(BODY.get("code", 200))
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(b)))
-        self.end_headers(); self.wfile.write(b)
-    def log_message(self, *a): pass
-
-srv = socketserver.TCPServer(("127.0.0.1", 0), _H)
-threading.Thread(target=srv.serve_forever, daemon=True).start()
-lh.LPU_PROFILE_API = f"http://127.0.0.1:{srv.server_address[1]}/API/profile/"
-
+# The desktop's PURE new-shape parser — the exact twin the phone's
+# lpuProfileFromResponse ports. (HTTP handling lives in fetch_profile_via_api and
+# is tested in test_profile_api.py, not here.)
 def desktop(payload, code=200):
-    BODY["v"] = payload; BODY["code"] = code
     try:
-        own, wish = lh.fetch_profile_via_api(UID, lh.LPU_APP_TOKEN)
+        own, wish = lh._profile_ids_new(payload, UID)
         return {"ok": True, "own": sorted(own), "wish": sorted(wish)}
     except Exception as ex:
         return {"ok": False, "err": str(ex), "cls": type(ex).__name__}
@@ -123,7 +113,7 @@ def js(cases):
     assert r.returncode == 0, r.stderr[-800:]
     return json.loads(r.stdout)
 
-print("== the JS port answers exactly like fetch_profile_via_api")
+print("== the JS port answers exactly like the desktop _profile_ids_new")
 js_ok = js([d for _n, d in CASES])
 for (name, data), got in zip(CASES, js_ok):
     want = desktop(data)
@@ -137,19 +127,25 @@ for (name, data, needle), got in zip(ERR_CASES, js_err):
     want = desktop(data)
     same_verdict = (not got.get("ok")) and (not want["ok"])
     chk(name, same_verdict and needle in got.get("err", ""), f"js={got} py={want}")
-chk("a rejected request is flagged so the page can say 'check for a newer Lock Hunter'",
-    js([{"status": "401 Unauthorized"}])[0].get("kind") == "rejected"
-    and desktop({"status": "401 Unauthorized"})["cls"] == "ProfileKeyRejected")
+# v8.0.4: HTTP 401/403 -> "rejected" now lives in the fetch (the new user API
+# is open, so the body carries no status). The parser no longer sees it; the
+# fetch wiring is grepped below. Proven directly in test_profile_api.py.
 
-print("== the page is wired to LPU's own endpoint, with the app token")
-chk("same endpoint and token as the desktop",
-    f'const LPU_PROFILE_API = "{lh.LPU_PROFILE_API_REAL}"' in PAGE
-    if hasattr(lh, "LPU_PROFILE_API_REAL") else
-    'const LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/"' in PAGE
-    and f'const LPU_APP_TOKEN = "{lh.LPU_APP_TOKEN}"' in PAGE)
-chk("one GET, token + id, nothing else",
-    'return LPU_PROFILE_API + "?token=" + encodeURIComponent(token || LPU_APP_TOKEN) +' in PAGE
-    and '"&id=" + encodeURIComponent(String(uid || ""))' in PAGE)
+print("== the page is wired to LPU's own NEW user endpoint, no token")
+chk("same NEW endpoint as the desktop (v8.0.4)",
+    f'const LPU_USER_API = "{lh.LPU_USER_API}"' in PAGE
+    and lh.LPU_USER_API == "https://explore.lpubelts.com/services/api/v1/users/")
+chk("one GET, uid in the PATH, no token",
+    'return LPU_USER_API + encodeURIComponent(String(uid || ""))' in PAGE
+    and 'token' not in PAGE.split("function lpuProfileUrl")[1].split("}")[0])
+chk("the old token'd endpoint is gone from the page (no const, no app token)",
+    "LPU_PROFILE_API" not in PAGE and "LPU_APP_TOKEN" not in PAGE)
+chk("HTTP 401/403 from the new endpoint is still flagged 'rejected' in the fetch",
+    'e.kind = "rejected"' in PAGE
+    and "r.status === 401 || r.status === 403" in PAGE)
+chk("a 404 from the new endpoint reads as 'no profile with that id'",
+    'r.status === 404' in PAGE
+    and "LPU has no profile with that id" in PAGE)
 chk("the call is bounded like the desktop's timeout=30",
     "setTimeout(() => ac.abort(), 20000)" in PAGE)
 # fetch() resolves on HEADERS: if the abort is cancelled there, a response that
@@ -168,7 +164,8 @@ chk("no OTHER lpubelts host is contacted from the page",
     sorted(set(__import__("re").findall(r"https://[a-z.]*lpubelts\.com", PAGE)))
     == ["https://images.lpubelts.com", "https://lpubelts.com"] + ["https://explore.lpubelts.com"]
     or set(__import__("re").findall(r"https://explore\.lpubelts\.com[^\"']*", PAGE))
-       == {"https://explore.lpubelts.com/API/profile/"},
+       == {"https://explore.lpubelts.com/services/api/v1/users/",
+           "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own"},
     sorted(set(__import__("re").findall(r"https://[a-z.]*lpubelts\.com[^\"' ]*", PAGE))))
 
 print("== the profile box can never disappear again (Ferf)")
@@ -281,13 +278,14 @@ chk("every sync message survives the re-render that renderAll does",
     and "msgEl.textContent = \"Sync failed" not in PAGE)
 chk("the direct read stays for when there is no PC",
     "async function fetchProfileFromLPU(uid)" in PAGE and "if (own === null){" in PAGE)
-chk("a blocked call says WHICH failure it was",
-    "async function lpuReachableButBlocked(uid)" in PAGE
-    and 'mode: "no-cors"' in PAGE
-    and "not allowed to read it" in PAGE)
+chk("v8.0.4: the old CORS 'not allowed to read it' message + no-cors probe are gone",
+    "not allowed to read it" not in PAGE
+    and "lpuReachableButBlocked" not in PAGE
+    and 'mode: "no-cors"' not in PAGE)
+chk("...a failed direct read still reports a clean offline error, not a CORS excuse",
+    'e.kind = "blocked"' in PAGE and "couldn't reach LPU" in PAGE)
 chk("the copy the PC serves is the copy tested",
     open(_paths.PHONE_SERVED, encoding="utf-8").read() == PAGE)
 
-srv.shutdown()
 print(f"\nRESULT: {P} passed, {F} failed")
 sys.exit(1 if F else 0)

@@ -24,12 +24,22 @@ from lockhunter.config import _write_json_atomic
 LPU_DATASET_URLS = [
     "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/data.json",
     "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/data.json",
+    # v8.0.4: LPU's own site mirror of the same file, the recommended fallback
+    # if GitHub hiccups (verified 2026-09-03: identical lock-array shape). It
+    # replaces the old all-locks.html scrape as the tertiary source.
+    "https://lpubelts.com/data.json",
 ]
 
-# {lock id: number of LPU collectors who own it} — the "rarity" numbers.
+# {lock id: how many LPU members OWN it} — the rarity numbers.
+#
+# v8.0.4: LPU stood up a real stats API and, crucially, an OWNED-ONLY count.
+# The old source (collectionStatsById.json) mixed own+wishlist saves, so the
+# "rarity" stars counted saves, not owners; ownCount is the true owner count.
+# Shape: {"metadata":{...},"data":{"locks":[{"id","name","ownCount"}, ...]}}
+# (the /own variant; the parent .../locks also carries totalSaves +
+# scorecardCount). Verified live 2026-09-03. Parsed in _sync_from_lpu_dataset.
 LPU_OWNERCOUNT_URLS = [
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/main/src/data/collectionStatsById.json",
-    "https://raw.githubusercontent.com/Lockpickers-United/lpu-belt-explorer/master/src/data/collectionStatsById.json",
+    "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own",
 ]
 
 def _lpu_slug(text):
@@ -166,6 +176,36 @@ def _save_dataset_validator(url, resp):
         pass
 
 
+def _parse_owncounts(payload):
+    """{lock id: owner count} out of LPU's stats response.
+
+    v8.0.4 shape: {"metadata":{...},"data":{"locks":[{"id","ownCount",...}]}}
+    — ownCount is the OWNED-ONLY number (the .../locks/own endpoint, or the
+    parent .../locks which also carries totalSaves + scorecardCount; only
+    ownCount is read here). Also accepts a bare {id: count} object — the
+    pre-8.0.4 collectionStatsById shape — so a stale mirror or an old on-disk
+    cache still parses instead of blanking every star. Non-numeric values and
+    id-less rows are skipped; returns {} for anything unrecognisable, which
+    the caller treats as 'keep the numbers already in the database'."""
+    out = {}
+    if isinstance(payload, dict) and isinstance(payload.get("data"), dict):
+        locks = payload["data"].get("locks")
+        if isinstance(locks, list):
+            for L in locks:
+                if not isinstance(L, dict):
+                    continue
+                lid = str(L.get("id") or "").strip()
+                n = L.get("ownCount")
+                if lid and isinstance(n, (int, float)) and not isinstance(n, bool):
+                    out[lid] = int(n)
+            return out
+    if isinstance(payload, dict):
+        for k, v in payload.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool):
+                out[str(k)] = int(v)
+    return out
+
+
 def _sync_from_lpu_dataset(status_cb):
     """PRIMARY catalog source: the belt explorer's data.json. Returns
     (count, source_url); raises on any failure so the caller can fall back to
@@ -224,8 +264,10 @@ def _sync_from_lpu_dataset(status_cb):
         raise RuntimeError(last_err or "dataset empty/unexpected")
     # rarity numbers are a nice-to-have: never fail the sync over them
     counts = {}
-    # Same courtesy for the rarity counts: same repo, same ETag support.
-    # A 304 here just means "keep the numbers already in the database".
+    # v8.0.4: LPU's stats API, OWNED-ONLY (ownCount). ETag still honoured if
+    # the server sends one; a 304 just means "keep the numbers already in the
+    # database". A parse that yields nothing leaves the existing numbers alone
+    # rather than wiping them.
     for u in LPU_OWNERCOUNT_URLS:
         try:
             _hdrs = {"User-Agent": "LockHunter/1.0"}
@@ -237,11 +279,12 @@ def _sync_from_lpu_dataset(status_cb):
             r = requests.get(u, timeout=30, headers=_hdrs)
             if r.status_code == 304:
                 break
-            if r.status_code == 200 and isinstance(r.json(), dict):
-                _save_dataset_validator(u, r)
-                counts = {str(k): int(v) for k, v in r.json().items()
-                          if isinstance(v, (int, float))}
-                break
+            if r.status_code == 200:
+                parsed = _parse_owncounts(r.json())
+                if parsed:
+                    _save_dataset_validator(u, r)
+                    counts = parsed
+                    break
         except Exception:
             pass
     rows = []
@@ -284,18 +327,22 @@ def _sync_from_lpu_dataset(status_cb):
     return n, used
 
 def sync_lpu_catalog(status_cb):
-    """Refresh the lock catalog. Tries the belt explorer's own JSON dataset
-    first (richer: exact Black sub-tiers, photos, collector counts); if that
-    can't be fetched or parsed, falls back to scraping the all-locks HTML
-    page exactly as before. Returns (count, source_url)."""
+    """Refresh the lock catalog from the belt explorer's own JSON dataset —
+    GitHub `main` → `master` → the `lpubelts.com/data.json` mirror. Returns
+    (count, source_url).
+
+    v8.0.4: the old all-locks.html scrape fallback is gone. LPU asked us to
+    drop it (unattended, half-forgotten code), and the three JSON sources are
+    the belt-and-suspenders now — richer data (exact Black sub-tiers, photos,
+    owner counts) and far less brittle than parsing a rendered HTML index. A
+    total dataset failure now propagates to the caller as an error instead of
+    silently degrading to a scrape that carried no photos or counts."""
     try:
         return _sync_from_lpu_dataset(status_cb)
     except _CatalogUnchanged as unchanged:
-        # NOT a failure, and emphatically not a reason to go and scrape the
-        # HTML page instead: nothing has changed, so the catalogue we already
-        # have is current. Report what is on disk.
-        # db() hands back a raw connection; `with` on it is a TRANSACTION
-        # scope, not a close. Close it explicitly.
+        # NOT a failure: nothing changed, so the catalogue we already have is
+        # current. Report what is on disk. db() hands back a raw connection;
+        # `with` on it is a TRANSACTION scope, not a close — close explicitly.
         n = 0
         try:
             conn = db()
@@ -306,78 +353,3 @@ def sync_lpu_catalog(status_cb):
         except Exception:
             n = 0
         return n, str(unchanged)
-    except Exception as ex:
-        status_cb(f"Belt-explorer dataset unavailable ({ex}) — falling back "
-                  f"to the all-locks page...")
-        return _sync_from_alllocks_html(status_cb)
-
-def _sync_from_alllocks_html(status_cb):
-    """FALLBACK catalog source: parse the LPU Belt Explorer 'all locks' page —
-    a stable, public HTML index listing every lock grouped by belt, with name
-    + page URL. Used when the richer belt-explorer dataset (see
-    sync_lpu_catalog) can't be fetched. Belt page URLs also yield the lock id,
-    and each lock's photo is loaded lazily later from its own page.
-    Returns (count, source_url)."""
-    url = "https://lpubelts.com/locks/all-locks.html"
-    status_cb("Downloading LPU catalog (all-locks index)...")
-    r = requests.get(url, timeout=60, headers={"User-Agent": "LockHunter/1.0"})
-    if r.status_code != 200:
-        raise RuntimeError(f"LPU sync failed: all-locks.html -> HTTP {r.status_code}")
-    # Decode the raw bytes as UTF-8 ourselves: if the server omits a charset
-    # header, the HTTP library falls back to Latin-1 and mangles accents
-    # (é -> Ã©). errors="replace" keeps parsing alive on any stray byte.
-    text = r.content.decode("utf-8", errors="replace")
-    # Current belt as we walk down the page; headers look like "## Purple Belt"
-    # or in raw HTML <h2>Purple Belt</h2>. Lock lines are links to
-    # /locks/<id>.html?name=<Name>.
-    belt = ""
-    belt_full = ""
-    rows = []
-    # Real belt section headers are exactly like "## White Belt", "## Black 5
-    # Belt", "## Unranked Belt" — the belt word is the LAST word on the line.
-    # We must NOT match the page title "# LPU Belt Explorer - All Locks"
-    # (which contains the word "Belt" mid-line). So we anchor on end-of-line
-    # and restrict to the known belt vocabulary.
-    belt_words = (r"White|Yellow|Orange|Green|Blue|Purple|Brown|Red|Black|"
-                  r"Unranked|Project|Tier|Dan|Dan Points|Hall of Fame")
-    header_re = re.compile(
-        r"^\s*#{1,6}\s*((?:" + belt_words + r")(?:\s+\d+)?(?:\s+Points\s+\d+)?)"
-        r"\s+Belt\s*$"
-        r"|<h[1-6][^>]*>\s*((?:" + belt_words + r")(?:\s+\d+)?)\s+Belt\s*</h[1-6]>")
-    link_re = re.compile(
-        r'https?://lpubelts\.com/locks/([0-9a-fA-F]{6,10})\.html\?name=([^\s"\')<]+)')
-    for line in re.split(r"[\r\n]+", text):
-        hm = header_re.search(line)
-        if hm:
-            raw_belt = (hm.group(1) or hm.group(2) or "").strip()
-            belt = _canonical_belt(raw_belt)
-            # keep the full belt (incl. "Black 1".."Black 5") for display;
-            # for non-black belts this equals the canonical belt.
-            belt_full = raw_belt if belt == "Black" else belt
-            continue
-        for lm in link_re.finditer(line):
-            lid, raw_name = lm.group(1), lm.group(2)
-            # Prefer the human link text: markdown [Name](url) first, then
-            # HTML anchor text >Name</a>. Only fall back to the URL slug —
-            # percent-DEcoded, so S%C3%A9mag comes back as Sémag, not junk.
-            disp = re.search(r'\[([^\]]+)\]\(\s*' + re.escape(lm.group(0)), line)
-            if not disp:
-                disp = re.search(re.escape(lm.group(0)) +
-                                 r'[^>]*>\s*([^<]+?)\s*</a>', line)
-            if disp:
-                name = disp.group(1)
-            else:
-                name = urllib.parse.unquote(raw_name).replace("_", " ")
-            import html as _htmlmod
-            name = _htmlmod.unescape(name)   # &eacute; / &#233; -> é
-            name = re.sub(r"\s+", " ", name).strip()
-            page = lm.group(0)
-            rows.append((lid, name, belt, belt_full, page))
-    if not rows:
-        raise RuntimeError("LPU sync failed: no locks parsed from all-locks.html")
-    # image_url / owner_count stay untouched (COALESCE) — the HTML page has
-    # neither, and we must not wipe values a dataset sync already stored.
-    n = _upsert_catalog_rows(
-        [(lid, name, belt, belt_full, page, None, None)
-         for lid, name, belt, belt_full, page in rows])
-    return n, url

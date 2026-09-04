@@ -20,6 +20,7 @@ Deleting it would take nothing else with it.
 """
 from lockhunter.logging_setup import log
 from lockhunter.marketplaces.probes import (
+    _FB_MARKETS, _fb_extract_rows, _fb_session,
     _lbc_fetch, _parse_finn, _parse_huuto_api, _parse_kleinanzeigen, _parse_leboncoin, _parse_marktplaats, _parse_recommerce, _parse_skelbiu, _parse_tori, _parse_tradera,
 )
 from lockhunter.net.transport import _MP_UA, _scrape_get
@@ -52,6 +53,51 @@ _SCRUB_THUMB_CAP = 12000                   # max cached thumbnails — sized
 
 _SCRUB_STOP_STATUSES = (403, 429, 503)     # bot-wall -> stop the whole site
 
+# Facebook, and only Facebook, gets a hard request budget per run and a much
+# slower cadence than the rest of the roster. Nothing here is derived from a
+# published limit, because there is none: Meta documents rate limits for Graph
+# API calls against a token, and a logged-out page fetch is not that. What can
+# be reasoned about is the SHAPE of the traffic, so the numbers below are set
+# against two honest yardsticks instead of an invented threshold.
+#
+#   * The app's own interactive Facebook search, which Ferf already runs: up
+#     to _FB_MAX_PER_HOUR (3) sweeps an hour of up to _FB_MAX_MARKETS (6)
+#     markets each = up to 18 requests an hour, paced 2.5s apart.
+#   * A person. Somebody idly scrolling Marketplace loads more pages in one
+#     minute than this does in a whole night.
+#
+# At these settings a nightly run is ONE session making ~13 page loads spread
+# over five to eight minutes. That is below the app's own existing interactive
+# ceiling and far below a human. The budget is a hard stop, not a target: it
+# holds even if the market list grows or a future page walk misbehaves.
+# v8.0.4b — Ferf, after seeing 88 listings from a night: "there are more locks
+# on facebook marketplace then anywhere". True, and the reason we saw so few
+# was one search word per city and one page per word. Both are lifted here,
+# and the pace is slowed to match: more asking, asked more slowly.
+_FB_SCRUB_PACE = (30.0, 75.0)              # seconds between fetches, jittered
+_FB_SCRUB_PAGE_CAP = 5                     # pages per word (Ferf's number)
+
+# One Accept-Language per market. Asking Warsaw for Polish listings while
+# announcing en-US is a small inconsistency, and small inconsistencies are
+# what a fingerprint is made of: a browser's language header does not change
+# because its owner opened a different city. The value here is the language
+# the CITY speaks, which is also the language of the word being searched.
+_FB_MARKET_LANG = {
+    "USA":         "en-US,en;q=0.9",
+    "UK":          "en-GB,en;q=0.9",
+    "Germany":     "de-DE,de;q=0.9,en;q=0.6",
+    "Switzerland": "de-CH,de;q=0.9,fr;q=0.6,en;q=0.4",
+    "France":      "fr-FR,fr;q=0.9,en;q=0.6",
+    "Netherlands": "nl-NL,nl;q=0.9,en;q=0.6",
+    "Italy":       "it-IT,it;q=0.9,en;q=0.6",
+    "Poland":      "pl-PL,pl;q=0.9,en;q=0.6",
+    "Sweden":      "sv-SE,sv;q=0.9,en;q=0.6",
+    "Denmark":     "da-DK,da;q=0.9,en;q=0.6",
+    "Finland":     "fi-FI,fi;q=0.9,en;q=0.6",
+    "Bulgaria":    "bg-BG,bg;q=0.9,en;q=0.6",
+}
+_FB_SCRUB_MAX_REQUESTS = 200               # hard ceiling per scrub run
+
 _SCRUB_SITES = [
     {
         "site": "Tradera",
@@ -65,19 +111,9 @@ _SCRUB_SITES = [
         "queries": ["hänglås", "lås"],         # Swedish: padlock, lock
         "pace": (6.0, 9.0),
     },
-    {
-        "site": "Vinted",
-        "base": "https://www.vinted.se/catalog?search_text={q}",
-        # `page` LIVE-VERIFIED (page 2 returns a different result set).
-        "page_params": ["&page={p}"],
-        "parser": "vinted_se",
-        "currency": "SEK",
-        # v6.9.0: "lås" dropped here — measured on Ferf's real gallery,
-        # Vinted's fuzzy search made that query 75% handbags and clothes
-        # (676 of 898 Vinted cards had no lock word at all).
-        "queries": ["hänglås"],
-        "pace": (8.0, 12.0),
-    },
+    # Vinted is generated below as a Facebook-style multi-country GROUP
+    # (_vinted_scrub_sites) — one row per country domain, sharing a pace clock
+    # and a block verdict. See _VINTED_MARKETS.
     {
         "site": "Leboncoin",
         "base": "https://www.leboncoin.fr/recherche?text={q}",
@@ -207,6 +243,287 @@ _SCRUB_SITES = [
     },
 ]
 
+# ---------------------------------------------------------------------------
+# Facebook Marketplace (v8.0.4)
+#
+# Ferf: "there are a ton of locks there if we just do a generic search". There
+# are, and generic-search-per-site is exactly what this engine already does —
+# so the work here is plumbing, not invention. Three things make it fit:
+#
+#   * _fb_extract already returns (title, price, url, PHOTO) 4-tuples, which is
+#     precisely the shape _scrub_rows wants, image included.
+#   * _fb_session already impersonates Chrome's TLS fingerprint. Facebook
+#     serves a login wall to plain-requests traffic no matter how good the
+#     headers are, so the standard scrape GET would come back 200-with-no-rows
+#     — the exact silent failure the Mercari round taught us to design out.
+#   * Marketplace search is per-CITY (the market is in the path, not a query
+#     parameter), so each market is its own row rather than one "Facebook"
+#     row with a second markets axis inside the engine. That buys three
+#     things for free: a per-market currency, a per-market language, and a
+#     403 in Warsaw not costing us New York.
+#
+# Paging: Marketplace has no page URL — it scrolls on a cursor-driven GraphQL
+# call. The candidates below are therefore GUESSES, and the only reason it is
+# honest to ship a guess here is that the engine tests it: _paged_probe fetches
+# page 2, compares it to page 1, and if the site ignored the parameter and
+# served page 1 again the walk stops immediately and the log says "ended after
+# page 1". Cost of a wrong guess is one request per word; the payoff if any of
+# them works is five pages instead of one. Every OTHER entry in this file is a
+# parameter verified against the live site — these are the exception and they
+# are marked as such so nobody mistakes them for proven.
+_FB_PAGE_PARAM_CANDIDATES = ["&page={p}", "&cursor={p}"]
+
+# The markets are read from _FB_MARKETS (the name-search adapter's own list)
+# rather than retyped, so the two cannot drift apart.
+#
+# Search words, v8.0.4b: the padlock word FIRST, then the generic lock word —
+# but only in the languages where this roster has already proved the generic
+# word safe. German "Schloss" floods with castles, Dutch "slot" with doors and
+# castles, Polish "zamek" means castle too. Those three keep one word; making
+# up a second for them would be exactly the guesswork that produced seven
+# magic-trick boxes last week. Where a second word IS listed it is one the
+# twelve-site roster above already searches in production.
+_FB_SCRUB_QUERY = {
+    # label:        (queries, currency)
+    "USA":          (["padlock", "lock"], "USD"),
+    "UK":           (["padlock", "lock"], "GBP"),
+    "Germany":      ([u"vorh\u00e4ngeschloss"], "EUR"),
+    "Switzerland":  ([u"vorh\u00e4ngeschloss"], "CHF"),
+    "France":       (["cadenas", "serrure"], "EUR"),
+    "Netherlands":  (["hangslot"], "EUR"),
+    "Italy":        (["lucchetto", "serratura"], "EUR"),
+    "Poland":       ([u"k\u0142\u00f3dka"], "PLN"),
+    "Sweden":       ([u"h\u00e4ngl\u00e5s", u"l\u00e5s"], "SEK"),
+    "Denmark":      ([u"h\u00e6ngel\u00e5s", u"l\u00e5s"], "DKK"),
+    "Finland":      (["riippulukko", "lukko"], "EUR"),
+    "Bulgaria":     ([u"\u043a\u0430\u0442\u0438\u043d\u0430\u0440",
+                      u"\u043a\u043b\u044e\u0447\u0430\u043b\u043a\u0430"], "BGN"),
+}
+
+
+# ---------------------------------------------------------------------------
+# Facebook capability probe (v8.0.4c)
+#
+# Ferf: "don't guess please". Right — and the parameters below cannot be known
+# from here, so they are not assumed. They are MEASURED, once, against a
+# control page, and only the ones that demonstrably change the result set are
+# ever used again. A parameter Facebook ignores returns the control page back;
+# that is not a subtle signal, it is byte-for-byte the same listing ids, and
+# it is exactly what the page-parameter validator already checks for.
+#
+# Each candidate is one extra request, once per _FB_CAPS_TTL_DAYS. The verdict
+# is kept in the config so a restart does not re-probe, and re-probed after
+# the TTL so that Facebook renaming a parameter fixes itself.
+#
+# The whole point is that this file never has to claim it knows. It finds out.
+_FB_CAPS_TTL_DAYS = 30
+_FB_PROBE_URL = ("https://www.facebook.com/marketplace/nyc/search/"
+                 "?query=padlock")
+_FB_CAP_CANDIDATES = [
+    # (name,                 url suffix)
+    ("sort_newest",          "&sortBy=creation_time_descend"),
+    ("sort_price_low",       "&sortBy=price_ascend"),
+    ("sort_price_high",      "&sortBy=price_descend"),
+    ("band_low",             "&minPrice=0&maxPrice=25"),
+    ("band_mid",             "&minPrice=25&maxPrice=100"),
+    ("band_high",            "&minPrice=100"),
+]
+
+
+def _fb_probe_capabilities(fetch, cb=lambda m: None, probe_url=None):
+    """Measure which Marketplace URL parameters actually do something.
+
+    Returns {name: "works" | "ignored" | "dead"}. "works" means the parameter
+    came back 200 with listings whose ids are MOSTLY different from the
+    control's — the same test the page walk uses, and for the same reason: a
+    site that ignores an unknown parameter serves the control page again, and
+    "any difference at all" would accept that on a page that merely churned.
+
+    Pure apart from `fetch`, so the whole thing is testable offline."""
+    url = probe_url or _FB_PROBE_URL
+    out = {}
+    st, html = fetch(url, cb, "Facebook probe")
+    if st != 200:
+        cb("  Facebook probe: control page answered HTTP %s — not probing "
+           "tonight" % (st or "nothing"))
+        return {}
+    control = {r[2] for r in (_scrub_parse("facebook", html) or [])}
+    if not control:
+        cb("  Facebook probe: control page had no listings — not probing")
+        return {}
+    for name, suffix in _FB_CAP_CANDIDATES:
+        st2, html2 = fetch(url + suffix, cb, "Facebook probe")
+        if st2 != 200:
+            out[name] = "dead"
+            continue
+        got = {r[2] for r in (_scrub_parse("facebook", html2) or [])}
+        if not got:
+            out[name] = "dead"
+        elif len(got - control) >= max(1, len(got) // 2):
+            out[name] = "works"
+        else:
+            out[name] = "ignored"
+    _ok = sorted(k for k, v in out.items() if v == "works")
+    cb("  Facebook probe: %d of %d parameters do something%s"
+       % (len(_ok), len(out), (" — " + ", ".join(_ok)) if _ok else ""))
+    return out
+
+
+def _fb_caps_stale(caps, now_iso):
+    """True when the recorded verdicts are missing, older than the TTL, or
+    were taken against a different candidate list than this build ships."""
+    if not isinstance(caps, dict) or not caps.get("checked"):
+        return True
+    if sorted(caps.get("names") or []) != sorted(
+            n for n, _ in _FB_CAP_CANDIDATES):
+        return True                      # the candidate list itself changed
+    try:
+        then = datetime.datetime.fromisoformat(str(caps["checked"]))
+        now = datetime.datetime.fromisoformat(str(now_iso))
+        return (now - then).days >= _FB_CAPS_TTL_DAYS
+    except Exception:
+        return True
+
+
+# How many verified parameters to actually USE, even if more of them work.
+# Six working parameters is 120 extra requests a night for a corpus that does
+# not hold that much new stock, and they are not equally worth having: a PRICE
+# BAND partitions the results (nothing in 0-25 is also in 25-100), while a
+# SORT re-orders the same list and its top slice overlaps its neighbours'.
+# So bands are preferred and the tail is dropped.
+_FB_MAX_VARIANTS = 3
+
+
+def _fb_working_variants(caps):
+    """The URL suffixes the probe proved do something — bands before sorts,
+    capped at _FB_MAX_VARIANTS."""
+    if not isinstance(caps, dict):
+        return []
+    good = set(k for k, v in (caps.get("result") or {}).items()
+               if v == "works")
+    ranked = [(0 if name.startswith("band_") else 1, i, sfx)
+              for i, (name, sfx) in enumerate(_FB_CAP_CANDIDATES)
+              if name in good]
+    ranked.sort()
+    return [sfx for _b, _i, sfx in ranked][:_FB_MAX_VARIANTS]
+
+
+def _fb_scrub_sites():
+    """One scrub row per Facebook market, built from _FB_MARKETS.
+
+    Every market's FIRST word is in _SCRUB_PAD_RE and every second word is in
+    _SCRUB_LOCKISH_RE — not a coincidence to be maintained by hope, it is
+    asserted by the test suite. A market whose word the classifier does not
+    know would fetch a page of padlocks and drop every one of them at
+    collection time as wordless."""
+    out = []
+    for label, city in _FB_MARKETS:
+        qc = _FB_SCRUB_QUERY.get(label)
+        if not qc:
+            continue          # a market with no vetted query is not searched
+        queries, currency = qc
+        out.append({
+            "site": "Facebook (%s)" % label,
+            "base": ("https://www.facebook.com/marketplace/%s/search/"
+                     "?query={q}" % city),
+            "page_params": list(_FB_PAGE_PARAM_CANDIDATES),
+            "page_cap": _FB_SCRUB_PAGE_CAP,   # 5, not the roster's 20
+            "parser": "facebook",
+            "currency": currency,
+            "queries": list(queries),
+            "fetch": "fb",              # browser-TLS session + warm-up
+            "group": "facebook",        # one host: share a pace clock AND a
+                                        # block verdict across all markets
+            # Marks these as NEW to a saved site selection. A config written
+            # before this release lists neither them nor a roster snapshot,
+            # and "not in the saved list" has to mean "unticked" for the
+            # sites that existed and "never offered" for these — the flag is
+            # what tells the two apart. See _scrub_saved_sites.
+            "added": "8.0.4",
+            "lang": _FB_MARKET_LANG.get(label, "en-US,en;q=0.9"),
+            "pace": _FB_SCRUB_PACE,
+        })
+    return out
+
+
+_SCRUB_SITES += _fb_scrub_sites()
+
+
+# ---------------------------------------------------------------------------
+# Vinted (v8.0.4) — one company, many country domains, run as a GROUP
+#
+# Ferf: "Treat vinted like facebook." Vinted is one marketplace on a set of
+# country domains (vinted.com, .co.uk, .fr, .de, .se), each its own catalog of
+# local stock priced in the local currency. So, exactly like the Facebook
+# markets, each domain is its own scrub row — a per-market currency and a
+# listing link that resolves to the domain it came from — but they SHARE a
+# pace clock and a block verdict ("group": "vinted"), because behind the
+# domains is one host that should see one polite, spread-out visitor, not five
+# at once. (The group machinery is generic: strikes, the shared pace seam and
+# the "one page parameter for the whole group" learning all key off the group
+# name, so Vinted gets them for free, the same as Facebook.)
+#
+# ONE word per market, the padlock-specific one only. Vinted is a FASHION
+# marketplace with a fuzzy search: v6.9.0 measured the generic Swedish "lås"
+# returning 75% handbags and clothes (676 of 898 cards had no lock word at
+# all), so the generic word was dropped even on .se. Every word below is in
+# _SCRUB_PAD_RE — asserted by the test suite, same as the Facebook markets —
+# so a page of padlocks is not thrown away wordless at collection time.
+#
+# search_text= and &page= are LIVE-VERIFIED on .se (Ferf: page 2 returns a
+# fresh set); the /catalog path is identical across Vinted's country domains.
+_VINTED_MARKETS = [
+    # (domain,             local padlock word,          currency)
+    ("www.vinted.com",     "padlock",                   "USD"),
+    ("www.vinted.co.uk",   "padlock",                   "GBP"),
+    ("www.vinted.fr",      "cadenas",                   "EUR"),
+    ("www.vinted.de",      u"vorhängeschloss",     "EUR"),
+    ("www.vinted.se",      u"hänglås",        "SEK"),
+]
+
+# Vinted's catalog sort-by-newest URL parameter (verified 2026-09-03 against
+# the live catalog: …/catalog?search_text=…&order=newest_first). Applied
+# through the generic `sort` field the engine reads for any row, with a
+# fail-safe: if a domain ever answers a stop status to the SORTED url the walk
+# retries it once unsorted and, if that answers, drops the sort for the night
+# across the whole group. So a sort Vinted stops honouring degrades to the
+# site's default order — never to a blocked site.
+_VINTED_SORT_NEWEST = "&order=newest_first"
+
+
+def _vinted_scrub_sites():
+    """One scrub row per Vinted country domain, built from _VINTED_MARKETS.
+
+    Mirrors _fb_scrub_sites: a shared group (one pace clock, one block
+    verdict), a per-market base / currency / word, the shared vinted_se parser
+    — whose relative /items/<id> link now resolves to whichever domain served
+    it, via the base origin _scrub_rows threads in — and the newest-first
+    sort. Page cap 5, like the Facebook markets: breadth across domains beats
+    depth on any one of them."""
+    out = []
+    for domain, word, currency in _VINTED_MARKETS:
+        out.append({
+            "site": "Vinted (%s)" % domain.replace("www.vinted", ""),
+            "base": "https://%s/catalog?search_text={q}" % domain,
+            "page_params": ["&page={p}"],       # LIVE-VERIFIED on .se
+            "page_cap": _FB_SCRUB_PAGE_CAP,      # 5, as the Facebook markets
+            "parser": "vinted_se",
+            "currency": currency,
+            "queries": [word],                  # padlock word only (fuzzy search)
+            "group": "vinted",                  # share a pace clock AND a block
+                                                # verdict across the domains
+            "sort": _VINTED_SORT_NEWEST,        # newest-first, fail-safe
+            # New to a saved site selection, same as the Facebook markets — a
+            # config written before this release lists neither them nor a
+            # roster snapshot. See _fb_scrub_sites and _scrub_saved_sites.
+            "added": "8.0.4",
+            "pace": (8.0, 12.0),
+        })
+    return out
+
+
+_SCRUB_SITES += _vinted_scrub_sites()
+
 _SCRUB_PAD_RE = re.compile(
     # explicit padlock words per roster language, incl. antique padlock
     # families (munlås, bultlås) and combination padlocks. schl[öo]ss also
@@ -217,7 +534,16 @@ _SCRUB_PAD_RE = re.compile(
     r"kahlelukko|smideslås|"
     # split/spaced Finnish padlock words, measured 2026-08-14:
     # "RIIPPU/MUNA LUKKO", "munalukko" (antique egg padlock)
-    r"riippu(?:\s*/\s*muna)?\s*lukko|muna\s?lukko", re.I)
+    r"riippu(?:\s*/\s*muna)?\s*lukko|muna\s?lukko|"
+    # v8.0.4 — Italian, Polish and Bulgarian, for the Facebook Marketplace
+    # markets. These MUST be here before those markets are searched: a row
+    # whose title tiers as "other" is dropped at collection time, so querying
+    # Milan for "lucchetto" without this line would fetch a page of padlocks
+    # and bin every one of them. Only the unambiguous PADLOCK words are added.
+    # Polish "zamek" and Italian "serratura" are deliberately NOT padlock
+    # words here — zamek also means castle, which is the exact trap the
+    # German roster already avoids by querying Vorhängeschloss, not Schloss.
+    r"lucchett[oi]|k[\u0142l]\u00f3dk[aiąę]|\u043a\u0430\u0442\u0438\u043d\u0430\u0440", re.I)
 
 _SCRUB_JUNK_RE = re.compile(
     # KNOWN non-lock families, all observed in Ferf's real 9.5k-card
@@ -298,7 +624,11 @@ _SCRUB_LOCKISH_RE = re.compile(
     r"(?<![a-z])locks?(?![a-z])|lockpick|låssmed|"
     r"(?<![a-z])slot(?![a-z])|atslēg|slēdzen|serrure|verrou|"
     r"nyckel|nøkkel|nøgle|avaim|avain|võti|võtme|raktas|raktai|"
-    r"(?<![a-z])keys?(?![a-z])|(?<![a-z])hasps?(?![a-z])", re.I)
+    r"(?<![a-z])keys?(?![a-z])|(?<![a-z])hasps?(?![a-z])|"
+    # v8.0.4, with the Facebook markets: Italian and Bulgarian generic lock
+    # words. Unambiguous in a way Polish "zamek" is not, so they can tier a
+    # row as lock-ish rather than have it dropped as wordless.
+    r"serratur|\u043a\u043b\u044e\u0447\u0430\u043b\u043a", re.I)
 
 # Jewelry with lock words — a padlock CHARM is jewelry, not a padlock, and
 # Nordic clasps are literally called "lås" (hjertelås, klolås, karbinlås).
@@ -327,7 +657,13 @@ _SCRUB_JEWELRY_RE = re.compile(
 _SCRUB_LOCKANY_RE = re.compile(
     r"hängl[åa]s|hængelås|hengelås|riippulukko|tabalukk|padlock|"
     r"vorh[äa]nge?schloss|hangslot|cadenas|lås(?!ter)|lukko|lukk(?!e)|"
-    r"schl[oö]ss|(?<![a-z])locks?(?![a-z])|(?<![a-z])slot(?![a-z])|spyn",
+    r"schl[oö]ss|(?<![a-z])locks?(?![a-z])|(?<![a-z])slot(?![a-z])|spyn|"
+    # v8.0.4c: the words v8.0.4 taught _SCRUB_PAD_RE and _SCRUB_LOCKISH_RE.
+    # This regex answers "did the title mention a lock AT ALL", and it has to
+    # agree with them or the accompaniment rule and the category rule read
+    # the same title two different ways.
+    r"lucchett|k[\u0142l]\u00f3dk|\u043a\u0430\u0442\u0438\u043d\u0430\u0440|"
+    r"serratur|\u043a\u043b\u044e\u0447\u0430\u043b\u043a",
     re.I)
 
 # NOTE (v6.2.6, measured): "+" is deliberately NOT a with-marker here —
@@ -406,14 +742,71 @@ def _scrub_classify(title):
         return "lock"
     return "other"
 
-def _scrub_parse(kind, html):
-    """Parser rows for a scrub page: reuses the app's own site parsers."""
+def _scrub_tier(title, category=""):
+    """The tier for a row, given its title and (when the site supplies one)
+    its CATEGORY.
+
+    v8.0.4c. The title is still the first authority — every rule
+    _scrub_classify has learned about jewellery, accompaniments and junk
+    families applies unchanged. The category only gets a say when the title
+    said nothing at all: a listing tiering "other" whose CATEGORY carries a
+    lock word is exactly the unnamed lock this whole feature exists to find
+    ("Old brass thing from grandpa's shed", filed by its seller under Locks &
+    Keys). It is promoted to the "lock" tier, never to "pad" — the padlock
+    tier means the TITLE said padlock, and that has to keep meaning that.
+
+    A junk or jewellery verdict is never overturned: a padlock CHARM filed
+    under Jewellery is still a charm."""
+    tier = _scrub_classify(title)
+    if tier != "other" or not category:
+        return tier
+    # "other" has two very different causes and only one of them is silence.
+    # A title with NO lock word in it told us nothing, and the category may
+    # speak for it. A title that DID mention a lock and still landed here was
+    # demoted on purpose — "Dagbok med hänglås" is a diary that comes with a
+    # padlock — and a category of Locks & Keys must not undo that judgement.
+    if _SCRUB_LOCKANY_RE.search(title or ""):
+        return tier
+    if _SCRUB_PAD_RE.search(category) or _SCRUB_LOCKISH_RE.search(category):
+        return "lock"
+    return tier
+
+
+def _scrub_origin(base_url):
+    """The scheme+host of a site's base URL, e.g. https://www.vinted.fr from
+    "https://www.vinted.fr/catalog?search_text={q}".
+
+    Passed to the parser as the origin against which a listing's RELATIVE link
+    (/items/<id>) is resolved. It matters for the site GROUPS: one parser now
+    serves five Vinted country domains, and a card on vinted.fr must resolve to
+    vinted.fr, not to a hard-coded .se. Returns None on anything unparseable —
+    the parser then falls back to its own default, so a roster site with an
+    ordinary absolute-link parser is completely unaffected."""
+    try:
+        p = urllib.parse.urlsplit(base_url or "")
+        if p.scheme and p.netloc:
+            return "%s://%s" % (p.scheme, p.netloc)
+    except Exception:
+        pass
+    return None
+
+
+def _scrub_parse(kind, html, base=None):
+    """Parser rows for a scrub page: reuses the app's own site parsers.
+
+    `base` is the origin (scheme+host) the page came from, used to resolve a
+    listing's relative link to the RIGHT domain. It matters for Vinted, which
+    is now scraped across several country domains (vinted.se, .com, .co.uk,
+    .fr, .de) — a `/items/<id>` link on vinted.fr must resolve to vinted.fr,
+    not to a hard-coded .se. Defaults to .se so old callers/tests are
+    unchanged."""
     if kind == "tradera":
         return _parse_tradera(html) or []
     if kind == "vinted_se":
+        vb = base or "https://www.vinted.se"
         return _ld_or_anchor(
-            html, "https://www.vinted.se",
-            r'<a[^>]+href="((?:https://www\.vinted\.se)?/items/(\d{5,})[^"]*)"[^>]*>(.*?)</a>') or []
+            html, vb,
+            r'<a[^>]+href="((?:https://www\.vinted\.[a-z.]+)?/items/(\d{5,})[^"]*)"[^>]*>(.*?)</a>') or []
     if kind == "leboncoin":
         return _parse_leboncoin(html) or []
     if kind == "finn":                     # recommerce-first + finn fallbacks
@@ -434,6 +827,12 @@ def _scrub_parse(kind, html):
         return _parse_marktplaats(html) or []
     if kind == "skelbiu":
         return _parse_skelbiu(html) or []
+    if kind == "facebook":
+        # _fb_extract_rows reads the JSON blobs Facebook embeds in the
+        # logged-out search page and returns (title, price, url, photo,
+        # CATEGORY) — the 4-tuple _scrub_rows wants plus the field that
+        # rescues a lock whose seller never wrote the word.
+        return _fb_extract_rows(html) or []
     return []
 
 def _scrub_img_for_link(html_cards, link):
@@ -503,7 +902,7 @@ def _scrub_price_for_link(html_cards, link, fence=None):
         pass
     return ""
 
-def _scrub_rows(kind, html):
+def _scrub_rows(kind, html, base=None):
     """Normalize parser output into scrub dicts: title, price, url, img.
     The parsers return (title, price, url[, img...]) tuples; when no image was
     captured, the card's own photo is pulled from the page HTML (forward-first
@@ -516,7 +915,7 @@ def _scrub_rows(kind, html):
     html_cards = re.sub(r"<script\b.*?</script>", " ", html,
                         flags=re.S | re.I)
     try:
-        parsed = _scrub_parse(kind, html)
+        parsed = _scrub_parse(kind, html, base)
     except Exception as ex:
         # v7.0.2 (B11): the shared JSON-LD parsers raise on odd-but-legal
         # input (a schema.org `url` that is a list, say); the name-search
@@ -557,8 +956,9 @@ def _scrub_rows(kind, html):
         price = str(price or "").strip()
         if not price:
             price = _scrub_price_for_link(html_cards, link, fence)
+        cat = str(row[4]).strip() if len(row) > 4 and row[4] else ""
         out.append({"title": title, "price": price,
-                    "url": link, "key": key, "img": img})
+                    "url": link, "key": key, "img": img, "cat": cat})
     return out
 
 def _scrub_conn(db_path=None):
@@ -575,6 +975,18 @@ def _scrub_conn(db_path=None):
         " site TEXT, title TEXT, price TEXT, usd REAL,"
         " img_url TEXT, img_file TEXT, query TEXT,"
         " first_seen TEXT, last_seen TEXT)")
+    # v8.0.4c: the listing's own category, when the site supplies one. Needed
+    # at DISPLAY time as well as collection time — the gallery re-derives each
+    # row's tier, so without the column a row kept for its category would be
+    # stored and then filtered straight back out of the page it was collected
+    # for. Added by migration; an existing database keeps its rows.
+    try:
+        _cols = {r[1] for r in conn.execute(
+            "PRAGMA table_info(scrub_listings)")}
+        if "cat" not in _cols:
+            conn.execute("ALTER TABLE scrub_listings ADD COLUMN cat TEXT")
+    except sqlite3.Error:
+        pass
     conn.commit()
     return conn
 
@@ -680,9 +1092,15 @@ def _scrub_prune(conn, thumbs_dir, now_iso, expire_days=_SCRUB_EXPIRE_DAYS,
         # v6.9.0/v6.10.0 retro-clean: rows collected before the filters
         # existed leave with their thumbs — junk families AND anything
         # without a lock word (strict mode, per Ferf).
-        junk = [(u, f) for u, t, f in conn.execute(
-                    "SELECT url, title, img_file FROM scrub_listings")
-                if _scrub_classify(str(t or "")) not in ("pad", "lock")]
+        # v8.0.4c: _scrub_tier, not _scrub_classify. This is the THIRD place
+        # a row's tier is decided (collection, gallery, here) and the retro-
+        # clean runs at the end of every night — so while it read titles only
+        # it deleted, within seconds, exactly the category-rescued listings
+        # collection had just stored.
+        junk = [(u, f) for u, t, f, c in conn.execute(
+                    "SELECT url, title, img_file, cat FROM scrub_listings")
+                if _scrub_tier(str(t or ""), str(c or ""))
+                not in ("pad", "lock")]
         for u, f in junk:
             if f:
                 try:
@@ -702,7 +1120,9 @@ def _scrub_prune(conn, thumbs_dir, now_iso, expire_days=_SCRUB_EXPIRE_DAYS,
             "SELECT url, img_file, title, last_seen FROM scrub_listings"
             " WHERE img_file != ''").fetchall()
         rows.sort(key=lambda r: str(r[3] or ""), reverse=True)
-        rows.sort(key=lambda r: _scrub_classify(str(r[2] or "")) == "other")
+        rows.sort(key=lambda r: _scrub_tier(str(r[2] or ""),
+                                            str(r[3] or "") if len(r) > 3
+                                            else "") == "other")
         rows = [(r[0], r[1]) for r in rows]
         for _u, f in rows[thumb_cap:]:
             removed = False
@@ -778,7 +1198,8 @@ def _scrub_should_purge(cfg):
 def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                     fetch=None, sleep=None, rates=None, db_path=None,
                     thumbs_dir=None, img_get=None, now=None,
-                    sites=None, queries=None, purge_first=False):
+                    sites=None, queries=None, purge_first=False,
+                    fb_caps=None):
     """The scrub engine. Walks each site × query up to `pages_per_query`
     pages, politely paced, collecting title/price/url/photo for EVERY listing
     (no name filtering — that is the point), dedupes into scrub_listings,
@@ -793,6 +1214,20 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
     os.makedirs(tdir, exist_ok=True)
     now_iso = now or datetime.datetime.now().isoformat(timespec="seconds")
     cap = int(pages_per_query or _SCRUB_PAGE_CAP)
+    # ...but a site may ask for fewer. Facebook takes 5, not the roster's 20:
+    # its page parameter is unproven, so a deep walk there would mostly be
+    # requests spent proving the same negative over and over.
+
+    def _cap_for(cfg, suffix=""):
+        # A VARIANT walk takes page 1 and stops. Variants and paging are two
+        # ways of reaching the same depth — sorting by newest and then paging
+        # through that sort multiplies them, and 20 words x 3 slices x 5 pages
+        # is 300 requests for a corpus that does not hold 300 new locks a
+        # night. The plain walk keeps its full page cap; the slices are
+        # breadth, not depth.
+        if suffix:
+            return 1
+        return max(1, min(cap, int(cfg.get("page_cap") or cap)))
     # Progress-% on every status line (per Ferf, v6.7.1). The total page
     # count is unknowable up front (walks end early when results run out;
     # a blocked site skips its remaining queries), so the honest unit is a
@@ -801,10 +1236,136 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
     # early-ending walk snaps FORWARD to its unit boundary, and a blocked
     # site completes all its remaining units at once.
     _site_list = list(sites or _SCRUB_SITES)
+    if sites is None:
+        # Shuffle each group's rows among the slots that group already holds.
+        # Hitting the same twelve cities in the same order at the same time
+        # every night is a pattern; this costs nothing and removes it. Only
+        # the default roster is shuffled — an explicit `sites` list (the
+        # chooser, and every test) is honoured exactly as given.
+        import random as _r
+        _by_group = {}
+        for _i, _c in enumerate(_site_list):
+            _g = _c.get("group")
+            if _g:
+                _by_group.setdefault(_g, []).append(_i)
+        for _g, _slots in _by_group.items():
+            _rows = [_site_list[i] for i in _slots]
+            _r.shuffle(_rows)
+            for _i, _row in zip(_slots, _rows):
+                _site_list[_i] = _row
+    # v8.0.4c — a site's WALKS are (word, url-suffix) pairs, not just words.
+    # Facebook gets one extra walk per word per VERIFIED parameter, so
+    # "padlock sorted by newest" and "padlock under $25" are separate walks
+    # over the same corpus — different slices, ordinary page fetches. Every
+    # other site has exactly one suffix, "", and is completely unaffected.
+    # v8.0.4 — site GROUPS. Until Facebook every row was a different host, so
+    # per-site pacing was per-host pacing and the two never needed telling
+    # apart. Facebook's twelve markets are twelve rows on ONE host, and the
+    # per-site pace counter resets at each row: market 2's first request would
+    # land the instant market 1's last one finished, twelve times over. Rows
+    # sharing a group share a pace clock, and share a verdict — if one market
+    # bot-walls us, the rest are not asked tonight either. Asking eleven more
+    # times after a 429 is how you turn a bad night into a ban.
+    _group_last = {}                  # group -> monotonic time of last fetch
+    _group_blocked = set()            # groups that hit _GROUP_STRIKES refusals
+    _group_strikes = {}               # group -> refusals so far tonight
+    _group_nopage = set()             # groups whose page candidates all failed
+    _group_nosort = set()             # groups whose newest-sort was refused,
+                                      # dropped for the night by the fail-safe
+    # v8.0.4b: one refusal used to end the whole group. Ferf's first live run
+    # returned eight cities and then nothing, and four cities' worth of locks
+    # were lost to a single bad answer. A wall that is really a wall answers
+    # more than once; a single 403 is as likely to be one city having a
+    # moment. Three strikes, then stop asking.
+    _GROUP_STRIKES = 3
+    _fb_state = {}                    # ONE Facebook session + budget per run
+
+    def _fb_fetcher(lang, lo, hi):
+        """A Facebook fetcher bound to one market's language and pace.
+
+        Built here rather than inside the site loop so the CAPABILITY PROBE
+        can use exactly the same transport the sweep does — same session,
+        same cookies, same budget, same referer chain. A probe that reached
+        Facebook by a different road would be measuring a different road."""
+        _lang = lang or "en-US,en;q=0.9"
+
+        def _fetch(u, cb, label, _c=_fb_state, _lo=lo, _hi=hi, _lang=_lang):
+            # v8.0.4c — headers that make the chain coherent. Referer is the
+            # Marketplace page we ACTUALLY fetched last, so the trail reads
+            # like someone clicking from one page to the next instead of
+            # twenty searches arriving from nowhere.
+            hdrs = {"Accept-Language": _lang}
+            if _c.get("last_url"):
+                hdrs["Referer"] = _c["last_url"]
+            if "sess" not in _c:
+                sess, tls_ok = _fb_session()
+                _c["sess"], _c["tls"], _c["n"] = sess, tls_ok, 0
+                if tls_ok:
+                    # Browse before searching, once, as a person would — then
+                    # WAIT, rather than searching in the same breath. No
+                    # referer on this one: it is the arrival, and an arrival
+                    # has none.
+                    try:
+                        _home = "https://www.facebook.com/marketplace/"
+                        sess.get(_home, timeout=30,
+                                 headers={"Accept-Language": _lang})
+                        _c["n"] += 1
+                        _c["last_url"] = _home
+                        hdrs["Referer"] = _home
+                        do_sleep(_lo + (_hi - _lo) * random.random())
+                    except Exception:
+                        pass
+            if not _c.get("tls"):
+                cb("  %s: curl_cffi is not installed — Facebook needs a "
+                   "browser TLS fingerprint, skipping" % label)
+                return 0, ""
+            if _c["n"] >= _FB_SCRUB_MAX_REQUESTS:
+                # Hard ceiling for the whole run. Reached only if the roster
+                # grows or something loops; either way the answer is to stop.
+                cb("  %s: Facebook request budget for tonight is spent (%d) "
+                   "— skipping the rest" % (label, _FB_SCRUB_MAX_REQUESTS))
+                return 0, ""
+            try:
+                r = _c["sess"].get(u, timeout=30, headers=hdrs)
+                _c["n"] += 1
+                _c["last_url"] = u
+                return (getattr(r, "status_code", 0) or 0, r.text or "")
+            except Exception as ex:
+                _c["n"] += 1
+                cb("  %s: fetch error %s" % (label, ex))
+                return 0, ""
+
+        return _fetch
+
+    # The capability probe. Runs at most once per sweep, only when Facebook
+    # is actually in tonight's roster and only when the recorded verdicts are
+    # missing or older than the TTL. Its findings go back in the summary so
+    # the caller can persist them; nothing here is assumed between runs.
+    _caps = fb_caps if isinstance(fb_caps, dict) else {}
+    if (fetch is None and any(c.get("group") == "facebook"
+                              for c in _site_list)
+            and _fb_caps_stale(_caps, now_iso)):
+        try:
+            _res = _fb_probe_capabilities(
+                _fb_fetcher(None, *_FB_SCRUB_PACE), status_cb)
+            if _res:
+                _caps = {"checked": now_iso,
+                         "names": [n for n, _ in _FB_CAP_CANDIDATES],
+                         "result": _res}
+        except Exception as ex:
+            status_cb("  Facebook probe: skipped — %s: %s"
+                      % (type(ex).__name__, ex))
+    summary_caps = _caps
+    _fb_variants = _fb_working_variants(_caps)
+
+    def _walks_for(cfg):
+        words = list(queries or cfg.get("queries") or _SCRUB_QUERIES)
+        sfx = [""] + (list(_fb_variants) if cfg.get("group") == "facebook"
+                      else [])
+        return [(w, v) for w in words for v in sfx]
+
     _prog = {"done": 0.0, "page": 0,
-             "total": max(1, sum(len(queries or c.get("queries")
-                                     or _SCRUB_QUERIES)
-                                 for c in _site_list))}
+             "total": max(1, sum(len(_walks_for(c)) for c in _site_list))}
     _raw_cb = status_cb
 
     def status_cb(msg, _p=_prog, _cb=_raw_cb):
@@ -818,22 +1379,50 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                   f"listing(s) and {pf} thumbnail(s); starting fresh.")
     conn = _scrub_conn(db_path)
     summary = {"pages": 0, "seen": 0, "new": 0, "thumbs": 0, "junk": 0,
-               "blocked": [], "sites": {}}
+               "by_cat": 0, "blocked": [], "sites": {},
+               # What the capability probe found (or was already told), so the
+               # caller can persist it and the next run need not ask again.
+               "fb_caps": summary_caps,
+               # Probe requests count too — they are real page loads and the
+               # budget already charged for them.
+               "pages_probe": int(_fb_state.get("n") or 0)}
     try:
         for cfg in _site_list:
             site = str(cfg.get("site") or "?")
             site_new = 0
             site_priced = 0            # new rows that also got a USD price
             site_blocked = False
+            _group = str(cfg.get("group") or "")
+            # The origin this site's pages come from, so a listing's relative
+            # link resolves to the RIGHT domain — one parser serves the five
+            # Vinted country domains (see _scrub_origin). None for the ordinary
+            # roster sites, whose parsers already emit absolute links.
+            _origin = _scrub_origin(cfg.get("base"))
             _site_base = _prog["done"]
-            _site_units = len(queries or cfg.get("queries")
-                              or _SCRUB_QUERIES)
+            _site_units = len(_walks_for(cfg))
+            if _group and _group in _group_blocked:
+                status_cb("  %s: skipped — %s refused us %d times tonight"
+                          % (site, _group, _group_strikes.get(_group, 0)))
+                summary["blocked"].append(site)
+                summary["sites"][site] = {"new": 0, "priced": 0,
+                                          "skipped": _group}
+                _prog["done"] = _site_base + _site_units
+                _prog["page"] = 0
+                continue
             try:
                 # Transport: the injected `fetch` (tests) always wins; otherwise a
                 # per-site fetcher — Leboncoin goes through the app's warmed
                 # browser-TLS session first (the shipped anti-DataDome pattern),
                 # falling back to the standard hardened GET, exactly like the
                 # name-search probe does.
+                # Unpacked BEFORE the transport dispatch: the Facebook
+                # closure captures these as default arguments, and defaults
+                # are evaluated when the function is DEFINED. Assigning them
+                # after cost one UnboundLocalError per market, which the
+                # per-site handler below dutifully caught and turned into a
+                # status line — so every Facebook market failed silently and
+                # the sweep still called it a night's work.
+                _lo, _hi = cfg.get("pace", (6.0, 9.0))
                 if fetch is not None:
                     site_fetch = fetch
                 elif cfg.get("fetch") == "lbc":
@@ -843,31 +1432,84 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                             st, txt = _scrape_get(u, cb, label=label,
                                                   headers=_MP_UA)
                         return st, txt
+                elif cfg.get("fetch") == "fb":
+                    site_fetch = _fb_fetcher(cfg.get("lang"), _lo, _hi)
                 else:
                     def site_fetch(u, cb, label):
                         return _scrape_get(u, cb, label=label, headers=_MP_UA)
                 # Politeness: pace BEFORE every fetch after the site's first, so
                 # candidate probes and query/page transitions are paced too —
-                # never two back-to-back hits on the same site.
-                _lo, _hi = cfg.get("pace", (6.0, 9.0))
+                # never two back-to-back hits on the same site. (_lo/_hi are
+                # unpacked above, before the transports that capture them.)
                 _nfetch = [0]
+                # Newest-first sort (rows that carry a `sort`, e.g. Vinted).
+                # Starts already-off if an EARLIER row in this group tripped the
+                # fail-safe, so the whole group settles on one answer per night.
+                _nosort = [bool(_group) and _group in _group_nosort]
 
                 def paced_fetch(u, _lo=_lo, _hi=_hi, _n=_nfetch, _s=site,
-                                _f=site_fetch):
+                                _f=site_fetch, _g=_group,
+                                _srt=cfg.get("sort"), _ns=_nosort,
+                                _gns=_group_nosort):
                     if _n[0]:
                         do_sleep(_lo + (_hi - _lo) * random.random())
+                    elif _g:
+                        # First fetch of this row. Later ones are already
+                        # paced above; this is the seam between two rows on
+                        # the same host, and it is the only place the gap
+                        # would otherwise be zero.
+                        _prev = _group_last.get(_g)
+                        if _prev is not None:
+                            # Jittered, like the intra-site pace. A gap of
+                            # exactly _lo every time is a metronome, and a
+                            # metronome is the easiest thing in the world to
+                            # spot in a request log.
+                            _want = _lo + (_hi - _lo) * random.random()
+                            _gap = _want - (time.monotonic() - _prev)
+                            if _gap > 0:
+                                do_sleep(_gap)
                     _n[0] += 1
-                    return _f(u, status_cb, _s)
+                    try:
+                        # Newest-first sort, when the row asked for one and the
+                        # url is the query-string form there is somewhere safe
+                        # to append it (a path-style page_url site has not, and
+                        # is left in its default order). The sort is the one
+                        # UNPROVEN thing in the url: if the sorted fetch answers
+                        # a stop status, pace once and retry WITHOUT it — a site
+                        # that answers unsorted was rejecting the sort, so drop
+                        # it for the night across the whole group and carry on.
+                        if (_srt and not _ns[0] and "?" in u
+                                and _srt not in u):
+                            st, txt = _f(u + _srt, status_cb, _s)
+                            if st in _SCRUB_STOP_STATUSES:
+                                do_sleep(_lo + (_hi - _lo) * random.random())
+                                st2, txt2 = _f(u, status_cb, _s)
+                                if st2 not in _SCRUB_STOP_STATUSES:
+                                    _ns[0] = True
+                                    if _g:
+                                        _gns.add(_g)
+                                    status_cb(
+                                        "  %s: newest-first sort refused — "
+                                        "continuing in the site's default "
+                                        "order" % _s)
+                                    return st2, txt2
+                            return st, txt
+                        return _f(u, status_cb, _s)
+                    finally:
+                        if _g:
+                            _group_last[_g] = time.monotonic()
 
-                for query in (queries or cfg.get("queries") or _SCRUB_QUERIES):
+                for query, _sfx in _walks_for(cfg):
                     if site_blocked:
                         break
                     q = urllib.parse.quote_plus(query)
+                    _qlabel = query + (" " + _sfx.lstrip("&") if _sfx else "")
+                    _cap = _cap_for(cfg, _sfx)
                     prev_keys = None
                     page_param = None          # locked in once validated on page 2
-                    for p in range(1, cap + 1):
+                    for p in range(1, _cap + 1):
                         if p == 1:
-                            url = cfg["base"].format(q=q)
+                            url = cfg["base"].format(q=q) + _sfx
                         else:
                             # Page-URL candidates, normalized to FULL templates:
                             # a site-specific whole-URL form (path-embedded pages
@@ -879,8 +1521,15 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                 tmpls = [page_param]
                             elif cfg.get("page_url"):
                                 tmpls = [cfg["page_url"]]
+                            elif _group and _group in _group_nopage:
+                                # This group already proved on an earlier word
+                                # that none of its page candidates do anything.
+                                # Twenty words x two candidates is forty
+                                # requests a night spent re-proving the same
+                                # negative; one is enough.
+                                tmpls = []
                             else:
-                                tmpls = [cfg["base"] + pp
+                                tmpls = [cfg["base"] + _sfx + pp
                                          for pp in cfg.get("page_params", [])]
                             url = None
                             rows = []
@@ -893,10 +1542,21 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                               "off, stopping this site tonight")
                                     summary["blocked"].append(site)
                                     site_blocked = True
+                                    if _group:
+                                        _group_strikes[_group] = \
+                                            _group_strikes.get(_group, 0) + 1
+                                        if (_group_strikes[_group]
+                                                >= _GROUP_STRIKES):
+                                            _group_blocked.add(_group)
+                                            status_cb(
+                                                "  %s refused %d times — not "
+                                                "asking it again tonight"
+                                                % (_group, _GROUP_STRIKES))
                                     break
                                 if st2 != 200:
                                     continue
-                                rows2 = _scrub_rows(cfg["parser"], html2)
+                                rows2 = _scrub_rows(cfg["parser"], html2,
+                                                    base=_origin)
                                 keys2 = {r["key"] for r in rows2}
                                 # Accept only a MOSTLY-new page: live pages churn,
                                 # so "any difference" would lock in a parameter
@@ -913,7 +1573,17 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                 # Either the results genuinely ended (an empty or
                                 # repeated next page) or no pagination parameter
                                 # works — both mean the walk is done.
-                                status_cb(f"  {site}: “{query}” ended after "
+                                if (p == 2 and tmpls and _group
+                                        and not page_param):
+                                    # Failed on the FIRST page-2 attempt of the
+                                    # group: the candidates are the suspects,
+                                    # not the results. Remember it.
+                                    _group_nopage.add(_group)
+                                    status_cb(
+                                        "  %s: no page parameter works — "
+                                        "one page per search from here"
+                                        % _group)
+                                status_cb(f"  {site}: “{_qlabel}” ended after "
                                           f"page {p-1}")
                                 break
                         if p == 1:
@@ -924,12 +1594,22 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                           "stopping this site tonight")
                                 summary["blocked"].append(site)
                                 site_blocked = True
+                                if _group:
+                                    _group_strikes[_group] = \
+                                        _group_strikes.get(_group, 0) + 1
+                                    if _group_strikes[_group] >= _GROUP_STRIKES:
+                                        _group_blocked.add(_group)
+                                        status_cb(
+                                            "  %s refused %d times — not "
+                                            "asking it again tonight"
+                                            % (_group, _GROUP_STRIKES))
                                 break
                             if st != 200:
-                                status_cb(f"  {site}: HTTP {st} on “{query}” — "
-                                          "skipping this query")
+                                status_cb(f"  {site}: HTTP {st} on “{_qlabel}” — "
+                                          "skipping this walk")
                                 break
-                            rows = _scrub_rows(cfg["parser"], html)
+                            rows = _scrub_rows(cfg["parser"], html,
+                                               base=_origin)
                         if not rows:
                             break
                         keys = {r["key"] for r in rows}
@@ -953,10 +1633,12 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                             # kept. Junk families AND titles with no lock word
                             # at all never enter the DB, never cost a
                             # thumbnail download.
-                            if _scrub_classify(r["title"]) not in ("pad",
-                                                                   "lock"):
+                            _t = _scrub_tier(r["title"], r.get("cat", ""))
+                            if _t not in ("pad", "lock"):
                                 summary["junk"] += 1
                                 continue
+                            _rescued = (_t == "lock" and _scrub_classify(
+                                r["title"]) == "other")
                             usd = _usd_estimate(r["price"], cfg["currency"], fx)
                             cur = conn.execute(
                                 "SELECT img_file FROM scrub_listings WHERE url=?",
@@ -973,9 +1655,16 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                 pending.append(("new", (
                                     r["key"], r["url"], site, r["title"],
                                     r["price"], usd, r["img"], img_file, query,
-                                    now_iso, now_iso)))
+                                    now_iso, now_iso, r.get("cat", ""))))
                                 summary["new"] += 1
                                 site_new += 1
+                                if _rescued:
+                                    # Counted on the INSERT, not on the
+                                    # sighting: the same listing comes back on
+                                    # every word and every page, and counting
+                                    # it each time would report a number four
+                                    # times the truth.
+                                    summary["by_cat"] += 1
                                 if usd is not None:
                                     site_priced += 1
                             else:
@@ -1004,8 +1693,8 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                     "INSERT OR REPLACE INTO scrub_listings"
                                     " (url, link, site, title, price, usd,"
                                     "  img_url, img_file, query, first_seen,"
-                                    "  last_seen)"
-                                    " VALUES (?,?,?,?,?,?,?,?,?,?,?)", params)
+                                    "  last_seen, cat)"
+                                    " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", params)
                             elif kind == "fix":
                                 conn.execute(
                                     "UPDATE scrub_listings SET last_seen=?,"
@@ -1017,7 +1706,7 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                                     " price=?, usd=? WHERE url=?", params)
                         conn.commit()
                         _prog["page"] = p
-                        status_cb(f"  {site} “{query}” page {p}: {len(rows)} "
+                        status_cb(f"  {site} “{_qlabel}” page {p}: {len(rows)} "
                                   f"listings ({summary['new']} new so far)")
                     # one (site × query) walk finished — snap to its boundary
                     _prog["done"] = min(_prog["done"] + 1,
@@ -1029,7 +1718,16 @@ def run_photo_scrub(status_cb=lambda s: None, pages_per_query=None,
                 # per-site health record: new rows + how many of them carried a
                 # convertible price — the done-message prints this so a parser
                 # that stops finding prices is VISIBLE, not silent (canary rule)
-                summary["sites"][site] = {"new": site_new, "priced": site_priced}
+                # v8.0.4b: say which of the two zeros this was. A city that
+                # was ASKED and had nothing reads identically to one that was
+                # never asked, and Ferf's first run had four of one and none
+                # of the other with no way to tell from the gallery.
+                summary["sites"][site] = {"new": site_new,
+                                          "priced": site_priced,
+                                          "asked": _nfetch[0]}
+                if not site_new and not site_blocked:
+                    status_cb("  %s: asked %d time(s), nothing to keep"
+                              % (site, _nfetch[0]))
             except Exception as ex:
                 # v7.0.2 (B11): one site's parser or page blowing up must not
                 # end the whole sweep (it used to: the remaining sites were
@@ -1080,6 +1778,11 @@ def write_scrub_gallery(db_path=None, out_path=None, now=None,
             " last_seen, img_url FROM scrub_listings"
             " ORDER BY first_seen DESC"
         ).fetchall()
+        # Categories in a SIDE map, deliberately not a column of the row
+        # tuple: card() unpacks that tuple positionally and widening it here
+        # broke the page. The tier needs the category; the card does not.
+        _cats = {u: (c or "") for u, c in conn.execute(
+            "SELECT url, cat FROM scrub_listings")}
     finally:
         try:
             conn.close()
@@ -1102,7 +1805,12 @@ def write_scrub_gallery(db_path=None, out_path=None, now=None,
     # v6.10.0 strict mode (per Ferf): ONLY lock-worded listings exist here.
     # Anything else that predates the collection-time filter is not
     # rendered at all (the next prune deletes it for real).
-    tier = {r[0]: _scrub_classify(str(r[3] or "")) for r in live}
+    # v8.0.4c: tier by title AND category, exactly as collection did. The
+    # gallery RE-DERIVES this rather than reading a stored verdict, so using
+    # the title alone here would collect a category-rescued listing and then
+    # filter it straight back out of the page it was collected for.
+    tier = {r[0]: _scrub_tier(str(r[3] or ""), _cats.get(r[0], ""))
+            for r in live}
     live = [r for r in live if tier[r[0]] in ("pad", "lock")]
     n_pad = sum(1 for r in live if tier[r[0]] == "pad")
     n_lock = sum(1 for r in live if tier[r[0]] == "lock")
@@ -1255,6 +1963,121 @@ body.mode-lock .card.c-other{{display:none}}
         except OSError:
             pass
     return path
+
+# ---------------------------------------------------------------------------
+# Spreading Facebook across the day (v8.0.4c, item 5)
+#
+# The rest of the roster runs in one nightly pass and that is fine: twelve
+# different hosts, one visit each. Facebook is one host visited twenty-odd
+# times, and doing that in a single block at 02:30 every night is a pattern no
+# amount of jitter inside the block can hide — the block itself is the tell.
+#
+# So the Facebook markets are split into slices, and each slice runs at its
+# own randomly-chosen time inside its own window, during WAKING HOURS. Nobody
+# browses Marketplace at 3am; a few searches after breakfast and a few after
+# lunch is what a person looks like. The times are redrawn every day, so the
+# schedule is never the same twice.
+_FB_SPREAD_SLICES = 4                      # sweeps per day
+_FB_SPREAD_WINDOW = (8, 23)                # earliest, latest hour (local)
+
+
+def fb_slice_times(day, slices=_FB_SPREAD_SLICES, window=_FB_SPREAD_WINDOW,
+                   rng=None):
+    """One randomised HH:MM per slice for `day`, in order, inside `window`.
+
+    Deterministic given `rng`, so the tests can pin it. Each slice owns an
+    equal share of the window and picks a minute inside its own share, so two
+    slices can never collide or run out of order however the dice fall."""
+    import random as _r
+    rnd = rng or _r.Random()
+    lo, hi = window
+    span = max(1, (hi - lo) * 60)              # minutes in the whole window
+    each = span // max(1, slices)
+    out = []
+    for i in range(max(1, slices)):
+        start = lo * 60 + i * each
+        # leave a minute at each end so a slice never lands on the boundary
+        m = start + rnd.randint(1, max(1, each - 2))
+        out.append("%02d:%02d" % (m // 60, m % 60))
+    return out
+
+
+def fb_slice_plan(now_dt, cfg, rng=None):
+    """Today's slice times, drawing a fresh set on a new day.
+
+    Returns (times, changed). `changed` tells the caller to save the config —
+    the plan has to persist or a restart would redraw the day's times and run
+    slices that already ran."""
+    today = now_dt.date().isoformat()
+    times = cfg.get("fb_slice_times") or []
+    n = int(cfg.get("fb_slices") or _FB_SPREAD_SLICES)
+    if cfg.get("fb_slice_date") == today and len(times) == n:
+        return list(times), False
+    times = fb_slice_times(today, n, rng=rng)
+    cfg["fb_slice_date"] = today
+    cfg["fb_slice_times"] = times
+    cfg["fb_slice_done"] = []
+    return list(times), True
+
+
+def fb_slice_due(now_dt, cfg, rng=None):
+    """The slice index due right now, or None.
+
+    Same ten-minute grace the nightly scrub uses: a dialog left open or any
+    stall spanning the exact minute delays a slice, it does not skip it.
+
+    Read-only with respect to a plan that already exists. It will draw one if
+    today has none, but the CALLER has to persist it — this is polled every
+    three seconds and a plan that is redrawn and never saved would reset
+    fb_slice_done on every restart, letting the same slice run again and
+    again. See _scrub_timer_poll, which saves it."""
+    try:
+        if not cfg.get("scrub_nightly") or not cfg.get("fb_spread", True):
+            return None
+        times, _changed = fb_slice_plan(now_dt, cfg, rng=rng)
+        done = set(cfg.get("fb_slice_done") or [])
+        for i, t in enumerate(times):
+            if i in done or not _valid_scrub_time(t):
+                continue
+            hh, mm = t.split(":")
+            sched = now_dt.replace(hour=int(hh), minute=int(mm),
+                                   second=0, microsecond=0)
+            if sched <= now_dt < sched + datetime.timedelta(minutes=10):
+                return i
+        return None
+    except Exception:
+        return None
+
+
+def fb_slice_sites(all_sites, index, slices=None, done=None):
+    """The Facebook rows belonging to slice `index`.
+
+    Split by position in the roster so every market lands in exactly one
+    slice and none is ever missed — the within-group shuffle in
+    run_photo_scrub is what varies the ORDER inside a slice.
+
+    CATCH-UP: the last slice of the day also takes any earlier slice that
+    never ran. Spreading across waking hours assumes the PC is on during
+    them, and on a machine that is only awake overnight every slice would be
+    missed and Facebook would quietly never run at all — a feature that
+    silently does nothing, which is the failure this project keeps meeting.
+    Pass `done` (the indexes already run today) to enable it."""
+    fb = [c for c in all_sites if c.get("group") == "facebook"]
+    n = max(1, int(slices or _FB_SPREAD_SLICES))
+    if not fb:
+        return []
+    per = -(-len(fb) // n)                   # ceil, so nothing is dropped
+
+    def _slice(i):
+        return fb[i * per:(i + 1) * per]
+
+    out = list(_slice(index))
+    if done is not None and index >= n - 1:
+        missed = [i for i in range(n) if i != index and i not in set(done)]
+        for i in missed:
+            out += _slice(i)
+    return out
+
 
 def _valid_scrub_time(s):
     """True for a valid 24h 'HH:MM'."""

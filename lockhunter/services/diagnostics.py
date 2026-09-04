@@ -31,9 +31,9 @@ def build_help_report():
             "SELECT COUNT(*) FROM locks WHERE belt='Black' AND belt_full"
             " LIKE 'Black %'").fetchone()[0]
         own = conn.execute("SELECT COUNT(*) FROM my_collection WHERE"
-                           " status='own'").fetchone()[0]
+                           " status IN ('own','both')").fetchone()[0]
         wsh = conn.execute("SELECT COUNT(*) FROM my_collection WHERE"
-                           " status='wishlist'").fetchone()[0]
+                           " status IN ('wishlist','both')").fetchone()[0]
         conn.close()
         diag.append(f"Catalog: {n_locks} locks ({n_tier} Black-tiered) | "
                     f"Owned {own} - Wishlist {wsh}")
