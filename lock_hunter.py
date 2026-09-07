@@ -474,7 +474,7 @@ try:
         _lpu_api_payload, _other_profile_cached, _profile_ids_new,
         _set_shipto_country, canonical_profile_url, extract_profile_uid,
         fetch_other_profile, fetch_profile_via_api, import_lpu_profile,
-        save_profile,
+        resolve_collector, save_profile,
     )
     from lockhunter.services.owners import (                # noqa: E402
         LEADERBOARD_URL, _is_no_display_name, _owners_cache_path,
@@ -1914,14 +1914,16 @@ class LockHunter(tk.Tk):
                  ).pack(anchor="w", padx=16, pady=(12 if not reason else 2, 8))
         tk.Label(win, bg=self.C_PANEL, fg=self.C_TEXT, justify="left",
                  font=("Segoe UI Semibold", 10),
-                 text="Your LPU profile link").pack(anchor="w", padx=16)
+                 text="Your name, or your LPU profile link").pack(anchor="w", padx=16)
         tk.Label(win, bg=self.C_PANEL, fg=self.C_MUTE, justify="left", font=F,
                  wraplength=560, text=(
-                     "On lpubelts.com open your profile and copy the address "
-                     "bar — any collection view is fine. It looks like  "
-                     "https://lpubelts.com/#/profile/<your-id>\n"
-                     "Your member id on its own works too, as does the "
-                     "profile service URL.")
+                     "Type your collector name (e.g. Ferf) — it's matched on the "
+                     "LPU leaderboard. Or open your profile on lpubelts.com and "
+                     "copy the address bar (any collection view is fine); it looks "
+                     "like  https://lpubelts.com/#/profile/<your-id>\n"
+                     "Your member id on its own works too, as does the profile "
+                     "service URL. If your name isn't on the leaderboard yet, "
+                     "paste the link instead.")
                  ).pack(anchor="w", padx=16, pady=(0, 4))
         url_var = tk.StringVar(value=url_prefill or "")
         url_entry = tk.Entry(win, textvariable=url_var, width=70,
@@ -1952,10 +1954,24 @@ class LockHunter(tk.Tk):
                                 "lpubelts.com and has /profile/<id> in it.")
                 url_entry.focus_set()
                 return
-            if not extract_profile_uid(url):
-                err.config(text="That doesn't look like an LPU profile. "
-                                "Paste your lpubelts.com profile link, the "
-                                "profile service URL, or just your member id.")
+            # v8.0.4: a NAME is accepted here too (same as Compare), resolved to
+            # a uid by the import worker (a leaderboard read, off this thread).
+            # But a value that is clearly a LINK yet carries no /profile/<id> is
+            # a malformed paste, not a name — reject THAT inline rather than hand
+            # a leaderboard/settings URL to the worker to be looked up as a
+            # person. A plain word ("Ferf") has none of these markers and passes.
+            looks_like_link = ("://" in url or "lpubelts" in url.lower()
+                               or url.lower().startswith("http"))
+            if not url:
+                err.config(text="Type your name (e.g. Ferf), or paste your "
+                                "lpubelts.com profile link, the profile service "
+                                "URL, or your member id.")
+                url_entry.focus_set()
+                return
+            if looks_like_link and not extract_profile_uid(url):
+                err.config(text="That doesn't look like an LPU profile link — it "
+                                "has no /profile/<id> in it. Paste your profile "
+                                "link, or just type your name.")
                 url_entry.focus_set()
                 return
             result["value"] = url
@@ -2009,13 +2025,19 @@ class LockHunter(tk.Tk):
         # id), store ONE shape. Must happen BEFORE collection= is glued on -
         # see canonical_profile_url for what that would otherwise do to a
         # bare id.
-        url = canonical_profile_url(url) or url
-        # normalize the saved link (the import ignores collection=; this
-        # only keeps it consistent)
-        url = re.sub(r"[?&]collection=[^&]*", "", url)
-        url = url + ("&collection=Any" if "?" in url else "?collection=Any")
-        self.cfg["profile_url"] = url
-        save_cfg(self.cfg)
+        # v8.0.4: the dialog accepts a NAME now too. A name can't be
+        # canonicalised until it's resolved against the leaderboard (a network
+        # read), so only a link/id is saved here; a bare name is just put in the
+        # box and the import worker resolves it and saves the canonical link.
+        # Never persist an unresolved name — it would become a dead saved link.
+        if extract_profile_uid(url):
+            url = canonical_profile_url(url) or url
+            # normalize the saved link (the import ignores collection=; this
+            # only keeps it consistent)
+            url = re.sub(r"[?&]collection=[^&]*", "", url)
+            url = url + ("&collection=Any" if "?" in url else "?collection=Any")
+            self.cfg["profile_url"] = url
+            save_cfg(self.cfg)
         try:
             self.profile_var.set(url)
         except Exception:
@@ -3127,10 +3149,11 @@ class LockHunter(tk.Tk):
         desc.pack(fill="x", pady=(0, 10))
         tk.Label(
             desc,
-            text=("Enter someone else's LPU profile link, then choose what to "
-                  "show: only the locks they own that are on your wishlist, or "
-                  "every lock they own that you don't. Switching between the "
-                  "two never re-reads their profile."),
+            text=("Enter a collector's name (e.g. Ferf) or paste their LPU "
+                  "profile link, then choose what to show: only the locks they "
+                  "own that are on your wishlist, or every lock they own that "
+                  "you don't. Switching between the two never re-reads their "
+                  "profile."),
             bg=self.C_PANEL, fg=self.C_MUTE, font=("Segoe UI", 10),
             justify="left", wraplength=620).pack(side="left", anchor="w")
         # Where to FIND a profile link to paste: the LPU locks leaderboard
@@ -3238,21 +3261,15 @@ class LockHunter(tk.Tk):
         if not url:
             messagebox.showinfo(
                 "Compare",
-                "Paste someone's LPU profile link first.\n\n"
-                "It looks like:\n"
+                "Enter a collector's name (e.g. Ferf) or paste their LPU "
+                "profile link first.\n\nThe link looks like:\n"
                 "   https://lpubelts.com/#/profile/<their-id>?collection=Own")
             return
-        # v7.0.3: ask the PARSER, not a substring. The connect dialog now
-        # accepts three shapes; testing for the literal "profile/" here
-        # rejected two of them and made the app contradict itself.
-        if not extract_profile_uid(url):
-            messagebox.showwarning(
-                "Compare",
-                "That doesn't look like an LPU profile.\n\n"
-                "Paste their profile link:\n"
-                "   https://lpubelts.com/#/profile/<their-id>?collection=Own\n"
-                "…or just their member id.")
-            return
+        # v8.0.4d: the box accepts a NAME as well as a link/id (twin of the
+        # phone's resolveCollector). A link/id parses up front; a bare name can
+        # only be resolved with a leaderboard fetch, so that — and its "no such
+        # collector" message — happens in the worker, off the UI thread. No
+        # link-shape guard here any more, or it would reject every name.
         # (v6.2.10/v7.0.1: nothing to enter here — the other member's
         # collection is read from the link itself through LPU's profile
         # service; your side comes from your last import)
@@ -3281,15 +3298,27 @@ class LockHunter(tk.Tk):
         threading.Thread(target=self._compare_worker, args=(url,),
                          daemon=True).start()
 
-    def _compare_worker(self, url):
+    def _compare_worker(self, raw):
         try:
-            # who is this? (name= in the link) — for a friendly header
-            m = re.search(r"[?&]name=([^&]+)", url)
-            who = urllib.parse.unquote(m.group(1)) if m else "They"
+            cb = lambda s: self.q.put(("status", s))
+            # v8.0.4d: the box accepts a NAME or a link. A link/id parses
+            # directly; a name is resolved to a uid via the LPU leaderboard
+            # (resolve_collector — twin of the phone's resolveCollector). This
+            # network resolve runs HERE, off the UI thread.
+            try:
+                uid, lb_name = resolve_collector(raw, cb)
+            except Exception as ex:
+                self.q.put(("compare_error",
+                            ("Couldn't find that collector", str(ex))))
+                return
+            # who is this? the leaderboard name for a typed name, else the
+            # link's name= param, else a neutral "They".
+            m = re.search(r"[?&]name=([^&]+)", raw)
+            who = lb_name or (urllib.parse.unquote(m.group(1)) if m else "They")
+            link = canonical_profile_url(uid) if lb_name else raw
             # import_lpu_profile returns (own, wish, uid) and does NOT write to
             # my_collection, so this never disturbs the user's own wishlist.
-            own, wish, uid = import_lpu_profile(
-                url, lambda s: self.q.put(("status", s)), other=True)
+            own, wish, uid = import_lpu_profile(link, cb, other=True)
             if not own and not wish:
                 self.q.put(("compare_error",
                             ("Nothing found in that profile",
@@ -7018,9 +7047,10 @@ class LockHunter(tk.Tk):
         # v7.0.1: just the profile link — the service is read with Lock
         # Hunter's own token, so there is no key to manage any more.
         r1b = _section("LPU profile",
-                       "Your lpubelts.com profile link — Lock Hunter reads "
-                       "your Owned/Wishlist from LPU's profile service with "
-                       "it. Change it here if you connected the wrong one.")
+                       "Your name or your lpubelts.com profile link — Lock "
+                       "Hunter reads your Owned/Wishlist from LPU's profile "
+                       "service with it. Change it here if you connected the "
+                       "wrong one.")
         self._lpu_link_lbl = tk.Label(
             r1b, text=self._lpu_link_status(),
             bg=self.C_BG, fg=self.C_MUTE, font=("Segoe UI", 10))
@@ -8656,30 +8686,27 @@ class LockHunter(tk.Tk):
             # off a SECOND import of the same profile.
             self._prompt_profile(force=True)
             return
-        # v7.0.3: see the Compare gate above - the parser decides, or the
-        # dialog accepts a shape this screen then refuses, permanently
-        # (cfg["profile_url"] is set, so the dialog never re-offers itself).
-        if not extract_profile_uid(url):
-            messagebox.showwarning(
-                "Lock Hunter",
-                "That doesn't look like an LPU profile.\n\n"
-                "Paste your profile link:\n"
-                "   https://lpubelts.com/#/profile/<your-id>?collection=Any\n"
-                "…or just your member id.")
-            return
-        # v7.0.3: this is the SECOND pipeline that writes cfg["profile_url"],
-        # and the gate above was widened without it. Canonicalise here too or
-        # a bare id becomes "<id>?collection=Any" below - which parses as
-        # nothing, fails the import, and leaves a saved link that every later
-        # "Update profile" refuses. Same reason as in _lpu_connect.
-        url = canonical_profile_url(url) or url
-        # normalize to the ?collection=Any form (the app reads Own + Wishlist
-        # regardless, but this keeps the saved link consistent)
-        url = re.sub(r"[?&]collection=[^&]*", "", url)
-        url = url + ("&collection=Any" if "?" in url else "?collection=Any")
-        self.profile_var.set(url)
-        self.cfg["profile_url"] = url
-        save_cfg(self.cfg)
+        # v8.0.4: the box accepts a NAME too now (same as Compare). A link or id
+        # is canonicalised and SAVED here for immediate feedback (unchanged from
+        # v7.0.3). A bare name can't be canonicalised until it's resolved against
+        # the LPU leaderboard — a network read — so it's passed through RAW and
+        # the worker saves cfg["profile_url"] only AFTER it resolves. That way a
+        # name that matches nothing never persists as a dead saved link (the very
+        # trap the v7.0.3 note below warns about).
+        if extract_profile_uid(url):
+            # v7.0.3: this is the SECOND pipeline that writes cfg["profile_url"],
+            # and the gate above was widened without it. Canonicalise here too or
+            # a bare id becomes "<id>?collection=Any" below - which parses as
+            # nothing, fails the import, and leaves a saved link that every later
+            # "Update profile" refuses. Same reason as in _lpu_connect.
+            url = canonical_profile_url(url) or url
+            # normalize to the ?collection=Any form (the app reads Own + Wishlist
+            # regardless, but this keeps the saved link consistent)
+            url = re.sub(r"[?&]collection=[^&]*", "", url)
+            url = url + ("&collection=Any" if "?" in url else "?collection=Any")
+            self.profile_var.set(url)
+            self.cfg["profile_url"] = url
+            save_cfg(self.cfg)
         self.profile_btn.config(state="disabled")
         self.profile_btn.config(text="Working…")
         self._profile_running = True
@@ -8687,17 +8714,27 @@ class LockHunter(tk.Tk):
         threading.Thread(target=self._profile_worker, args=(url,),
                          daemon=True).start()
 
-    def _profile_worker(self, url):
+    def _profile_worker(self, raw):
         try:
-            own, wish, uid = import_lpu_profile(
-                url, lambda s: self.q.put(("status", s)))
+            cb = lambda s: self.q.put(("status", s))
+            # v8.0.4: the box accepts a NAME or a link (same as Compare). A
+            # link/id parses straight through (resolve_collector returns its uid
+            # and no leaderboard name); a typed name is resolved to a uid against
+            # the LPU leaderboard HERE, off the UI thread. What we SAVE is always
+            # the canonical profile URL — never the raw name, so a name that
+            # matches nothing never persists as a dead saved link.
+            r_uid, lb_name = resolve_collector(raw, cb)
+            url = (canonical_profile_url(r_uid) + "?collection=Any") if lb_name else raw
+            own, wish, uid = import_lpu_profile(url, cb)
             save_profile(uid, own, wish)
             self.cfg["profile_url"] = url
             self.cfg["profile_uid"] = uid
             self.cfg["profile_synced"] = datetime.datetime.now().isoformat(timespec="seconds")
             save_cfg(self.cfg)
             self._phone_refresh_profile()
-            self.q.put(("profile_loaded", None))
+            # v8.0.4: carry the canonical link back so the box stops showing the
+            # raw NAME the user typed and reflects the profile actually loaded.
+            self.q.put(("profile_loaded", url))
             self.q.put(("status", log(
                 f"✔ Profile loaded: {len(own)} owned, {len(wish)} wishlist.")))
             if not own and not wish:
@@ -9762,6 +9799,14 @@ class LockHunter(tk.Tk):
                     # v6.2.11: an import requested while another was running
                     self._start_profile_import()
                 elif kind == "profile_loaded":
+                    # v8.0.4: when a NAME was typed, the box still shows it and
+                    # cfg was saved in the worker — put the canonical link back
+                    # in the box so it matches what actually loaded.
+                    if payload:
+                        try:
+                            self.profile_var.set(payload)
+                        except Exception:
+                            pass
                     # v7.0.1: the Settings… "LPU profile" label, if it is
                     # showing, now says the collection is really loaded
                     lbl = getattr(self, "_lpu_link_lbl", None)

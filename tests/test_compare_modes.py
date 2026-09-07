@@ -126,7 +126,7 @@ worker = types.SimpleNamespace()
 worker.q = types.SimpleNamespace(items=[])
 worker.q.put = worker.q.items.append
 bind(worker, "_compare_worker")
-worker._compare_worker("https://lpubelts.com/#/profile/OTHERUID?name=Bob")
+worker._compare_worker("https://lpubelts.com/#/profile/OTHERUID12?name=Bob")
 
 kinds = [k for k, _ in worker.q.items]
 chk("the worker produced results", "compare_results" in kinds, kinds)
@@ -241,7 +241,7 @@ big.q = types.SimpleNamespace(items=[])
 big.q.put = big.q.items.append
 bind(big, "_compare_worker")
 try:
-    big._compare_worker("https://lpubelts.com/#/profile/BIG?name=Whale")
+    big._compare_worker("https://lpubelts.com/#/profile/BIGWHALE12?name=Whale")
     errs = [v for k, v in big.q.items if k == "compare_error"]
     got = [v for k, v in big.q.items if k == "compare_results"]
     chk("1200 owned locks compare without an OperationalError", not errs, errs)

@@ -13,6 +13,7 @@ import time
 import urllib.parse
 from lockhunter.database import db
 from lockhunter.errors import ProfileApiError, ProfileKeyRejected
+from lockhunter.net.transport import browser_get
 from lockhunter.prefs import _SHIPTO
 from lockhunter.services.translation import _set_translate_target
 from lockhunter.text.location import _COUNTRY_META
@@ -195,6 +196,13 @@ def _profile_ids_new(data, uid):
     out for the same reason. If safes ever become first-class, the work is to
     sync their dataset too, not to re-merge the ids."""
     payload = data.get("data") if isinstance(data, dict) else None
+    # v8.0.4: the OLD token'd /API/profile/ fallback (still up when the new
+    # service 503s) returns the SAME collections FLAT — {"userId","collections",
+    # …,"status"} with no "data" wrapper. Accept that shape too so one parser
+    # (and its wrong-member safety check) covers both endpoints.
+    if not isinstance(payload, dict) and isinstance(data, dict) \
+            and isinstance(data.get("collections"), dict):
+        payload = data
     if not isinstance(payload, dict):
         raise ProfileApiError("unexpected response shape from the LPU user "
                               "service")
@@ -210,55 +218,105 @@ def _profile_ids_new(data, uid):
     return _lpu_api_ids(cols, "own"), _lpu_api_ids(cols, "wishlist")
 
 
-def fetch_profile_via_api(uid, token=None, status_cb=lambda s: None, timeout=30):
-    """Read a member's Own + Wishlist through LPU's user API. Returns
-    (own, wish) as sets of lock ids; raises ProfileApiError / ProfileKeyRejected
-    on anything unusable. NO fallback — the caller shows the message and the
-    saved collection stays (the LPU DATA RULE).
-
-    v8.0.4: this is LPU's new user endpoint (LPU_USER_API + uid) — OPEN, so no
-    token is sent; the `token` argument is kept only so the existing callers
-    need no change. It replaced the token'd /API/profile/ service that LPU is
-    retiring, and the two were verified to return identical collections
-    (2026-09-03). An EMPTY collection is a valid answer, not an error (review
-    B1): the empty sets are returned and each caller decides what to do (a
-    manual import saves them and says so; the silent startup refresh keeps the
-    saved lists rather than wiping them on a maybe).
-
-    Safety rule: a response whose userId is not the one requested is refused
-    (see _profile_ids_new), so an import can never save one member's collection
-    under another's name."""
+def _read_profile_endpoint(url, uid, label, status_cb, timeout):
+    """One GET to an LPU profile endpoint, sent as Chrome (browser_get) so a
+    bot-wall can't single out the tool. Returns:
+       ("ok",   (own, wish))   a 200 that parsed — empty sets are a valid answer
+       ("auth", status)        401/403
+       ("soft", "<why>")       couldn't use it — TRY THE NEXT endpoint (network
+                               error, 404, 429, 5xx, non-JSON, or a malformed 200)
+    Raises ProfileApiError ONLY for a wrong-member 200 — the safety stop that
+    must never be papered over by falling through to the other endpoint."""
     try:
-        r = requests.get(LPU_USER_API + urllib.parse.quote(str(uid), safe=""),
-                         headers={"User-Agent": f"LockHunter/{VERSION}"},
-                         timeout=timeout)
+        r = browser_get(url, timeout=timeout)
     except Exception as ex:
-        raise ProfileApiError(f"couldn't reach the LPU profile service ({ex})")
-    if r.status_code == 404:
-        raise ProfileApiError("LPU has no profile with that id — check the "
-                              "profile link")
-    if r.status_code in (401, 403):
-        raise ProfileKeyRejected(
-            f"LPU's profile service refused this request (HTTP "
-            f"{r.status_code}). If it happens for every profile, Lock "
-            f"Hunter's access to the service has changed — please check for "
-            f"a newer Lock Hunter (status bar → Check for updates); if only "
-            f"for this one profile, that member's collection isn't available "
-            f"through the service.")
-    if r.status_code == 429:
-        raise ProfileApiError("LPU's profile service is rate-limiting us "
-                              "(HTTP 429). Try again shortly.")
-    if r.status_code != 200:
-        raise ProfileApiError(f"LPU profile service returned HTTP "
-                              f"{r.status_code}")
+        return ("soft", f"{label}: couldn't reach ({ex})")
+    st = r.status_code
+    if st in (401, 403):
+        return ("auth", st)
+    if st != 200:
+        # 404 / 429 / 502 / 503 / 504 / anything else: this endpoint can't serve
+        # it right now — let the caller try the other one.
+        return ("soft", f"{label}: HTTP {st}")
     try:
         data = r.json()
     except Exception:
-        raise ProfileApiError("LPU profile service didn't return JSON")
-    own, wish = _profile_ids_new(data, uid)
-    status_cb(f"Loaded profile from LPU's API: {len(own)} own, "
+        return ("soft", f"{label}: didn't return JSON")
+    try:
+        own, wish = _profile_ids_new(data, uid)   # parses BOTH shapes
+    except ProfileApiError as ex:
+        if "different member" in str(ex):
+            raise                                 # HARD stop — never substitute
+        return ("soft", f"{label}: {ex}")         # malformed 200 -> try the other
+    status_cb(f"Loaded profile from LPU ({label}): {len(own)} own, "
               f"{len(wish)} wish")
-    return own, wish
+    return ("ok", (own, wish))
+
+
+def fetch_profile_via_api(uid, token=None, status_cb=lambda s: None, timeout=30):
+    """Read a member's Own + Wishlist from LPU. Returns (own, wish) as sets of
+    lock ids; raises ProfileApiError / ProfileKeyRejected on anything unusable.
+
+    v8.0.4: reads through browser_get (Chrome TLS + headers) so LPU's server
+    sees a browser, not 'LockHunter/<ver>'.
+
+    v8.0.4 (Sept 2026 outage): TWO endpoints are tried in order — first that
+    answers 200 wins:
+      1. the new open user API   LPU_USER_API + uid           (no token)
+      2. the old token'd service LPU_PROFILE_API?token=&id=   (Lock Hunter's own
+         app token — the endpoint the migration moved AWAY from, but which stayed
+         up when LPU 503'd the new service). Verified to return the SAME
+         collections; `_profile_ids_new` parses both shapes.
+    So when either endpoint is down, the other carries the read. NEITHER reads
+    LPU's private database — both are the same kind of public HTTPS profile call,
+    and the wrong-member safety check runs on whichever answers, so an import can
+    never save one member's collection under another's name. An EMPTY collection
+    is a valid answer, not an error (review B1). Only when BOTH endpoints fail is
+    an error raised, worded by what went wrong (temporarily-down vs refused vs no
+    such profile)."""
+    quid = urllib.parse.quote(str(uid), safe="")
+    endpoints = [
+        ("new user API", LPU_USER_API + quid),
+        ("profile service",
+         LPU_PROFILE_API + "?token=" + urllib.parse.quote(str(LPU_APP_TOKEN))
+         + "&id=" + quid),
+    ]
+    problems = []
+    auth = None
+    for label, ep in endpoints:
+        kind, val = _read_profile_endpoint(ep, uid, label, status_cb, timeout)
+        if kind == "ok":
+            return val
+        if kind == "auth":
+            auth = val
+            problems.append(f"{label}: HTTP {val}")
+        else:
+            problems.append(val)
+    # Neither endpoint served the collection. Word the failure by what happened.
+    joined = "; ".join(problems)
+    if any(("HTTP 502" in p or "HTTP 503" in p or "HTTP 504" in p)
+           for p in problems):
+        raise ProfileApiError(
+            "LPU's profile service is temporarily unavailable (HTTP 503) — "
+            "that's on LPU's end, not your profile or Lock Hunter. It usually "
+            "clears on its own; try again in a few minutes.")
+    if auth is not None:
+        raise ProfileKeyRejected(
+            f"LPU's profile service refused this request (HTTP {auth}). If it "
+            f"happens for every profile, Lock Hunter's access to the service "
+            f"has changed — please check for a newer Lock Hunter (status bar → "
+            f"Check for updates); if only for this one profile, that member's "
+            f"collection isn't available through the service.")
+    if any("HTTP 429" in p for p in problems):
+        raise ProfileApiError("LPU's profile service is rate-limiting us "
+                              "(HTTP 429). Try again shortly.")
+    if problems and all("HTTP 404" in p for p in problems):
+        raise ProfileApiError("LPU has no profile with that id — check the "
+                              "profile link")
+    if problems and all("couldn't reach" in p for p in problems):
+        raise ProfileApiError(
+            f"couldn't reach the LPU profile service ({joined})")
+    raise ProfileApiError(f"LPU profile service could not be read ({joined})")
 
 
 def import_lpu_profile(profile_url, status_cb, other=False):
@@ -285,6 +343,88 @@ def import_lpu_profile(profile_url, status_cb, other=False):
         return own, wish, uid
     own, wish = fetch_profile_via_api(uid, LPU_APP_TOKEN, status_cb)
     return own, wish, uid
+
+
+# v8.0.4d: Compare accepts a collector NAME as well as a link — the twin of the
+# phone page's resolveCollector (phonepage/index.html). A name is resolved to a
+# member id from LPU's public leaderboard (displayName -> id), fetched once and
+# cached for the session. Matching is case-insensitive; a name shared by more
+# than one member resolves to the highest-ranked (most recorded locks). The
+# "no display name" placeholder is never a match.
+_LEADERBOARD_INDEX = None
+
+
+def _leaderboard_index(status_cb=lambda s: None):
+    """{lowercased displayName: [(score, uid, name), ...]} from the LPU
+    leaderboard, highest score first, built once and cached. Raises on a
+    leaderboard fetch failure (same as fetch_leaderboard)."""
+    global _LEADERBOARD_INDEX
+    if _LEADERBOARD_INDEX is not None:
+        return _LEADERBOARD_INDEX
+    # lazy import keeps this module free of an owners <-> profile cycle
+    from lockhunter.services.owners import fetch_leaderboard, _is_no_display_name
+    idx = {}
+    for x in fetch_leaderboard(status_cb):
+        if not isinstance(x, dict):
+            continue
+        name = str(x.get("displayName") or "").strip()
+        uid = str(x.get("id") or "")
+        if not name or not uid or _is_no_display_name(name):
+            continue
+        # Mirror the phone's `Number(...) || 0`: pick the first present rank
+        # field, coerce defensively. A single leaderboard row whose count is a
+        # list/None/odd string must NOT blow up the WHOLE index build (which
+        # would make every name lookup — Compare AND own-profile — raise). The
+        # phone never throws here; the desktop must not either.
+        raw_score = (x.get("recordedLocks") or x.get("own")
+                     or x.get("locksCollection") or 0)
+        try:
+            score = int(raw_score)
+        except (TypeError, ValueError):
+            score = 0
+        idx.setdefault(name.lower(), []).append((score, uid, name))
+    for hits in idx.values():
+        hits.sort(reverse=True)                 # highest score first
+    _LEADERBOARD_INDEX = idx
+    return idx
+
+
+def resolve_collector(text, status_cb=lambda s: None):
+    """(uid, display_name) for a pasted value. A profile link or bare id is
+    parsed directly (display_name None). Anything else is looked up as a
+    collector NAME on the LPU leaderboard. Raises ValueError with a message fit
+    to show when the value is empty or the name isn't on the leaderboard.
+
+    Twin of the phone page's resolveCollector — keep them in step."""
+    s = str(text or "").strip()
+    uid = extract_profile_uid(s)
+    if uid:
+        return uid, None
+    if not s:
+        raise ValueError("Enter a collector's name (e.g. Ferf) or paste "
+                         "their profile link.")
+    # Resolving a NAME needs the LPU leaderboard. The desktop reads it with
+    # requests (not a browser), so a bot-wall / rate-limit / maintenance page
+    # comes back as HTML or a non-200 and json() raises deep in fetch — a
+    # useless "Expecting value: line 1 column 1" to the user. Turn ANY
+    # leaderboard-read failure into one clear, actionable line: paste the link,
+    # which never touches the leaderboard. A pasted link already returned above.
+    try:
+        index = _leaderboard_index(status_cb)
+    except Exception as ex:
+        raise ValueError(
+            "Couldn't read the LPU leaderboard to look up “" + s + "” "
+            "(the server didn't return the expected data — it can rate-limit "
+            "or block non-browser requests). Paste the collector's profile "
+            "link instead — a link is read directly and always works."
+        ) from ex
+    hits = index.get(s.lower())
+    if not hits:
+        raise ValueError("No collector named “" + s + "” on the LPU "
+                         "leaderboard — check the spelling, or paste their "
+                         "profile link.")
+    return hits[0][1], hits[0][2]
+
 
 # v6.2.11 (review C8 / F4): a short per-member cache for the Compare read, so
 # re-running a compare (a re-sort on the phone, a second tap, the desktop and

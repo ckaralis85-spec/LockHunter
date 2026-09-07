@@ -44,6 +44,10 @@ const BAZAAR = {sellerProfiles: {}, sellerIdMap: {}, listings: [
 const LEADERS = [
   {id: TOP_UID, displayName: "TopCollector", own: 3},
   {id: ANON_UID, displayName: "ShyOne", own: 2, privacyAnonymous: true},
+  {id: CMP_UID, displayName: "Sidepicks", own: 322, recordedLocks: 359},
+  {id: "DUP_LOW", displayName: "Twins", recordedLocks: 5},
+  {id: "DUP_HIGH", displayName: "Twins", recordedLocks: 40},
+  {id: "NONAME1", displayName: "no display name", recordedLocks: 100},
 ];
 
 (async () => {
@@ -75,7 +79,7 @@ const LEADERS = [
     if (url.includes("/src/data/data.json")) return json(null, CAT);
     if (url.includes("collectionStatsById.json")) return json(null, STATS);
     if (url.includes("lockBazaarData.json")) return json(BAZAAR);
-    if (url.includes("leaderboardData.json")) return json(LEADERS);
+    if (url.includes("leaderboardData.json")) return json({data: LEADERS, metadata: {}});
     // Real LPU condition: anonymous sign-in is disabled → 400 ADMIN_ONLY_OPERATION.
     // Reads must still work with a null token (the resilience fix).
     if (url.includes("identitytoolkit")) return route.fulfill({status: 400,
@@ -84,6 +88,18 @@ const LEADERS = [
     if (url.includes("documents:batchGet"))
       return json([{found: fsDoc(TOP_UID, ["3f73d2ce", "533c7408", "07034c0f"], [])},
                    {found: fsDoc(ANON_UID, ["533c7408", "19573781"], [], true)}]);
+    // v8.0.4b: LPU's new OPEN user API — the web copy reads YOUR collection AND
+    // (now) the OTHER collector for Compare from here.
+    if (url.includes("/services/api/v1/users/")) {
+      const cuid = decodeURIComponent(url.split("/services/api/v1/users/")[1].split(/[?#]/)[0]);
+      const COLL = ({
+        [MY_UID]:  {own: OWN_IDS, wishlist: WISH_IDS},
+        [CMP_UID]: {own: ["3f73d2ce", "533c7408"], wishlist: []},
+        [TOP_UID]: {own: ["3f73d2ce", "533c7408", "07034c0f"], wishlist: []},
+      })[cuid];
+      if (!COLL) return route.fulfill({status: 404, headers: {"access-control-allow-origin": "*"}, body: '{"error":"not found"}'});
+      return json({metadata: {source: "test"}, data: {userId: cuid, displayName: "T", collections: COLL}});
+    }
     if (url.includes(`lockcollections/${MY_UID}`))
       return json(fsDoc(MY_UID, OWN_IDS, WISH_IDS));
     if (url.includes(`lockcollections/${CMP_UID}`))
@@ -107,8 +123,8 @@ const LEADERS = [
   // new open API (cross-origin allowed now) — it asks for the link up front,
   // promises the direct load, and names only what still needs the PC.
   const obMsg = await page.textContent("#obMsg");
-  chk("v8.0.4: web-copy onboarding names what still needs the PC, immediately",
-      /Live search and Compare still need Lock Hunter on your PC/.test(obMsg), obMsg);
+  chk("v8.0.4b: web-copy onboarding says only live search still needs the PC (Compare works here now)",
+      /Live search still needs Lock Hunter on your PC/.test(obMsg) && !/Compare still need/.test(obMsg), obMsg);
   chk("v8.0.4: …and promises the direct load, no PC needed (CORS caveat gone)",
       /loads your collection straight from LPU, no PC needed/.test(obMsg), obMsg);
   chk("v1.8.4: the profile-link box and its button are offered on the web copy",
@@ -197,22 +213,67 @@ const LEADERS = [
   const rarest = await page.textContent("#rarestOwn");
   chk("rarest-own populated from profile", rarest.trim().length > 10);
 
-  // --- compare (v1.8.0 C20: on the web copy the button is disabled and a note says why)
+  // --- compare (v8.0.4b: the web copy now runs Compare itself, reading the
+  // other collector straight from LPU's open user API — no PC needed)
   await page.click('nav button[data-v="compare"]');
-  const cmpNote = await page.textContent("#cmpWebNote");
-  chk("v1.8.0 C20: web-copy Compare shows the 'runs through Lock Hunter on your PC' note up front",
-      /through Lock Hunter on your PC/.test(cmpNote) && (await page.$eval("#cmpWebNote", n => getComputedStyle(n).display)) !== "none", cmpNote);
-  chk("v1.8.0 C20: Compare button is disabled on the web copy", await page.$eval("#cmpBtn", b => b.disabled));
+  chk("v8.0.4b: Compare button is ENABLED on the web copy", !(await page.$eval("#cmpBtn", b => b.disabled)));
+  chk("v8.0.4b: the stale 'runs through your PC' note stays hidden",
+      (await page.$eval("#cmpWebNote", n => getComputedStyle(n).display)) === "none");
   const hitsBefore = hits.length;
   await page.fill("#cmpUrl", `https://lpubelts.com/#/profile/${CMP_UID}`);
-  await page.evaluate(() => { document.getElementById("cmpBtn").disabled = false; });   // force it: even then it refuses, no network
   await page.click("#cmpBtn");
-  await page.waitForFunction(() => /through Lock Hunter on your PC/.test(document.getElementById("cmpMsg").textContent), null, {timeout: 8000});
+  await page.waitForFunction(
+    () => /Trade check|Compare failed|No overlap|Nothing new/.test(document.getElementById("cmpMsg").textContent || ""),
+    null, {timeout: 8000});
   const cmpMsg = await page.textContent("#cmpMsg");
-  chk("v1.7.0/1.8.0: web-copy Compare explains it runs through the PC now", /Compare runs through Lock Hunter on your PC/.test(cmpMsg), cmpMsg);
-  chk("v1.7.0: Compare made NO network request at all on the web copy", hits.length === hitsBefore, hits.slice(hitsBefore));
+  chk("v8.0.4b: web-copy Compare succeeds and no longer says it needs the PC",
+      /Trade check/.test(cmpMsg) && !/through Lock Hunter on your PC/.test(cmpMsg), cmpMsg);
+  chk("v8.0.4b: web-copy Compare read the other collector from LPU's OPEN user API",
+      hits.slice(hitsBefore).some(u => u.includes("/services/api/v1/users/" + CMP_UID)), hits.slice(hitsBefore).slice(0, 5));
+  chk("v8.0.4b: Compare rendered the trade result", (await page.$eval("#cmpOut", o => o.textContent.trim().length)) > 0);
   chk("compare CSV button removed entirely", (await page.$("#cmpCsv")) === null);
-  chk("v1.8.0 C20: Compare button STAYS disabled on the web copy after the refusal", await page.$eval("#cmpBtn", b => b.disabled));
+  chk("v8.0.4b: Compare button re-enabled after the run", !(await page.$eval("#cmpBtn", b => b.disabled)));
+
+  // --- v8.0.4d: Compare accepts a NAME (resolved via the leaderboard), not just a link
+  const lbBefore = hits.length;
+  const rz = await page.evaluate(async () => ({
+    exact:  await resolveCollector("Sidepicks"),
+    lower:  await resolveCollector("sidepicks"),
+    dup:    await resolveCollector("Twins"),
+    noname: await resolveCollector("no display name"),
+    nope:   await resolveCollector("zzz-nobody"),
+    link:   await resolveCollector("https://lpubelts.com/#/profile/CMPUID_other_0002"),
+  }));
+  chk("v8.0.4d: a name resolves to its uid, case-insensitively",
+      rz.exact && rz.exact.uid === CMP_UID && rz.lower && rz.lower.uid === CMP_UID, JSON.stringify(rz.exact));
+  chk("v8.0.4d: a shared name resolves to the highest-ranked collector, flagged ambiguous",
+      rz.dup && rz.dup.uid === "DUP_HIGH" && rz.dup.ambiguous === true, JSON.stringify(rz.dup));
+  chk("v8.0.4d: the 'no display name' placeholder is never a match", rz.noname === null);
+  chk("v8.0.4d: an unknown name resolves to nothing", rz.nope === null);
+  chk("v8.0.4d: a pasted link short-circuits to its uid (no name lookup)",
+      rz.link && rz.link.uid === CMP_UID && rz.link.who === null, JSON.stringify(rz.link));
+  chk("v8.0.4d: the resolver fetched the leaderboard feed",
+      hits.slice(lbBefore).some(u => u.includes("leaderboardData.json")));
+  // end-to-end: type a NAME and Compare runs
+  const uBefore = hits.length;
+  await page.fill("#cmpUrl", "sidepicks");
+  await page.click("#cmpBtn");
+  await page.waitForFunction(
+    () => /Trade check|Compare failed|No overlap|Nothing new/.test(document.getElementById("cmpMsg").textContent || ""),
+    null, {timeout: 8000});
+  chk("v8.0.4d: typing a NAME runs Compare against the resolved uid",
+      /Trade check/.test(await page.textContent("#cmpMsg")) &&
+      hits.slice(uBefore).some(u => u.includes("/services/api/v1/users/" + CMP_UID)),
+      await page.textContent("#cmpMsg"));
+  await page.fill("#cmpUrl", "zzz-nobody");
+  await page.click("#cmpBtn");
+  await page.waitForFunction(
+    () => /No collector named|Compare failed/.test(document.getElementById("cmpMsg").textContent || ""),
+    null, {timeout: 8000});
+  chk("v8.0.4d: an unknown name is reported clearly, not silently failed",
+      /No collector named/.test(await page.textContent("#cmpMsg")));
+  chk("v8.0.4d: thumbFallback is reachable from inline onerror (global, not trapped in the IIFE)",
+      await page.evaluate(() => typeof window.thumbFallback === "function"));
 
   // --- owners tab retired (v1.7.0): no nav button, view unreachable, no reads
   chk("Owners nav tab removed", await page.$('nav button[data-v="owners"]') === null);
@@ -231,8 +292,8 @@ const LEADERS = [
   chk("v1.8.1: no direct-database helper, Firebase config, leaderboard feed or Owners loader exists in the page",
       Object.values(helpers).every(v => v === "undefined"), helpers);
   const pageSrc = require("fs").readFileSync(PAGE_SRC, "utf8");
-  chk("v1.8.1: page source has no firestore / identitytoolkit / Firebase-key / leaderboardData strings",
-      !/firestore\.googleapis|identitytoolkit|AIzaSy|leaderboardData\.json|lockcollections/i.test(pageSrc));
+  chk("v8.0.4d: page source has no firestore / identitytoolkit / Firebase-key strings (the leaderboard feed IS used now, for name→uid Compare)",
+      !/firestore\.googleapis|identitytoolkit|AIzaSy|lockcollections/i.test(pageSrc));
 
   // Compare row -> opens that lock's detail sheet (compare output seeded via the
   // in-page renderer, since the web copy can't run a live compare anymore)

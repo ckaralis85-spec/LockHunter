@@ -41,16 +41,27 @@ def fake_get(url, params=None, headers=None, timeout=None):
     calls.append(("GET", url, dict(params or {}), dict(headers or {})))
     if "firestore.googleapis.com" in url or "identitytoolkit" in url:
         raise AssertionError("FIRESTORE/IDENTITY REQUEST: " + url)
-    # v8.0.4: the new user endpoint — uid in the PATH, no token, no params.
-    if url.startswith(lh.LPU_USER_API):
-        uid = url[len(lh.LPU_USER_API):]
+    # v8.0.4: TWO endpoints — the new user API (uid in the PATH, no token) and,
+    # as a fallback when the new one is down, the old token'd /API/profile/
+    # (?token=<app token>&id=<uid>). Both are explore.lpubelts.com, NEVER
+    # Firestore. A healthy "ok" answers on the new one, so the old is not hit.
+    is_new = url.startswith(lh.LPU_USER_API)
+    is_old = url.startswith(lh.LPU_PROFILE_API)
+    if is_new or is_old:
+        uid = url[len(lh.LPU_USER_API):] if is_new else url.split("&id=")[-1]
         m = SCRIPT["mode"]
         if m == "ok":
             cols = ({"own": ["3f73d2ce", "533c7408"], "wishlist": ["07034c0f"], "safelocksOwn": ["s9"]} if uid == OTHER
                     else {"own": ["a1"], "wishlist": ["w1"], "safelocksOwn": []})
-            return R(200, {"metadata": {"source": "firebase"}, "data": {"userId": uid, "collections": cols}})
-        if m == "empty":  return R(200, {"metadata": {}, "data": {"userId": uid, "collections": {"own": [], "wishlist": [], "safelocksOwn": []}}})
-        if m == "401":    return R(401, {"error": "unauthorized"})
+            if is_new:
+                return R(200, {"metadata": {"source": "firebase"}, "data": {"userId": uid, "collections": cols}})
+            return R(200, {"info": ["proprietary"], "userId": uid, "collections": cols, "status": "200 OK"})
+        if m == "empty":
+            e = {"own": [], "wishlist": [], "safelocksOwn": []}
+            if is_new:
+                return R(200, {"metadata": {}, "data": {"userId": uid, "collections": e}})
+            return R(200, {"userId": uid, "collections": e, "status": "200 OK"})
+        if m == "401":    return R(401, {"error": "unauthorized"})   # same on both endpoints
         if m == "404":    return R(404, {"error": "no such user"})
         if m == "boom":   raise ConnectionError("Max retries exceeded")
         if m == "500":    return R(500, {})
@@ -59,6 +70,16 @@ def fake_post(url, json=None, headers=None, timeout=None):
     calls.append(("POST", url, dict(json or {}), dict(headers or {})))
     raise AssertionError("unexpected POST " + url)
 lh.requests.get = fake_get; lh.requests.post = fake_post
+# v8.0.4: the LPU user API + leaderboard now fetch through browser_get (Chrome
+# TLS + headers, curl_cffi) instead of requests.get, so a bot-wall can't single
+# out the tool. That is the seam to mock now — patch it where each fetch
+# function looks it up. Same recorder, so the ONE-request policy checks hold.
+import lockhunter.services.lpu_profile as _lp
+import lockhunter.services.owners as _ow
+def fake_browser_get(url, headers=None, timeout=None):
+    return fake_get(url, params=None, headers=headers, timeout=timeout)
+_lp.browser_get = fake_browser_get
+_ow.browser_get = fake_browser_get
 
 # ---- (a) v7.0.1: EVERYTHING Firestore is GONE from the file (not fused — deleted)
 REMOVED = ["_anon_sign_in", "_fs_runquery", "_fs_list_collection_ids", "_fs_get_doc", "_fs_batch_get", "_fs_value", "_fs_headers",
@@ -116,7 +137,14 @@ calls.clear(); SCRIPT["mode"] = "boom"
 try:
     lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("network -> raises", False)
 except lh.ProfileApiError as ex:
-    chk("service unreachable -> plain 'couldn't reach' with NO fallback (exactly one request, no Firestore)", "couldn't reach" in str(ex) and len(calls) == 1, (str(ex), calls))
+    # v8.0.4: unreachable now tries the two LPU endpoints (new user API, then the
+    # old token'd one) — BOTH explore.lpubelts.com, NEVER a Firestore/db route.
+    hosts = [c[1].split("/services/")[0].split("/API/")[0] for c in calls]
+    chk("service unreachable -> plain 'couldn't reach'; only the two LPU endpoints tried, no Firestore",
+        "couldn't reach" in str(ex) and len(calls) == 2
+        and all(h == "https://explore.lpubelts.com" for h in hosts)
+        and not any(("firestore" in c[1] or "identitytoolkit" in c[1] or "lockcollections" in c[1]) for c in calls),
+        (str(ex), calls))
 try:
     lh.import_lpu_profile("https://lpubelts.com/#/leaderboard", lambda s: None); chk("no id -> error", False)
 except ValueError as ex:
@@ -172,7 +200,8 @@ lh.db = _orig_db
 
 # ---- (e) static: what remains of the Owners feature is UI + local cache only
 src = src0
-chk("Compare worker passes other=True", "lambda s: self.q.put((\"status\", s)), other=True)" in src)
+chk("Compare worker passes other=True", "import_lpu_profile(link, cb, other=True)" in src
+    and "cb = lambda s: self.q.put((\"status\", s))" in src)
 chk("no per-member key strings left in the source (lpu_token only in the startup cleanup)",
     all(("lpu_token" not in ln) or ("pop(k" in ln) or ('("lpu_token", "lpu_key_prompted")' in ln) or ln.strip().startswith("#") for ln in src.split("\n")),
     [ln.strip()[:80] for ln in src.split("\n") if "lpu_token" in ln][:6])

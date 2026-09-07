@@ -81,6 +81,7 @@ SUITES = [
     ("test_v702b",          "tests/test_v702b.py",         False, "release"),
     # --- LPU profile service --------------------------------------------
     ("test_profile_api",    "tests/test_profile_api.py",   False, "profile"),
+    ("test_resolve_collector", "tests/test_resolve_collector.py", False, "profile,net"),
     ("parity_uid",          "tests/parity_uid.py",         False, "profile,node"),
     ("test_profile_page",   "tests/test_profile_page.py",  True,  "profile,node"),
     ("test_lpu_connect",    "tests/test_lpu_connect.py",   True,  "profile,gui"),

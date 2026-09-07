@@ -194,6 +194,23 @@ chk("B1: manual import of an EMPTY profile SAVES it and reports 'empty' — no e
     saved_profiles and saved_profiles[-1][0] == lh.extract_profile_uid(MY) and saved_profiles[-1][1] == set()
     and any(k == "popup_info" and "empty" in p[0].lower() for k, p in msgs)
     and not any(k == "popup_error" for k, p in msgs) and root._profile_running is False, msgs)
+# v8.0.4: the box takes a NAME too — the worker resolves it off the UI thread
+# and SAVES the canonical link, never the raw name (mirrors the phone).
+FERF_UID = lh.extract_profile_uid(MY)
+_orig_resolve = lh.resolve_collector
+lh.resolve_collector = lambda raw, cb=None: (FERF_UID, "Ferf")
+lh.import_lpu_profile = lambda url, cb, other=False: ({"o1", "o2"}, {"w1"}, lh.extract_profile_uid(url))
+root.q = _q.Queue(); saved_profiles.clear(); root.cfg = {}; root._profile_running = True
+root._profile_worker("Ferf")
+msgs = list(root.q.queue)
+_saved_url = root.cfg.get("profile_url", "")
+chk("a NAME resolves in the worker and is stored as the canonical link, not 'Ferf'",
+    _saved_url == "https://lpubelts.com/#/profile/" + FERF_UID + "?collection=Any"
+    and root.cfg.get("profile_uid") == FERF_UID
+    and saved_profiles and saved_profiles[-1][0] == FERF_UID
+    and any(k == "profile_loaded" and p == _saved_url for k, p in msgs), (_saved_url, root.cfg))
+lh.resolve_collector = _orig_resolve
+lh.import_lpu_profile = empty_import                 # restore for the sections below
 _c = sqlite3.connect(lh.DB_PATH); _c.execute("INSERT INTO my_collection VALUES('x','wishlist')"); _c.commit(); _c.close()
 root.q = _q.Queue(); saved_profiles.clear(); root._profile_running = True
 root._auto_profile_worker(MY)

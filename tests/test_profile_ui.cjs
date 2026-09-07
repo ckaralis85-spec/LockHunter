@@ -109,6 +109,17 @@ function lpuRoute(target) {
 const feedRoute = (target) => target.route(/raw\.githubusercontent\.com|data\.lpulocks\.com/, r =>
   r.fulfill({ status: 200, contentType: 'application/json',
               headers: { 'access-control-allow-origin': '*' }, body: '{"locks":[]}' }));
+// v8.0.4: the profile box now resolves a typed NAME through the leaderboard
+// feed (same resolver Compare uses). A pasted link/id never touches it, but a
+// secret pasted into the box would — as a LOCAL map-key lookup only, never sent
+// — so it must be mocked here or the lookup hits the real (blocked) network.
+const lbRoute = (target) => target.route(/explore\.lpubelts\.com\/data\/leaderboardData\.json/, r =>
+  r.fulfill({ status: 200, contentType: 'application/json',
+              headers: { 'access-control-allow-origin': '*' },
+              body: JSON.stringify({ data: [
+                { displayName: 'Ferf', id: UID, recordedLocks: 42 },
+                { displayName: 'Sidepicks', id: 'pzSak8xusHdeNlD0JmTru5kMrww2', recordedLocks: 359 }
+              ] }) }));
 
 let P = 0, F = 0;
 const chk = (n, ok, x) => { ok ? P++ : F++; console.log((ok ? '  ok  ' : '  FAIL ') + n + (x !== undefined ? '   ' + JSON.stringify(x).slice(0, 200) : '')); };
@@ -128,7 +139,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const ctx = await b.newContext();
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errs.push(kind + ': ' + e));
-    await lpuRoute(pg); await feedRoute(pg);
+    await lpuRoute(pg); await feedRoute(pg); await lbRoute(pg);
     await pg.goto(kind === 'web' ? 'file://' + FILE : `http://127.0.0.1:${PORT}/#t=${TOK}`);
     await pg.waitForSelector('#onboard', { timeout: 15000 });
     return { ctx, pg };
@@ -251,6 +262,22 @@ const toCollection = async (pg) => {
     chk('an explicit Update goes through the PC too',
         /Synced from your PC: 4 owned, 1 wishlist/.test(await pg.textContent('#profMsg')),
         await pg.textContent('#profMsg'));
+    // v8.0.4: on the PC-served copy a typed NAME resolves client-side (the
+    // leaderboard), then the PC reads the RESOLVED uid — same two-step Compare
+    // uses in LAN mode. Proves the phone-link surface, not just the hosted one.
+    PCREAD.hits = 0;
+    await openBox(pg);
+    await pg.fill('#profUrl', 'Ferf');
+    await pg.evaluate(() => { const m = document.getElementById('profMsg'); if (m) { m.textContent = ''; m.className = 'msg'; } });
+    await pg.click('#profGo');
+    await pg.waitForFunction(() => /Synced|failed|profile link/.test(document.getElementById('profMsg').textContent), null, { timeout: 30000 });
+    chk('a typed NAME on the PC-served copy resolves, and the PC reads that uid',
+        /Synced from your PC: 4 owned, 1 wishlist/.test(await pg.textContent('#profMsg')) && PCREAD.hits > 0,
+        { msg: await pg.textContent('#profMsg'), hits: PCREAD.hits });
+    const lanByName = await pg.evaluate(() => JSON.parse(localStorage.getItem('lhc_profile') || 'null'));
+    chk('…and stores the canonical link for the resolved uid, not the name "Ferf"',
+        lanByName && lanByName.url === 'https://lpubelts.com/#/profile/' + UID
+        && lanByName.uid === UID && lanByName.mine === true, lanByName);
     S.pcUp = false; LPU.mode = 'ok';
     await pg.click('#profGo');
     await pg.waitForFunction(() => /Synced|failed/.test(document.getElementById('profMsg').textContent), null, { timeout: 40000 });
@@ -737,11 +764,33 @@ const toCollection = async (pg) => {
         ['a lock name', 'Sargent_and_Greenleaf']]) {
       await openBox(pg);
       await pg.fill('#profUrl', typed);
+      // v8.0.4: a NAME now resolves through the leaderboard, so a rejected
+      // secret reaches its error one async hop later than before. Clear the
+      // previous iteration's message first, or waitForFunction can match the
+      // STALE "Synced" from the last good sync still sitting in the box.
+      await pg.evaluate(() => { const m = document.getElementById('profMsg'); if (m) { m.textContent = ''; m.className = 'msg'; } });
       await pg.click('#profGo');
       await pg.waitForFunction(() => /Synced|failed|profile link/.test(document.getElementById('profMsg').textContent), null, { timeout: 25000 });
+      const _m = await pg.textContent('#profMsg');
       chk(what + ' is not treated as a member id',
-          /profile link/.test(await pg.textContent('#profMsg')));
+          /profile link/.test(_m), _m);
     }
+    // v8.0.4: …but a real NAME resolves through the leaderboard, loads, and is
+    // stored as the canonical LINK — never the raw name (same rule as an id).
+    await openBox(pg);
+    await pg.fill('#profUrl', 'Ferf');
+    await pg.evaluate(() => { const m = document.getElementById('profMsg'); if (m) { m.textContent = ''; m.className = 'msg'; } });
+    await pg.click('#profGo');
+    await pg.waitForFunction(() => /Synced|failed|profile link/.test(document.getElementById('profMsg').textContent), null, { timeout: 25000 });
+    chk('a collector NAME typed into the OWN profile box loads the collection',
+        /Synced from LPU: 2 owned/.test(await pg.textContent('#profMsg')),
+        await pg.textContent('#profMsg'));
+    const savedByName = await pg.evaluate(() => JSON.parse(localStorage.getItem('lhc_profile') || 'null'));
+    chk('…and is stored as the canonical link, not the name "Ferf"',
+        savedByName && savedByName.url === 'https://lpubelts.com/#/profile/' + UID
+        && savedByName.uid === UID, savedByName);
+    chk('…and counts as THIS phone’s own choice (mine), so it won’t snap back to the PC',
+        savedByName && savedByName.mine === true, savedByName);
     await ctx.close();
     S.pcUp = true;
   }

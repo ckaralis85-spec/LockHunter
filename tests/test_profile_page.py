@@ -165,8 +165,30 @@ chk("no OTHER lpubelts host is contacted from the page",
     == ["https://images.lpubelts.com", "https://lpubelts.com"] + ["https://explore.lpubelts.com"]
     or set(__import__("re").findall(r"https://explore\.lpubelts\.com[^\"']*", PAGE))
        == {"https://explore.lpubelts.com/services/api/v1/users/",
-           "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own"},
+           "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own",
+           "https://explore.lpubelts.com/data/leaderboardData.json"},   # v8.0.4d: name→uid Compare
     sorted(set(__import__("re").findall(r"https://[a-z.]*lpubelts\.com[^\"' ]*", PAGE))))
+
+print("== lock thumbnails load the self-hosted mirror first (v8.0.4b)")
+# Flickr rate-limits a phone that loads a whole list of its images (429), so the
+# catalogue thumbnails are mirrored into the phone repo and loaded from there
+# first; Flickr is only touched as a fallback for a not-yet-mirrored lock.
+chk("the list <img> loads thumbMirror(l), not l.img (Flickr) directly",
+    'src="${esc(thumbMirror(l))}"' in PAGE and "function thumbMirror(" in PAGE)
+chk("...with the lock's real source kept as the fallback and a step-through onerror",
+    'data-fb="${esc(l.img)}"' in PAGE
+    and 'onerror="thumbFallback(this)"' in PAGE
+    and "function thumbFallback(" in PAGE)
+chk("...the detail sheet image is mirrored the same way",
+    'id="sheetImg" src="${esc(thumbMirror(l))}" data-fb="${esc(l.img)}"' in PAGE)
+chk("...a lock with no mirror AND no source still lands on the placeholder box",
+    'img.className = "thumb ph"' in PAGE)
+chk("the mirror base points at the phone repo's GitHub Pages thumbs folder",
+    'const THUMB_BASE = "https://ckaralis85-spec.github.io/Lockhunter-phone/thumbs/"' in PAGE)
+chk("v8.0.4d: thumbFallback is exposed globally so the inline onerror can reach it (handlers run outside the IIFE)",
+    "window.thumbFallback = thumbFallback" in PAGE)
+chk("mapCatalog still stores the REAL source in l.img (golden fixture unchanged)",
+    "img = media[0].thumbnailUrl || media[0].fullSizeUrl" in PAGE)
 
 print("== the profile box can never disappear again (Ferf)")
 # v1.9.0 changed WHEN the box is shown, not WHETHER it can be reached.
@@ -174,10 +196,13 @@ print("== the profile box can never disappear again (Ferf)")
 # way to get it back. The rule now: either the box is on screen, or a control
 # that reveals it is - never neither. The UI suite proves the tap works; this
 # proves the code can't quietly lose the escape hatch.
-chk("the card still has exactly one link input", 
-    PAGE.count('<input type="url" id="profUrl"') == 1
+chk("the card still has exactly one link input",
+    PAGE.count('<input type="text" id="profUrl"') == 1
     and "function renderProfileCard()" in PAGE
     and "#profSync" not in PAGE and 'id="profSync"' not in PAGE)
+chk("…and it takes a NAME or a link (v8.0.4), not type=url",
+    'placeholder="Your name (e.g. Ferf) or lpubelts.com profile link"' in PAGE
+    and '<input type="url" id="profUrl"' not in PAGE)
 chk("…prefilled with the link in use", 'value="${esc(prefill)}"' in PAGE
     # the box must show what a tap would ACTUALLY sync - resolving the two
     # independently let the card display one member and sync another
@@ -208,7 +233,13 @@ chk("…including a box the user has just emptied to retype",
 chk("an override is a CHOICE, not merely a different id from the PC's",
     "S.profile && S.profile.mine);" in PAGE
     and "mine: !!opts.mine" in PAGE
-    and "const mine = url ? (!opts.fromPc && !!LHC.extractUid(String(url)))" in PAGE)
+    and "const mine = url ? (!opts.fromPc && (!!LHC.extractUid(String(url)) || chosenByName))" in PAGE)
+chk("…and typing your NAME (not a link) still counts as choosing it (v8.0.4)",
+    # a resolved name has no uid in the raw input, so `chosenByName` is what
+    # keeps the phone on the member the user picked instead of snapping back to
+    # the PC's profile on the next reconnect.
+    "let chosenByName = false;" in PAGE
+    and "chosenByName = true;" in PAGE)
 chk("…and a profile stored before v1.9.0 keeps counting as this phone's own",
     "if (S.profile && S.profile.url && S.profile.mine === undefined) S.profile.mine = true;" in PAGE)
 chk("…so upgrading never silently swaps the member the phone was using",
@@ -228,7 +259,26 @@ chk("the first-run card asks for the profile link in BOTH copies",
 chk("the hosted copy no longer says it can't sync",
     "This web copy can't sync a collection" not in PAGE
     and "NO_PC_SYNC_MSG" not in PAGE)
-chk("Compare still says it needs the PC (unchanged)", 'pcStateMessage("Compare")' in PAGE)
+chk("v8.0.4b: the web copy runs Compare itself (reads the other collector from LPU's open API); the PC copy keeps the PC path",
+    "theirs = await fetchProfileFromLPU(uid)" in PAGE
+    and 'pcStateMessage("Compare")' in PAGE)
+chk("v8.0.4d: Compare accepts a collector NAME too — resolved to a uid via the leaderboard feed",
+    "async function resolveCollector(" in PAGE
+    and "async function loadLeaderboardIndex(" in PAGE
+    and "https://explore.lpubelts.com/data/leaderboardData.json" in PAGE
+    and 'no display name' in PAGE)   # the placeholder name is excluded from the index
+print("== v8.0.4: your OWN profile box takes a name too, not just Compare ==")
+chk("syncProfile resolves a typed name through the SAME resolver Compare uses",
+    "if (!uid && url && String(url).trim()){" in PAGE
+    and "res = await resolveCollector(String(url).trim());" in PAGE)
+chk("…and what it SAVES is the canonical link, never the raw name",
+    'link = LHC.canonicalProfileUrl(uid) || ("https://lpubelts.com/#/profile/" + uid);' in PAGE)
+chk("…a name that resolved is only used when the box was actually typed into",
+    # a blank refresh (url == "") must still fall through to the PC / saved link
+    "if (!uid && url && String(url).trim()){" in PAGE)
+chk("the first-run onboarding box takes a name or a link too",
+    '<input type="text" id="obUrl" placeholder="Your name (e.g. Ferf) or lpubelts.com profile link">' in PAGE
+    and '<input type="url" id="obUrl"' not in PAGE)
 def _page_ver(src):
     """(major, minor, patch) of the phone page. v1.9.0 broke the old
     r'1\.8\.(\d+)' probes, which read only the patch digit and so could

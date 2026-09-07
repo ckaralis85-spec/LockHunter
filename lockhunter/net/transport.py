@@ -182,3 +182,37 @@ _MP_UA = {
     "Accept-Language": "en;q=0.9,fr;q=0.8,de;q=0.8,*;q=0.5",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
+
+
+def browser_get(url, headers=None, timeout=30):
+    """A GET that presents to the server as a real Chrome, for LPU's JSON
+    endpoints — the user API (a member's Own/Wishlist) and the leaderboard
+    (name → id). Both used to go out over plain requests, the user API even with
+    'User-Agent: LockHunter/<ver>', which a bot-wall in front of LPU blocks
+    while it waves real browsers (and the phone) through — the collection read
+    behind BOTH Update-profile and Compare then fails together though the site
+    loads fine in a browser. This sends what a browser sends:
+      * a browser User-Agent + Accept, and
+      * Chrome's TLS/HTTP-2 fingerprint via curl_cffi (impersonate='chrome') —
+        the SAME transport the marketplace scraper already uses to pass walls.
+    Falls back to plain requests (still with browser headers) only when
+    curl_cffi is not importable or errors at the socket level; a real HTTP
+    answer, even a 4xx, is returned as-is so the caller keeps its own status
+    handling. This changes ONLY how the bytes are fetched, never the parsing."""
+    hdrs = dict(_MP_UA)
+    hdrs["Accept"] = "application/json, text/plain, */*"
+    if headers:
+        hdrs.update(headers)
+    try:
+        from curl_cffi import requests as _cffi
+        s = _cffi.Session(impersonate="chrome")
+        try:
+            return s.get(url, headers=hdrs, timeout=timeout)
+        finally:
+            try:
+                s.close()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return requests.get(url, headers=hdrs, timeout=timeout, allow_redirects=True)

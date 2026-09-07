@@ -208,10 +208,10 @@ a.plain{color:var(--accent); text-decoration:none}
 <section class="view" id="view-compare">
   <div class="card">
     <h2>Compare collections</h2>
-    <div class="muted" style="margin-bottom:8px">Paste another collector's lpubelts profile link to compare their collection with yours. Find collectors on the
+    <div class="muted" style="margin-bottom:8px">Type another collector's name (e.g. Ferf) or paste their lpubelts profile link to compare their collection with yours. Find collectors on the
       <a class="plain" href="https://lpubelts.com/#/leaderboard/locks" target="_blank" rel="noopener">LPU leaderboard</a>.</div>
     <div id="cmpWebNote" class="msg" style="display:none"></div>
-    <input type="url" id="cmpUrl" placeholder="https://lpubelts.com/#/profile/…">
+    <input type="text" id="cmpUrl" placeholder="Name (e.g. Ferf) or profile link">
     <div class="row" style="margin-top:8px">
       <button class="primary grow" id="cmpBtn">Compare</button>
     </div>
@@ -246,16 +246,17 @@ a.plain{color:var(--accent); text-decoration:none}
   <div class="card">
     <h2>Sync your collection</h2>
     <div class="muted" style="margin-bottom:10px">
-      Paste your <a class="plain" href="https://lpubelts.com" target="_blank" rel="noopener">lpubelts.com</a>
-      profile link and your owned locks + wishlist load from LPU.
-      (Open lpubelts.com, go to your profile, copy the address.) You can always change it
-      later on the <b>Collection</b> tab.
+      Type your name (e.g. Ferf) — or paste your
+      <a class="plain" href="https://lpubelts.com" target="_blank" rel="noopener">lpubelts.com</a>
+      profile link — and your owned locks + wishlist load from LPU.
+      (A name is matched on the LPU leaderboard; if yours isn't there yet, paste the link instead.)
+      You can always change it later on the <b>Collection</b> tab.
     </div>
     <div id="obPairRow" class="row" style="display:none;margin-bottom:8px">
       <input id="obTok" type="text" class="grow" placeholder="Pairing code from your PC" autocapitalize="off" autocomplete="off" spellcheck="false">
       <button id="obPairGo">Connect</button>
     </div>
-    <input type="url" id="obUrl" placeholder="https://lpubelts.com/#/profile/…">
+    <input type="text" id="obUrl" placeholder="Your name (e.g. Ferf) or lpubelts.com profile link">
     <div class="row" style="margin-top:10px">
       <button class="primary grow" id="obGo">Load my collection</button>
       <button id="obSkip">Skip</button>
@@ -1329,6 +1330,27 @@ async function syncProfile(url, msgEl, opts){
   }
   let link = profileLinkFor(url);
   let uid = LHC.extractUid(link);
+  // v8.0.4: the profile box takes a NAME now, exactly like Compare does — type
+  // "Ferf" instead of hunting down your own profile link. Only when something
+  // was actually typed here (a blank refresh still falls through to the PC's /
+  // saved link below) and it wasn't already a link or id we could read. The
+  // NAME is never stored — what we save is the canonical profile URL it
+  // resolves to, so every later reconnect keys off the id, not the spelling.
+  let chosenByName = false;
+  if (!uid && url && String(url).trim()){
+    let res = null;
+    try { res = await resolveCollector(String(url).trim()); } catch(e){}
+    if (res && res.uid){
+      uid = res.uid;
+      link = LHC.canonicalProfileUrl(uid) || ("https://lpubelts.com/#/profile/" + uid);
+      chosenByName = true;
+      if (res.who){
+        profMsg(msgEl, "Found " + res.who +
+          (res.ambiguous ? " (top of " + (res.alt + 1) + " with that name)" : "") +
+          " — reading your collection…", "msg");
+      }
+    }
+  }
   // No link anywhere yet? A connected PC knows its own — take it and use it
   // for the LPU read, so a paired phone still syncs with nothing typed. This
   // is the one path where the PC is worth waiting for.
@@ -1336,8 +1358,9 @@ async function syncProfile(url, msgEl, opts){
     await ensurePc();
     const first = await syncProfileViaPc();
     if (!first){
-      profMsg(msgEl, "Paste your lpubelts.com profile link — the one with /profile/<id> in it, " +
-        "or just your member id. Open lpubelts.com, go to your profile and copy the address.",
+      profMsg(msgEl, "Type your name (e.g. Ferf), or paste your lpubelts.com profile link — the " +
+        "one with /profile/<id> in it. A name that doesn't load isn't on the LPU leaderboard yet; " +
+        "paste the link instead.",
         "msg err"); return false;
     }
     link = String(first.url || ""); uid = LHC.extractUid(link) || "";
@@ -1408,7 +1431,7 @@ async function syncProfile(url, msgEl, opts){
   // paste falls through to the PC's profile below, and marking THAT as this
   // phone's own choice both hid the bad paste and pinned the phone to the
   // PC's current member for good.
-  const mine = url ? (!opts.fromPc && !!LHC.extractUid(String(url)))
+  const mine = url ? (!opts.fromPc && (!!LHC.extractUid(String(url)) || chosenByName))
                    : !!(S.profile && S.profile.mine);
   finishSync(own, wish, uid, link, from, msgEl, {silent: !!opts.silent, mine});
   return true;
@@ -1538,7 +1561,7 @@ function renderProfileCard(){
             : (S.profile ? "Update profile" : "Load my collection");
   let html = head;
   if (askBox){
-    html += `<input type="url" id="profUrl" placeholder="lpubelts.com profile link, or just the member id" ` +
+    html += `<input type="text" id="profUrl" placeholder="Your name (e.g. Ferf) or lpubelts.com profile link" ` +
             `style="margin-top:8px" value="${esc(prefill)}">`;
   }
   html += `<div class="row" style="margin-top:8px">` +
@@ -1653,6 +1676,10 @@ function thumbFallback(img){
   if (img.classList && img.classList.contains("thumb")){ img.className = "thumb ph"; img.removeAttribute("src"); }
   else { img.removeAttribute("src"); img.style.display = "none"; }
 }
+// The list/detail <img> use an inline onerror="thumbFallback(this)", and inline
+// handlers run in the GLOBAL scope — not this IIFE — so thumbFallback has to be
+// reachable there or a failed thumbnail would throw instead of falling back.
+window.thumbFallback = thumbFallback;
 
 /* ---------- LOCKS view ---------- */
 function renderBeltChips(){
@@ -1784,32 +1811,89 @@ function renderCollection(){
 }
 
 /* ---------- COMPARE view ---------- */
+// v8.0.4d: Compare accepts a collector NAME as well as a profile link. A value
+// that isn't a link is resolved to a uid from LPU's public leaderboard feed
+// (displayName -> id), fetched once and cached (the feed also sends a 2-day
+// cache header). Matching is case-insensitive; a name shared by more than one
+// collector resolves to the highest-ranked (most recorded locks) and says so.
+const LPU_LEADERBOARD = "https://explore.lpubelts.com/data/leaderboardData.json";
+let _lbIndex = null;                       // lowercased name -> [{id, name, score}]
+async function loadLeaderboardIndex(){
+  if (_lbIndex) return _lbIndex;
+  let r;
+  try { r = await fetch(LPU_LEADERBOARD, {cache: "force-cache"}); }
+  catch (ex) { throw new Error("couldn't reach the LPU leaderboard — check your connection"); }
+  if (!r.ok) throw new Error("LPU leaderboard returned HTTP " + r.status);
+  const d = await r.json();
+  const arr = Array.isArray(d) ? d : ((d && d.data) || []);
+  const idx = new Map();
+  for (const x of arr){
+    const nm = String((x && x.displayName) || "").trim();
+    if (!nm || nm.toLowerCase() === "no display name" || !x.id) continue;
+    const k = nm.toLowerCase();
+    const score = Number(x.recordedLocks || x.own || x.locksCollection || 0) || 0;
+    const list = idx.get(k) || []; list.push({id: String(x.id), name: nm, score}); idx.set(k, list);
+  }
+  _lbIndex = idx; return idx;
+}
+// A link short-circuits to extractUid; anything else is looked up as a name.
+// Returns {uid, who, ambiguous, alt} or null when nothing matched.
+async function resolveCollector(raw){
+  const s = String(raw || "").trim();
+  const uid = LHC.extractUid(s);
+  if (uid) return {uid, who: null, ambiguous: false, alt: 0};
+  if (!s) return null;
+  const hits = ((await loadLeaderboardIndex()).get(s.toLowerCase()) || [])
+                 .slice().sort((a, b) => b.score - a.score);
+  if (!hits.length) return null;
+  return {uid: hits[0].id, who: hits[0].name, ambiguous: hits.length > 1, alt: hits.length - 1};
+}
+window.resolveCollector = resolveCollector;   // exposed for the name-resolution tests
 async function runCompare(){
   const msg = $("cmpMsg");
-  const uid = LHC.extractUid($("cmpUrl").value.trim());
-  if (!uid) { msg.textContent = "Paste a profile link with /profile/<id> in it."; msg.className="msg err"; return; }
-  msg.textContent = "Asking your PC to read their collection… (up to ~30 s)"; msg.className="msg";
+  const raw = $("cmpUrl").value.trim();
+  if (!raw) { msg.textContent = "Enter a collector's name (e.g. Ferf) or paste their profile link."; msg.className="msg err"; return; }
   $("cmpBtn").disabled = true;
   try {
-    // v1.7.0+: the PC reads the other member's collection for us — one request to
-    // LPU's profile service (fetch_other_profile on the PC, desktop v7.0.1+). Neither
-    // the phone nor the PC touches LPU's database.
-    await ensurePc();
-    const why = pcStateMessage("Compare");
-    if (why) throw new Error(why);
-    // the PC runs one profile read at a time and the phone's own collection
-    // sync now shares that lock (v1.8.5) — wait it out instead of failing
-    let r = null, j = null;
-    for (let attempt = 0; attempt < 4; attempt++){
-      if (attempt) await new Promise(res => setTimeout(res, 3000));
-      r = await lanApi("/api/compare?uid=" + encodeURIComponent(uid), null, 45000);
-      if (r.status !== 409) break;
-      msg.textContent = "Your PC is busy reading a profile — waiting…";
+    let res;
+    try { res = await resolveCollector(raw); }
+    catch (ex) { throw new Error(ex.message || "couldn't look up that collector"); }
+    if (!res || !res.uid)
+      throw new Error("No collector named “" + raw + "” on the LPU leaderboard — check the spelling, or paste their profile link.");
+    const uid = res.uid;
+    let whoName = res.who || "";
+    if (!whoName){ const _nm = raw.match(/[?&]name=([^&]+)/); if (_nm) whoName = decodeURIComponent(_nm[1]).replace(/_/g," ").trim(); }
+    if (res.who){ msg.textContent = "Found " + res.who + (res.ambiguous ? " (top of " + (res.alt+1) + " with that name)" : "") + " — reading their collection…"; msg.className = "msg"; }
+    let theirs;
+    if (LAN_MODE){
+      // PC-served copy (unchanged): the PC reads the other member's collection
+      // for us — one request to LPU's user service. It isn't bound by the
+      // browser's cross-origin rule and it serialises reads. Neither the phone
+      // nor the PC touches LPU's database.
+      msg.textContent = "Asking your PC to read their collection… (up to ~30 s)"; msg.className="msg";
+      await ensurePc();
+      const why = pcStateMessage("Compare");
+      if (why) throw new Error(why);
+      // the PC runs one profile read at a time and the phone's own collection
+      // sync now shares that lock (v1.8.5) — wait it out instead of failing
+      let r = null, j = null;
+      for (let attempt = 0; attempt < 4; attempt++){
+        if (attempt) await new Promise(res => setTimeout(res, 3000));
+        r = await lanApi("/api/compare?uid=" + encodeURIComponent(uid), null, 45000);
+        if (r.status !== 409) break;
+        msg.textContent = "Your PC is busy reading a profile — waiting…";
+      }
+      try { j = await r.json(); } catch (e) {}
+      if (r.status === 404) throw new Error("your PC's Lock Hunter is older than this page — update it to v6.2.8+");
+      if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ("PC returned HTTP " + r.status));
+      theirs = {own: new Set((j.own || []).map(String)), wish: new Set((j.wish || []).map(String))};
+    } else {
+      // v8.0.4b: no PC (the standalone web copy) — read the other collector
+      // straight from LPU's open user API, exactly as this copy already reads
+      // YOUR collection. Same cross-origin-allowed endpoint, one request, no PC.
+      msg.textContent = "Reading their collection from LPU…"; msg.className="msg";
+      theirs = await fetchProfileFromLPU(uid);   // {own:Set, wish:Set}
     }
-    try { j = await r.json(); } catch (e) {}
-    if (r.status === 404) throw new Error("your PC's Lock Hunter is older than this page — update it to v6.2.8+");
-    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ("PC returned HTTP " + r.status));
-    const theirs = {own: new Set((j.own || []).map(String)), wish: new Set((j.wish || []).map(String))};
     if (!theirs.own.size && !theirs.wish.size)
       throw new Error("that profile has no owned or wishlist locks saved (or it's private)");
     // Trade check — mirrors the desktop app's Compare (_compare_worker):
@@ -1830,13 +1914,12 @@ async function runCompare(){
     const theySide = bySort([...theirs.own].filter(id => !S.own.has(id)).map(lk))
                        .map(l => ({lock: l, wish: S.wish.has(l.id)}));
     const youHave  = bySort([...S.own].filter(id => theirs.wish.has(id)).map(lk));
-    const nm = $("cmpUrl").value.match(/[?&]name=([^&]+)/);
-    const who = nm ? decodeURIComponent(nm[1]).replace(/_/g," ").trim() || "They" : "They";
+    const who = whoName || "They";
     const whoP = (who === "They") ? "their" : who + "’s";
     S.cmpResults = {uid, who, whoP, theySide, youHave, theirOwnN: theirs.own.size};
     renderCompare();
   } catch(ex) { msg.textContent = "Compare failed: " + ex.message; msg.className = "msg err"; }
-  finally { $("cmpBtn").disabled = !LAN_MODE; }   // web copy: stays disabled (C20)
+  finally { $("cmpBtn").disabled = false; }   // v8.0.4b: both copies run Compare
 }
 // v8.0.2: which Compare view is showing. Stored, so the choice survives a
 // reload the way the desktop's does - and wiped by "Clear local data" with
@@ -2611,11 +2694,9 @@ async function boot(){
       };
     }
   }
-  if (!LAN_MODE) {   // web copy: Compare runs through the PC — say so up front, disable the button (C20)
-    const wn = $("cmpWebNote");
-    if (wn){ wn.style.display = ""; wn.textContent = "Compare runs through Lock Hunter on your PC. Open the copy served by your PC (Settings… → Phone link → Set up…) to use it."; }
-    $("cmpBtn").disabled = true;
-  }
+  // v8.0.4b: the web copy runs Compare itself now — it reads the other collector
+  // from LPU's open user API, the same way it reads your own collection — so the
+  // button is left enabled and the old "runs through your PC" note stays hidden.
   // Compare rows -> open that lock's detail sheet
   $("cmpOut").onclick = (e) => { const r = e.target.closest(".orow[data-lock]"); if (r){ const l = S.byId.get(r.dataset.lock); if (l) openLock(l); } };
   $("sheetBack").onclick = closeSheet;
@@ -2646,15 +2727,15 @@ async function boot(){
   if ((!S.profile && !store.get("obskip", false)) || obRestart) {
     $("onboard").classList.add("open");
     if (!LAN_MODE) {
-      // v8.0.4: the standalone web copy reads your collection straight from
-      // LPU's new open user API (cross-origin allowed now), no PC needed. Live
-      // search and Compare still need Lock Hunter on your PC.
-      $("obMsg").textContent = "This is the standalone web copy — paste your LPU profile link above and it loads your collection straight from LPU, no PC needed. (Live search and Compare still need Lock Hunter on your PC.)"; $("obMsg").className = "msg";
+      // v8.0.4b: the standalone web copy reads your collection AND runs Compare
+      // straight from LPU's open user API (cross-origin allowed now), no PC
+      // needed. Only live search still needs Lock Hunter on your PC.
+      $("obMsg").textContent = "This is the standalone web copy — type your name or paste your LPU profile link above and it loads your collection straight from LPU, no PC needed. (Live search still needs Lock Hunter on your PC.)"; $("obMsg").className = "msg";
     } else if (!LAN.token) {
       // PC-served copy but not paired yet: pairing lives on the Search tab, which
       // this overlay covers — so offer the pairing box right here (B6)
       const pr = $("obPairRow"); if (pr) pr.style.display = "flex";
-      $("obMsg").textContent = "Your collection loads from the profile link above — no pairing needed for that. The pairing code below is only for live search from this phone (Lock Hunter → Settings… → Phone link → Set up…)."; $("obMsg").className = "msg";
+      $("obMsg").textContent = "Your collection loads from the name or profile link above — no pairing needed for that. The pairing code below is only for live search from this phone (Lock Hunter → Settings… → Phone link → Set up…)."; $("obMsg").className = "msg";
       $("obPairGo").onclick = async () => {
         const t = ($("obTok").value || "").trim();
         if (!t) return;

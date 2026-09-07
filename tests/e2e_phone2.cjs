@@ -442,12 +442,13 @@ const waitFlag = async (name, want) => {
       hits.filter(u => /firestore|identitytoolkit/.test(u)).slice(0, 3));
   const OK_HOSTS = [`http://127.0.0.1:${PORT}/`, 'https://raw.githubusercontent.com/Lockpickers-United/',
                     'https://data.lpulocks.com/', 'http://img.example', 'data:',
-                    'https://live.staticflickr.com/', 'https://images.lpubelts.com/',   // lock photos
+                    'https://ckaralis85-spec.github.io/Lockhunter-phone/thumbs/',  // v8.0.4b: mirrored lock thumbnails (tried first)
+                    'https://live.staticflickr.com/', 'https://images.lpubelts.com/',   // lock photos (mirror fallback / detail)
                     'https://explore.lpubelts.com/services/api/v1/'];  // v8.0.4: the collection read + owner-count stats
   chk('every request went to the PC, the GitHub catalog, the Bazaar feed or LPU\'s profile API — nothing else',
       hits.every(u => OK_HOSTS.some(h => u.startsWith(h))),
       hits.filter(u => !OK_HOSTS.some(h => u.startsWith(h))).slice(0, 5));
-  chk('leaderboard feed no longer fetched (fed only the retired Owners tab)',
+  chk('leaderboard feed not fetched for a LINK-based compare (it is only pulled to resolve a typed name — v8.0.4d)',
       !hits.some(u => /leaderboardData/.test(u)));
   chk('every lpubelts.com call is images or LPU\'s new OPEN API (no token), nothing else (v8.0.4)',
       hits.filter(u => /(^|\/\/)[^/]*lpubelts\.com/.test(u))

@@ -9,7 +9,7 @@ import datetime
 import json
 import os
 from lockhunter.config import _write_json_atomic
-from lockhunter.net.transport import _MP_UA
+from lockhunter.net.transport import _MP_UA, browser_get
 from lockhunter.paths import APP_DIR
 
 
@@ -35,7 +35,9 @@ def fetch_leaderboard(status_cb=lambda s: None):
     """Fetch the public LPU leaderboard. Returns a list of per-user dicts with
     (at least) id/displayName/own(count)/privacy flags. Raises on failure."""
     status_cb("Fetching the LPU leaderboard…")
-    r = requests.get(LEADERBOARD_URL, headers=_MP_UA, timeout=30)
+    # v8.0.4: fetch as Chrome (browser TLS + headers via curl_cffi) — the same
+    # bot-wall the user API can hit blocks name resolution here otherwise.
+    r = browser_get(LEADERBOARD_URL, timeout=30)
     if r.status_code != 200:
         raise RuntimeError(f"Leaderboard fetch failed (HTTP {r.status_code}).")
     data = r.json()
