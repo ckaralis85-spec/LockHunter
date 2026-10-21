@@ -76,12 +76,14 @@ const PCREAD = { mode: 'ok', hits: 0, fresh: [], own: ['pc1', 'pc2', 'pc3', 'pc4
 // ---- LPU's profile service, scripted ---------------------------------
 const LPU = { mode: 'ok', hits: 0, own: ['a1', 'b2', 'c3'], wish: ['w1'] };
 function lpuRoute(target) {
-  // v8.0.4: LPU's new user API — uid in the PATH, no token, {data:{collections}}
-  // shape, HTTP status codes for errors. /stats/ (owner counts) is benign here.
+  // v8.0.4/v8.0.6: LPU's user API — uid in the PATH, no token, {data:{collections}}
+  // shape, HTTP status codes for errors. v8.0.6: the page tries the new host
+  // (api.lpubelts.com/api/v1/) first, then the old explore host; this route
+  // matches both (same /api/v1/ tail). /stats/ (owner counts) is benign here.
   const ok = (r, cols, uid) => r.fulfill({ status: 200, contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' },
     body: JSON.stringify({ metadata: {}, data: { userId: uid, collections: cols } }) });
-  return target.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+  return target.route(/lpubelts\.com\/(?:api|services\/api)\/v1\//, route => {
     const u = route.request().url();
     if (u.includes('/stats/'))
       return route.fulfill({ status: 200, contentType: 'application/json',
@@ -113,7 +115,7 @@ const feedRoute = (target) => target.route(/raw\.githubusercontent\.com|data\.lp
 // feed (same resolver Compare uses). A pasted link/id never touches it, but a
 // secret pasted into the box would — as a LOCAL map-key lookup only, never sent
 // — so it must be mocked here or the lookup hits the real (blocked) network.
-const lbRoute = (target) => target.route(/explore\.lpubelts\.com\/data\/leaderboardData\.json/, r =>
+const lbRoute = (target) => target.route(/(?:assets|explore)\.lpubelts\.com\/data\/leaderboardData\.json/, r =>
   r.fulfill({ status: 200, contentType: 'application/json',
               headers: { 'access-control-allow-origin': '*' },
               body: JSON.stringify({ data: [

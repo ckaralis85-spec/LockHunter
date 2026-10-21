@@ -2,10 +2,10 @@
  LOCK HUNTER  -  README
 ============================================================
 
- Desktop app  : Lock Hunter v8.0.4         (lock_hunter.py)
+ Desktop app  : Lock Hunter v8.0.6         (lock_hunter.py)
  Phone page   : v1.9.0                     (lockhunter_phone.html)
  Chrome add-on: Walled Sites Companion 1.0.4 (chrome-extension\)
- This README  : 2026-08-28
+ This README  : 2026-10-21
  Source + releases: https://github.com/ckaralis85-spec/LockHunter
 
  Other documents in this zip (both the source zip and the
@@ -838,6 +838,34 @@ label unique - the site-health tracking keys on it.
 ------------------------------------------------------------
  15. WHAT'S NEW
 ------------------------------------------------------------
+
+v8.0.6 (desktop) + phone page v1.9.0 - 2026-10-21
+
+  The LPU service Lock Hunter reads from moved to a new
+  address - updated here before the old one is switched off.
+
+  LPU is upgrading its sites, and the API that serves your
+  collection, the owner/rarity counts and the leaderboard is
+  changing host:
+
+    old   explore.lpubelts.com/services/api/v1/...
+    new   api.lpubelts.com/api/v1/...
+    (the leaderboard moves to assets.lpubelts.com)
+
+  The old address still answers for now. This release reads
+  the NEW one first and falls back to the old one, so the
+  change-over breaks nothing and the app keeps working once
+  LPU turns the old address off. Nothing you do changes -
+  your profile link, imports, Compare, rarity stars and name
+  search all behave exactly as before.
+
+  The phone page does the same. One thing for the LPU side to
+  settle: a browser may only read the new api.lpubelts.com
+  from an address LPU has allow-listed, so a phone copy served
+  from elsewhere keeps reading your collection through your PC
+  (as it already does whenever it can't reach LPU directly);
+  the leaderboard's new host is readable from anywhere.
+
 
 v8.0.4 (desktop) + phone page v1.9.0 - 2026-09-01
 

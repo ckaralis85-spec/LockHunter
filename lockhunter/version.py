@@ -25,4 +25,4 @@ a decision was taken, and rewriting them every time an unreleased version
 rolls forward would erase that history for no gain.
 """
 
-VERSION = "8.0.5"
+VERSION = "8.0.6"

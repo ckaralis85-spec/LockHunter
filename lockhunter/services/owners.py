@@ -21,7 +21,15 @@ from lockhunter.paths import APP_DIR
 # that completed the picture came from LPU's database and were removed in
 # v7.0.1 (see load_top_owners). fetch_leaderboard is kept: it is a plain LPU
 # static file, and a future Owners revival would start from it.
-LEADERBOARD_URL = "https://explore.lpubelts.com/data/leaderboardData.json"
+#
+# v8.0.6: LPU moved its static data (the leaderboard included) to a dedicated
+# assets host; the old explore path stays as a transition fallback until LPU
+# retires it. New host is primary.
+#     old  https://explore.lpubelts.com/data/leaderboardData.json
+#     new  https://assets.lpubelts.com/data/leaderboardData.json
+LEADERBOARD_URL = "https://assets.lpubelts.com/data/leaderboardData.json"
+LEADERBOARD_URLS = [LEADERBOARD_URL,
+                    "https://explore.lpubelts.com/data/leaderboardData.json"]
 
 def _is_no_display_name(name):
     """True if an owner's display name is missing or a known placeholder
@@ -33,22 +41,35 @@ def _is_no_display_name(name):
 
 def fetch_leaderboard(status_cb=lambda s: None):
     """Fetch the public LPU leaderboard. Returns a list of per-user dicts with
-    (at least) id/displayName/own(count)/privacy flags. Raises on failure."""
+    (at least) id/displayName/own(count)/privacy flags. Raises on failure.
+
+    v8.0.6: the new assets host is tried first and the old explore host second
+    (LEADERBOARD_URLS), so name resolution keeps working across LPU's host
+    migration and through the overlap before the old host is turned off."""
     status_cb("Fetching the LPU leaderboard…")
     # v8.0.4: fetch as Chrome (browser TLS + headers via curl_cffi) — the same
     # bot-wall the user API can hit blocks name resolution here otherwise.
-    r = browser_get(LEADERBOARD_URL, timeout=30)
-    if r.status_code != 200:
-        raise RuntimeError(f"Leaderboard fetch failed (HTTP {r.status_code}).")
-    data = r.json()
-    if isinstance(data, dict):
-        for k in ("leaders", "data", "leaderboard", "entries", "rows", "results"):
-            if isinstance(data.get(k), list):
-                data = data[k]
-                break
-    if not isinstance(data, list):
-        raise RuntimeError("Leaderboard data was not in the expected format.")
-    return data
+    last = None
+    for url in LEADERBOARD_URLS:
+        try:
+            r = browser_get(url, timeout=30)
+            if r.status_code != 200:
+                last = RuntimeError(f"Leaderboard fetch failed (HTTP {r.status_code}).")
+                continue
+            data = r.json()
+            if isinstance(data, dict):
+                for k in ("leaders", "data", "leaderboard", "entries", "rows", "results"):
+                    if isinstance(data.get(k), list):
+                        data = data[k]
+                        break
+            if not isinstance(data, list):
+                last = RuntimeError("Leaderboard data was not in the expected format.")
+                continue
+            return data
+        except Exception as ex:
+            last = ex
+            continue
+    raise last or RuntimeError("Leaderboard fetch failed.")
 
 def load_top_owners(limit=None, status_cb=lambda s: None):
     """RETIRED in v7.0.1. This loaded EVERY leaderboard collector's owned lock

@@ -123,8 +123,8 @@ def expect_err(mode, uid=UID, cls=Err):
     except cls as ex:
         return str(ex)
 
-chk("shipped endpoint is the new /services/api/v1/users/ one, no token",
-    SHIPPED_USER_API == "https://explore.lpubelts.com/services/api/v1/users/",
+chk("shipped endpoint is the v8.0.6 new-host user API (api.lpubelts.com, no /services), no token",
+    SHIPPED_USER_API == "https://api.lpubelts.com/api/v1/users/",
     SHIPPED_USER_API)
 
 CALLS.clear(); MODE["m"] = "ok"

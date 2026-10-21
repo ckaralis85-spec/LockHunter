@@ -132,9 +132,9 @@ for (name, data, needle), got in zip(ERR_CASES, js_err):
 # fetch wiring is grepped below. Proven directly in test_profile_api.py.
 
 print("== the page is wired to LPU's own NEW user endpoint, no token")
-chk("same NEW endpoint as the desktop (v8.0.4)",
+chk("same NEW endpoint as the desktop (v8.0.6: api.lpubelts.com, no /services)",
     f'const LPU_USER_API = "{lh.LPU_USER_API}"' in PAGE
-    and lh.LPU_USER_API == "https://explore.lpubelts.com/services/api/v1/users/")
+    and lh.LPU_USER_API == "https://api.lpubelts.com/api/v1/users/")
 chk("one GET, uid in the PATH, no token",
     'return LPU_USER_API + encodeURIComponent(String(uid || ""))' in PAGE
     and 'token' not in PAGE.split("function lpuProfileUrl")[1].split("}")[0])
@@ -160,14 +160,25 @@ chk("a browser-blocked request is reported in words, not 'failed to fetch'",
     'e.kind = "blocked"' in PAGE and "your browser blocked the request" in PAGE)
 chk("the page still never touches LPU's database",
     not any(k in PAGE for k in ("firestore", "identitytoolkit", "firebaseio", "AIzaSy")))
-chk("no OTHER lpubelts host is contacted from the page",
-    sorted(set(__import__("re").findall(r"https://[a-z.]*lpubelts\.com", PAGE)))
-    == ["https://images.lpubelts.com", "https://lpubelts.com"] + ["https://explore.lpubelts.com"]
-    or set(__import__("re").findall(r"https://explore\.lpubelts\.com[^\"']*", PAGE))
-       == {"https://explore.lpubelts.com/services/api/v1/users/",
-           "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own",
-           "https://explore.lpubelts.com/data/leaderboardData.json"},   # v8.0.4d: name→uid Compare
-    sorted(set(__import__("re").findall(r"https://[a-z.]*lpubelts\.com[^\"' ]*", PAGE))))
+# v8.0.6 migration: LPU moved the API to api.lpubelts.com (no "/services") and
+# the static leaderboard to assets.lpubelts.com. The page keeps the old explore
+# URLs as transition fallbacks until LPU retires them. This guards the full host
+# allow-list AND the exact data endpoints so a stray/typo'd host can't slip in.
+_approved_hosts = {"api.lpubelts.com", "assets.lpubelts.com", "explore.lpubelts.com",
+                   "images.lpubelts.com", "lpubelts.com"}
+_page_hosts = set(__import__("re").findall(r"https://([a-z.]*lpubelts\.com)", PAGE))
+chk("only approved LPU hosts are contacted from the page (api + assets primary, explore fallback)",
+    _page_hosts <= _approved_hosts, sorted(_page_hosts - _approved_hosts))
+_data_urls = set(__import__("re").findall(r"https://(?:api|assets|explore)\.lpubelts\.com[^\"' ]*", PAGE))
+chk("the LPU data endpoints are exactly the v8.0.6 new primaries + their old explore fallbacks",
+    _data_urls == {
+        "https://api.lpubelts.com/api/v1/users/",
+        "https://api.lpubelts.com/api/v1/stats/collections/locks/own",
+        "https://explore.lpubelts.com/services/api/v1/users/",
+        "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own",
+        "https://assets.lpubelts.com/data/leaderboardData.json",
+        "https://explore.lpubelts.com/data/leaderboardData.json",
+    }, sorted(_data_urls))
 
 print("== lock thumbnails load the self-hosted mirror first (v8.0.4b)")
 # Flickr rate-limits a phone that loads a whole list of its images (429), so the
@@ -265,7 +276,7 @@ chk("v8.0.4b: the web copy runs Compare itself (reads the other collector from L
 chk("v8.0.4d: Compare accepts a collector NAME too — resolved to a uid via the leaderboard feed",
     "async function resolveCollector(" in PAGE
     and "async function loadLeaderboardIndex(" in PAGE
-    and "https://explore.lpubelts.com/data/leaderboardData.json" in PAGE
+    and "https://assets.lpubelts.com/data/leaderboardData.json" in PAGE
     and 'no display name' in PAGE)   # the placeholder name is excluded from the index
 print("== v8.0.4: your OWN profile box takes a name too, not just Compare ==")
 chk("syncProfile resolves a typed name through the SAME resolver Compare uses",

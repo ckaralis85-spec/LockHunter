@@ -5,7 +5,7 @@ the LPU Lock Bazaar and 46 national marketplaces worldwide — all searched at t
 same time — built around the official
 [LPU (Lockpickers United) belt catalog](https://lpubelts.com).
 
-**Desktop v8.0.4 · phone companion page v1.9.0 · Chrome companion 1.0.4**
+**Desktop v8.0.6 · phone companion page v1.9.0 · Chrome companion 1.0.4**
 
 > ⚠️ **Please read the [Disclaimer](DISCLAIMER.md).** Lock Hunter is a personal,
 > hobbyist tool, not affiliated with LPU, lpubelts.com, eBay, or any marketplace.

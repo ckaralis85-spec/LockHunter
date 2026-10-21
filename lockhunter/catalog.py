@@ -38,7 +38,12 @@ LPU_DATASET_URLS = [
 # Shape: {"metadata":{...},"data":{"locks":[{"id","name","ownCount"}, ...]}}
 # (the /own variant; the parent .../locks also carries totalSaves +
 # scorecardCount). Verified live 2026-09-03. Parsed in _sync_from_lpu_dataset.
+# v8.0.6: LPU moved the REST API to a new host (same path, new host, no
+# "/services"). New host is primary; the old host stays as a transition
+# fallback until LPU retires it. The desktop reads these server-side, so the
+# new host's cross-origin rules don't apply here (unlike the phone page).
 LPU_OWNERCOUNT_URLS = [
+    "https://api.lpubelts.com/api/v1/stats/collections/locks/own",
     "https://explore.lpubelts.com/services/api/v1/stats/collections/locks/own",
 ]
 

@@ -143,13 +143,18 @@ LPU_PROFILE_API = "https://explore.lpubelts.com/API/profile/"
 
 LPU_APP_TOKEN = "cdfac03d"     # Lock Hunter's own service token (issued by LPU)
 
-# v8.0.4: LPU's new REST API and the ONLY endpoint Lock Hunter now reads a
-# collection from. The user endpoint is OPEN (no token) and returned the SAME
-# own/wishlist collections as the old token'd /API/profile/ — verified
-# byte-for-byte identical for a live member on 2026-09-03. LPU_PROFILE_API /
-# LPU_APP_TOKEN above are kept only so extract_profile_uid still recognises a
-# pasted /API/profile/?token=&id= link (form 2) and for reference; nothing
-# fetches them any more. Response shape:
+# v8.0.6: LPU moved its REST API to a NEW host. Same paths, new host, the
+# "/services" segment dropped:
+#     old (being retired)  https://explore.lpubelts.com/services/api/v1/...
+#     new (primary)        https://api.lpubelts.com/api/v1/...
+# The desktop reads these server-side (browser_get -> curl_cffi, not a real
+# browser), so the new host's cross-origin rules don't apply here — the phone
+# page, which reads from a browser, has to deal with them (see phonepage). The
+# user endpoint is OPEN (no token) and returns the SAME own/wishlist
+# collections as before — verified live for a member on 2026-10-21. The old
+# token'd /API/profile/ (LPU_PROFILE_API / LPU_APP_TOKEN above) stays as the
+# transition fallback in fetch_profile_via_api AND lets extract_profile_uid
+# recognise a pasted /API/profile/?token=&id= link (form 2). Response shape:
 #   {"metadata": {"source": "...", "fetchedDateTime": "..."},
 #    "data": {"userId": "<uid>", "displayName": "...",
 #             "collections": {"own":[...], "wishlist":[...],
@@ -157,7 +162,7 @@ LPU_APP_TOKEN = "cdfac03d"     # Lock Hunter's own service token (issued by LPU)
 #                             "picked":[...]}}}
 #   Only "own" and "wishlist" are read; safelocksOwn (safes — v8.0.3 note in
 #   _profile_ids_new), scorecard and picked are deliberately ignored.
-LPU_USER_API = "https://explore.lpubelts.com/services/api/v1/users/"
+LPU_USER_API = "https://api.lpubelts.com/api/v1/users/"
 
 def _lpu_api_payload(data):
     """Pick the payload object out of their response, whatever its position."""
@@ -262,7 +267,8 @@ def fetch_profile_via_api(uid, token=None, status_cb=lambda s: None, timeout=30)
 
     v8.0.4 (Sept 2026 outage): TWO endpoints are tried in order — first that
     answers 200 wins:
-      1. the new open user API   LPU_USER_API + uid           (no token)
+      1. the new open user API   LPU_USER_API + uid           (no token; v8.0.6:
+                                                               now api.lpubelts.com)
       2. the old token'd service LPU_PROFILE_API?token=&id=   (Lock Hunter's own
          app token — the endpoint the migration moved AWAY from, but which stayed
          up when LPU 503'd the new service). Verified to return the SAME

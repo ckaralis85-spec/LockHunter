@@ -2,8 +2,9 @@
 (a) bulk helpers (runQuery / listCollectionIds / batchGet) are fused: no socket;
     the single-document read and the anonymous sign-in are fused too;
 (b) YOUR OWN profile: import_lpu_profile(link) -> exactly ONE request, to LPU's
-    v8.0.4 user endpoint (/services/api/v1/users/<uid>), OPEN so no token, the
-    id pulled from the link and put in the PATH; no per-member key anywhere;
+    v8.0.6 user endpoint (api.lpubelts.com/api/v1/users/<uid>, no /services),
+    OPEN so no token, the id pulled from the link and put in the PATH; no
+    per-member key anywhere;
     NEVER a Firestore read;
 (c) ANOTHER member (Compare, other=True): the SAME endpoint call for the id in
     the pasted link; 10-min cache (errors / empty answers not cached);
@@ -41,10 +42,11 @@ def fake_get(url, params=None, headers=None, timeout=None):
     calls.append(("GET", url, dict(params or {}), dict(headers or {})))
     if "firestore.googleapis.com" in url or "identitytoolkit" in url:
         raise AssertionError("FIRESTORE/IDENTITY REQUEST: " + url)
-    # v8.0.4: TWO endpoints — the new user API (uid in the PATH, no token) and,
-    # as a fallback when the new one is down, the old token'd /API/profile/
-    # (?token=<app token>&id=<uid>). Both are explore.lpubelts.com, NEVER
-    # Firestore. A healthy "ok" answers on the new one, so the old is not hit.
+    # v8.0.4/v8.0.6: TWO endpoints — the new-host user API (api.lpubelts.com,
+    # uid in the PATH, no token) and, as a fallback when the new one is down,
+    # the old token'd /API/profile/ (explore.lpubelts.com, ?token=&id=<uid>).
+    # Both are plain public LPU HTTPS calls, NEVER Firestore. A healthy "ok"
+    # answers on the new one, so the old is not hit.
     is_new = url.startswith(lh.LPU_USER_API)
     is_old = url.startswith(lh.LPU_PROFILE_API)
     if is_new or is_old:
@@ -95,8 +97,8 @@ bad_lines = [ln.strip()[:100] for ln in src0.split("\n")
 chk("no firestore / firebase / identitytoolkit / lockcollections / batchGet / runQuery / Firebase-key text anywhere in the source", not bad_lines, bad_lines[:5])
 chk("the only googleapis.com host left is Google Translate",
     set(re.findall(r"https?://([a-z.]*googleapis\.com)", src0)) == {"translate.googleapis.com"}, set(re.findall(r"https?://([a-z.]*googleapis\.com)", src0)))
-chk("v8.0.4 reads the new OPEN user endpoint (no token)",
-    lh.LPU_USER_API == "https://explore.lpubelts.com/services/api/v1/users/",
+chk("v8.0.6 reads the new-host OPEN user endpoint (api.lpubelts.com, no token)",
+    lh.LPU_USER_API == "https://api.lpubelts.com/api/v1/users/",
     lh.LPU_USER_API)
 try:
     lh.load_top_owners(None, lambda s: None); chk("Owners loader retired", False)
@@ -137,12 +139,13 @@ calls.clear(); SCRIPT["mode"] = "boom"
 try:
     lh.import_lpu_profile(f"https://lpubelts.com/#/profile/{MINE}", lambda s: None); chk("network -> raises", False)
 except lh.ProfileApiError as ex:
-    # v8.0.4: unreachable now tries the two LPU endpoints (new user API, then the
-    # old token'd one) — BOTH explore.lpubelts.com, NEVER a Firestore/db route.
-    hosts = [c[1].split("/services/")[0].split("/API/")[0] for c in calls]
-    chk("service unreachable -> plain 'couldn't reach'; only the two LPU endpoints tried, no Firestore",
+    # v8.0.6: unreachable now tries the two LPU endpoints — the new-host user API
+    # (api.lpubelts.com) then the old token'd service (explore.lpubelts.com/API/
+    # profile/). Both are plain public LPU HTTPS calls, NEVER a Firestore/db route.
+    hosts = [re.match(r"https://[^/]+", c[1]).group(0) for c in calls]
+    chk("service unreachable -> plain 'couldn't reach'; only the two LPU endpoints tried (new api host + old explore fallback), no Firestore",
         "couldn't reach" in str(ex) and len(calls) == 2
-        and all(h == "https://explore.lpubelts.com" for h in hosts)
+        and hosts == ["https://api.lpubelts.com", "https://explore.lpubelts.com"]
         and not any(("firestore" in c[1] or "identitytoolkit" in c[1] or "lockcollections" in c[1]) for c in calls),
         (str(ex), calls))
 try:
@@ -208,7 +211,7 @@ chk("no per-member key strings left in the source (lpu_token only in the startup
 chk("no LPU_KEY_URL / lpulocks.com → Import prompts left", "LPU_KEY_URL" not in src and "lpulocks.com/#/import" not in src)
 chk("Owners UI code still present but its loader is the retired stub (Ferf: keep the Owners code)",
     "def _build_owners_tab" in src and "def _run_owner_search" in src and "def load_top_owners" in src and "load_top_owners(None, lambda s: self.q.put" in src)
-chk("fetch_leaderboard (LPU static JSON, not Firestore) kept for a possible future Owners revival", "def fetch_leaderboard" in src and "explore.lpubelts.com/data/leaderboardData.json" in src)
+chk("fetch_leaderboard (LPU static JSON, not Firestore) kept for a possible future Owners revival", "def fetch_leaderboard" in src and "assets.lpubelts.com/data/leaderboardData.json" in src)
 
 # ---- (f) startup cleanup of the old per-member key: simulate what __init__ does on the cfg
 cfg = {"profile_url": "x", "lpu_token": "old", "lpu_key_prompted": True, "other": 1}

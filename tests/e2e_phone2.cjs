@@ -50,7 +50,7 @@ const waitFlag = async (name, want) => {
   let lpuHits = 0, lpuDown = false;
   // v8.0.4: LPU's new API. /stats/ (owner counts) serves the same fixture; the
   // /users/ profile read is the one lpuHits/lpuDown watch (PC-vs-direct paths).
-  await pg.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+  await pg.route(/lpubelts\.com\/(?:api|services\/api)\/v1\//, route => {   // v8.0.6: new api host + old explore fallback
     if (route.request().url().includes('/stats/'))
       return route.fulfill({ status: 200, contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' }, body: STATS });
@@ -364,7 +364,7 @@ const waitFlag = async (name, want) => {
                : JSON.stringify({sellerProfiles: {}, sellerIdMap: {}, listings: []});
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
-  await p2.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+  await p2.route(/lpubelts\.com\/(?:api|services\/api)\/v1\//, route => {   // v8.0.6: new api host + old explore fallback
     if (route.request().url().includes('/stats/'))
       return route.fulfill({ status: 200, contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' }, body: STATS });
@@ -409,7 +409,7 @@ const waitFlag = async (name, want) => {
                : JSON.stringify({sellerProfiles: {}, sellerIdMap: {}, listings: []});
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body });
   });
-  await p3.route(/explore\.lpubelts\.com\/services\/api\/v1\//, route => {
+  await p3.route(/lpubelts\.com\/(?:api|services\/api)\/v1\//, route => {   // v8.0.6: new api host + old explore fallback
     if (route.request().url().includes('/stats/'))
       return route.fulfill({ status: 200, contentType: 'application/json',
         headers: { 'access-control-allow-origin': '*' }, body: STATS });
@@ -444,16 +444,20 @@ const waitFlag = async (name, want) => {
                     'https://data.lpulocks.com/', 'http://img.example', 'data:',
                     'https://ckaralis85-spec.github.io/Lockhunter-phone/thumbs/',  // v8.0.4b: mirrored lock thumbnails (tried first)
                     'https://live.staticflickr.com/', 'https://images.lpubelts.com/',   // lock photos (mirror fallback / detail)
-                    'https://explore.lpubelts.com/services/api/v1/'];  // v8.0.4: the collection read + owner-count stats
+                    'https://api.lpubelts.com/api/v1/',                      // v8.0.6: new API host — collection read + owner-count stats
+                    'https://assets.lpubelts.com/data/',                     // v8.0.6: static data (leaderboard) — only if a name is resolved
+                    'https://explore.lpubelts.com/services/api/v1/'];        // old host — transition fallback until LPU retires it
   chk('every request went to the PC, the GitHub catalog, the Bazaar feed or LPU\'s profile API — nothing else',
       hits.every(u => OK_HOSTS.some(h => u.startsWith(h))),
       hits.filter(u => !OK_HOSTS.some(h => u.startsWith(h))).slice(0, 5));
   chk('leaderboard feed not fetched for a LINK-based compare (it is only pulled to resolve a typed name — v8.0.4d)',
       !hits.some(u => /leaderboardData/.test(u)));
-  chk('every lpubelts.com call is images or LPU\'s new OPEN API (no token), nothing else (v8.0.4)',
+  chk('every lpubelts.com call is images or LPU\'s OPEN API (no token), nothing else (v8.0.6)',
       hits.filter(u => /(^|\/\/)[^/]*lpubelts\.com/.test(u))
           .every(u => u.startsWith('https://images.lpubelts.com/')
-                   || (/^https:\/\/explore\.lpubelts\.com\/services\/api\/v1\//.test(u) && !/token/.test(u))),
+                   || (/^https:\/\/api\.lpubelts\.com\/api\/v1\//.test(u) && !/token/.test(u))
+                   || (/^https:\/\/explore\.lpubelts\.com\/services\/api\/v1\//.test(u) && !/token/.test(u))
+                   || /^https:\/\/assets\.lpubelts\.com\/data\//.test(u)),
       hits.filter(u => /lpubelts\.com/.test(u)).slice(0, 5));
   console.log(`RESULT: ${P} passed, ${F} failed`);
   await b.close();
